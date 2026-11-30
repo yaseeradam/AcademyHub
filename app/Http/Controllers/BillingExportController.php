@@ -14,6 +14,7 @@ class BillingExportController extends Controller
         $type = $request->query('type');
         $category = $request->query('category');
         $studentId = $request->query('student_id');
+        $classId = $request->query('class_id');
         $session = $request->query('session');
         $term = $request->query('term');
         $from = $request->query('from');
@@ -38,6 +39,8 @@ class BillingExportController extends Controller
 
         if ($studentId) {
             $query->where('student_id', (int) $studentId);
+        } elseif ($classId) {
+            $query->whereHas('student', fn ($q) => $q->where('class_id', (int) $classId));
         }
 
         if ($session) {

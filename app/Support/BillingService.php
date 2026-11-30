@@ -178,6 +178,139 @@ class BillingService
     }
 
     /**
+     * Batch calculates term ledgers for a collection of students using 2 pre-aggregated queries.
+     * Eliminates N+1 database queries in the Class Fee Register.
+     *
+     * @param  Collection<int, Student>  $students
+     * @return array<int, array<string, mixed>>  Keyed by student ID
+     */
+    public static function getClassTermLedgers(
+        Collection $students,
+        ?string $session = null,
+        ?int $upToTerm = null,
+        string $category = 'Tuition'
+    ): array {
+        if ($students->isEmpty()) {
+            return [];
+        }
+
+        $category = trim($category) !== '' ? trim($category) : 'Tuition';
+        $session = $session ?? (AcademicTerm::activeSessionName() ?: date('Y') . '/' . (date('Y') + 1));
+        $upToTerm = $upToTerm ?? AcademicTerm::activeTermNumber();
+        $upToTerm = max(1, min(3, (int) $upToTerm));
+
+        $classIds = $students->pluck('class_id')->filter()->unique()->values();
+        $studentIds = $students->pluck('id')->filter()->unique()->values();
+
+        $feeRows = FeeStructure::query()
+            ->where('category', $category)
+            ->whereIn('class_id', $classIds)
+            ->where(function ($q) use ($session) {
+                $q->whereNull('session')->orWhere('session', $session);
+            })
+            ->get(['class_id', 'term', 'session', 'amount_due']);
+
+        $feeCache = [];
+        $resolveCachedFee = function (int $clsId, int $t) use (&$feeCache, $feeRows, $session): float {
+            $key = "{$clsId}_{$t}";
+            if (isset($feeCache[$key])) {
+                return $feeCache[$key];
+            }
+
+            $rows = $feeRows->where('class_id', $clsId);
+            if ($rows->isEmpty()) {
+                return $feeCache[$key] = 0.0;
+            }
+
+            $exact = $rows->first(fn ($r) => (int) $r->term === $t && $r->session === $session);
+            if ($exact) {
+                return $feeCache[$key] = (float) $exact->amount_due;
+            }
+
+            $sessionFlat = $rows->first(fn ($r) => is_null($r->term) && $r->session === $session);
+            if ($sessionFlat) {
+                return $feeCache[$key] = (float) $sessionFlat->amount_due;
+            }
+
+            $earlier = $rows->filter(fn ($r) => $r->session === $session && ! is_null($r->term) && (int) $r->term <= $t)
+                ->sortByDesc('term')
+                ->first();
+            if ($earlier) {
+                return $feeCache[$key] = (float) $earlier->amount_due;
+            }
+
+            $global = $rows->first(fn ($r) => is_null($r->session));
+            return $feeCache[$key] = (float) ($global?->amount_due ?? ($rows->first()?->amount_due ?? 0.0));
+        };
+
+        $paymentsGrouped = Transaction::query()
+            ->selectRaw('student_id, term, COALESCE(SUM(amount_paid), 0) as paid')
+            ->where('type', 'Income')
+            ->where('category', $category)
+            ->where('is_void', false)
+            ->whereIn('student_id', $studentIds)
+            ->where('session', $session)
+            ->groupBy('student_id', 'term')
+            ->get()
+            ->groupBy('student_id');
+
+        $ledgers = [];
+        foreach ($students as $student) {
+            $studentPayments = $paymentsGrouped->get($student->id, collect());
+            $unallocatedPaid = (float) $studentPayments->whereNull('term')->sum('paid');
+            $availableCredit = $unallocatedPaid;
+            $totalDue = 0.0;
+            $totalPaid = $unallocatedPaid;
+            $pastArrears = 0.0;
+            $currentDue = 0.0;
+            $currentPaid = 0.0;
+            $currentBalance = 0.0;
+
+            for ($t = 1; $t <= $upToTerm; $t++) {
+                $termDue = $resolveCachedFee((int) $student->class_id, $t);
+                $directPaid = (float) $studentPayments->where('term', $t)->sum('paid');
+                $totalDue += $termDue;
+                $totalPaid += $directPaid;
+
+                $funds = $directPaid + $availableCredit;
+                if ($funds >= $termDue) {
+                    $effectivePaid = $termDue;
+                    $termBalance = 0.0;
+                    $availableCredit = $funds - $termDue;
+                } else {
+                    $effectivePaid = $funds;
+                    $termBalance = $termDue - $funds;
+                    $availableCredit = 0.0;
+                }
+
+                if ($t === $upToTerm) {
+                    $currentDue = $termDue;
+                    $currentPaid = $effectivePaid;
+                    $currentBalance = $termBalance;
+                } else {
+                    $pastArrears += $termBalance;
+                }
+            }
+
+            $totalBalance = max(0.0, $totalDue - $totalPaid);
+
+            $ledgers[$student->id] = [
+                'current_term_due'     => $currentDue,
+                'current_term_paid'    => $currentPaid,
+                'current_term_balance' => $currentBalance,
+                'past_arrears'         => $pastArrears,
+                'total_due'            => $totalDue,
+                'total_paid'           => $totalPaid,
+                'total_balance'        => $totalBalance,
+                'has_arrears'          => $pastArrears > 0.0,
+                'is_fully_paid'        => $totalBalance <= 0.0,
+            ];
+        }
+
+        return $ledgers;
+    }
+
+    /**
      * Batch calculates debtors across active students using 2 pre-aggregated queries.
      * Prevents N+1 database queries while recognizing both current term dues and past arrears.
      * 
@@ -257,7 +390,7 @@ class BillingService
         // 3. Query active students
         $studentQuery = Student::query()
             ->with(['schoolClass:id,name,level', 'section:id,name', 'user:id,name,email'])
-            ->where('status', 'Active');
+            ->whereRaw('LOWER(status) = ?', ['active']);
 
         if ($classId) {
             $studentQuery->where('class_id', $classId);
@@ -278,8 +411,8 @@ class BillingService
                 $studentPayments = $paymentsGrouped->get($student->id, collect());
 
                 $totalDue = 0.0;
-                $totalPaid = (float) $studentPayments->sum('paid');
                 $unallocatedPaid = (float) $studentPayments->whereNull('term')->sum('paid');
+                $totalPaid = $unallocatedPaid;
                 $availableCredit = $unallocatedPaid;
                 $pastArrears = 0.0;
                 $currentDue = 0.0;
@@ -290,6 +423,7 @@ class BillingService
                     $dueForTerm = $resolveCachedFee($student->class_id, $t);
                     $directPaid = (float) $studentPayments->where('term', $t)->sum('paid');
                     $totalDue += $dueForTerm;
+                    $totalPaid += $directPaid;
 
                     $funds = $directPaid + $availableCredit;
                     if ($funds >= $dueForTerm) {

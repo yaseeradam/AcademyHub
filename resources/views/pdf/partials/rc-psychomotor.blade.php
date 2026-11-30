@@ -6,6 +6,16 @@
     $profile = \App\Support\PsychomotorService::getTraitsForClass($studentClassId);
     $domainMap = $profile['trait_domain'] ?? [];
     $scale = $profile['scale'] ?? \App\Support\PsychomotorService::SCALE_5_POINT;
+    $gridHeaders = match ($scale) {
+        \App\Support\PsychomotorService::SCALE_LETTER => [5 => 'A', 4 => 'B', 3 => 'C', 2 => 'D', 1 => 'E'],
+        \App\Support\PsychomotorService::SCALE_DESCRIPTIVE => [5 => 'Exc', 4 => 'Good', 3 => 'Avg', 2 => 'Fair', 1 => 'Poor'],
+        default => [5 => '5', 4 => '4', 3 => '3', 2 => '2', 1 => '1'],
+    };
+    $scaleLegend = match ($scale) {
+        \App\Support\PsychomotorService::SCALE_LETTER => 'Rating Scale: A = Distinction &bull; B = Very Good &bull; C = Good &bull; D = Fair &bull; E = Poor',
+        \App\Support\PsychomotorService::SCALE_DESCRIPTIVE => 'Rating Scale: Exc = Excellent &bull; Good = Commendable &bull; Avg = Average &bull; Fair = Developing &bull; Poor = Needs Attention',
+        default => 'Rating Scale: 5 = Excellent &bull; 4 = Good &bull; 3 = Average &bull; 2 = Fair &bull; 1 = Poor',
+    };
 
     $affectiveTraits = [];
     $psychomotorTraitsList = [];
@@ -47,11 +57,11 @@
                             <thead>
                                 <tr style="background: #f1f5f9; color: #334155; border-bottom: 1px solid #e2e8f0;">
                                     <th style="text-align: left; padding: 2px 4px; font-weight: 800;">Trait</th>
-                                    <th style="width: 10%; text-align: center; padding: 2px 1px; font-weight: 800;">5</th>
-                                    <th style="width: 10%; text-align: center; padding: 2px 1px; font-weight: 800;">4</th>
-                                    <th style="width: 10%; text-align: center; padding: 2px 1px; font-weight: 800;">3</th>
-                                    <th style="width: 10%; text-align: center; padding: 2px 1px; font-weight: 800;">2</th>
-                                    <th style="width: 10%; text-align: center; padding: 2px 1px; font-weight: 800;">1</th>
+                                    <th style="width: 10%; text-align: center; padding: 2px 1px; font-weight: 800;">{{ $gridHeaders[5] }}</th>
+                                    <th style="width: 10%; text-align: center; padding: 2px 1px; font-weight: 800;">{{ $gridHeaders[4] }}</th>
+                                    <th style="width: 10%; text-align: center; padding: 2px 1px; font-weight: 800;">{{ $gridHeaders[3] }}</th>
+                                    <th style="width: 10%; text-align: center; padding: 2px 1px; font-weight: 800;">{{ $gridHeaders[2] }}</th>
+                                    <th style="width: 10%; text-align: center; padding: 2px 1px; font-weight: 800;">{{ $gridHeaders[1] }}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -81,7 +91,7 @@
                                                 $bg = $active ? ($i === 5 ? '#059669' : ($i === 4 ? '#2563eb' : ($i === 3 ? '#d97706' : ($i === 2 ? '#ea580c' : '#dc2626')))) : '#f1f5f9';
                                                 $color = $active ? '#ffffff' : '#94a3b8';
                                             @endphp
-                                            <span style="display: inline-block; width: 9px; height: 9px; line-height: 9px; text-align: center; background: {{ $bg }}; color: {{ $color }}; font-size: 6px; font-weight: 900; border-radius: 2px; margin-left: 1px;">{{ $i }}</span>
+                                            <span style="display: inline-block; width: 9px; height: 9px; line-height: 9px; text-align: center; background: {{ $bg }}; color: {{ $color }}; font-size: 6px; font-weight: 900; border-radius: 2px; margin-left: 1px;">{{ $scale === \App\Support\PsychomotorService::SCALE_LETTER ? $gridHeaders[$i] : $i }}</span>
                                         @endfor
                                     </div>
                                 </div>
@@ -99,7 +109,7 @@
                                 <div style="display: table; width: 100%; padding: 1.5px 0; border-bottom: 1px dotted #e2e8f0;">
                                     <div style="display: table-cell; font-size: 6.5px; font-weight: 700; color: {{ $rcLabelColor ?? '#374151' }}; vertical-align: middle;">{{ $trait['name'] }}</div>
                                     <div style="display: table-cell; text-align: right; vertical-align: middle; width: 62px;">
-                                        <span style="font-size: 6px; font-weight: 700; color: #475569; margin-right: 2px;">{{ $trait['rating'] }}</span>
+                                        <span style="font-size: 6px; font-weight: 700; color: #475569; margin-right: 2px;">{{ \App\Support\PsychomotorService::scoreToRating($sc, $scale) }}</span>
                                         <span style="display: inline-block; width: 30px; height: 4px; background: #e2e8f0; border-radius: 2px; overflow: hidden; vertical-align: middle;">
                                             <span style="display: block; height: 100%; width: {{ $pct }}%; background: {{ $barColor }}; border-radius: 2px;"></span>
                                         </span>
@@ -123,11 +133,11 @@
                             <thead>
                                 <tr style="background: #f1f5f9; color: #334155; border-bottom: 1px solid #e2e8f0;">
                                     <th style="text-align: left; padding: 2px 4px; font-weight: 800;">Skill</th>
-                                    <th style="width: 10%; text-align: center; padding: 2px 1px; font-weight: 800;">5</th>
-                                    <th style="width: 10%; text-align: center; padding: 2px 1px; font-weight: 800;">4</th>
-                                    <th style="width: 10%; text-align: center; padding: 2px 1px; font-weight: 800;">3</th>
-                                    <th style="width: 10%; text-align: center; padding: 2px 1px; font-weight: 800;">2</th>
-                                    <th style="width: 10%; text-align: center; padding: 2px 1px; font-weight: 800;">1</th>
+                                    <th style="width: 10%; text-align: center; padding: 2px 1px; font-weight: 800;">{{ $gridHeaders[5] }}</th>
+                                    <th style="width: 10%; text-align: center; padding: 2px 1px; font-weight: 800;">{{ $gridHeaders[4] }}</th>
+                                    <th style="width: 10%; text-align: center; padding: 2px 1px; font-weight: 800;">{{ $gridHeaders[3] }}</th>
+                                    <th style="width: 10%; text-align: center; padding: 2px 1px; font-weight: 800;">{{ $gridHeaders[2] }}</th>
+                                    <th style="width: 10%; text-align: center; padding: 2px 1px; font-weight: 800;">{{ $gridHeaders[1] }}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -157,7 +167,7 @@
                                                 $bg = $active ? ($i === 5 ? '#059669' : ($i === 4 ? '#2563eb' : ($i === 3 ? '#d97706' : ($i === 2 ? '#ea580c' : '#dc2626')))) : '#f1f5f9';
                                                 $color = $active ? '#ffffff' : '#94a3b8';
                                             @endphp
-                                            <span style="display: inline-block; width: 9px; height: 9px; line-height: 9px; text-align: center; background: {{ $bg }}; color: {{ $color }}; font-size: 6px; font-weight: 900; border-radius: 2px; margin-left: 1px;">{{ $i }}</span>
+                                            <span style="display: inline-block; width: 9px; height: 9px; line-height: 9px; text-align: center; background: {{ $bg }}; color: {{ $color }}; font-size: 6px; font-weight: 900; border-radius: 2px; margin-left: 1px;">{{ $scale === \App\Support\PsychomotorService::SCALE_LETTER ? $gridHeaders[$i] : $i }}</span>
                                         @endfor
                                     </div>
                                 </div>
@@ -175,7 +185,7 @@
                                 <div style="display: table; width: 100%; padding: 1.5px 0; border-bottom: 1px dotted #e2e8f0;">
                                     <div style="display: table-cell; font-size: 6.5px; font-weight: 700; color: {{ $rcLabelColor ?? '#374151' }}; vertical-align: middle;">{{ $trait['name'] }}</div>
                                     <div style="display: table-cell; text-align: right; vertical-align: middle; width: 62px;">
-                                        <span style="font-size: 6px; font-weight: 700; color: #475569; margin-right: 2px;">{{ $trait['rating'] }}</span>
+                                        <span style="font-size: 6px; font-weight: 700; color: #475569; margin-right: 2px;">{{ \App\Support\PsychomotorService::scoreToRating($sc, $scale) }}</span>
                                         <span style="display: inline-block; width: 30px; height: 4px; background: #e2e8f0; border-radius: 2px; overflow: hidden; vertical-align: middle;">
                                             <span style="display: block; height: 100%; width: {{ $pct }}%; background: {{ $barColor }}; border-radius: 2px;"></span>
                                         </span>
@@ -189,7 +199,7 @@
         </div>
     </div>
     <div style="font-size: 5.5px; text-align: right; color: #64748b; font-style: italic; margin-top: 2px; padding-right: 4px;">
-        Rating Scale: 5 = Excellent &bull; 4 = Good &bull; 3 = Average &bull; 2 = Fair &bull; 1 = Poor
+        {!! $scaleLegend !!}
     </div>
 </div>
 @endif

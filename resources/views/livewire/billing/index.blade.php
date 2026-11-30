@@ -4,6 +4,7 @@
     $canFees = $user?->hasPermission('fees.manage');
     $canExport = $user?->hasPermission('billing.export');
     $canVoid = $user?->hasPermission('billing.void');
+    $canPluginBills = $user && in_array($user->role, ['admin', 'proprietor'], true);
 @endphp
 
 <div class="space-y-6">
@@ -39,11 +40,13 @@
                         <span>Fee Structures</span>
                     </button>
                 @endif
-                <button wire:click="$set('tab', 'plugin-bills')" 
-                        class="px-3.5 py-2 text-xs font-bold rounded-xl transition-all duration-200 flex items-center gap-1.5 {{ $tab === 'plugin-bills' ? 'bg-gradient-to-r from-fuchsia-600 to-pink-600 text-white shadow-md shadow-fuchsia-600/25 ring-1 ring-fuchsia-500/30' : 'text-slate-600 hover:text-slate-900 hover:bg-white/70' }}" wire:loading.attr="disabled" wire:loading.class="opacity-50 cursor-wait">
-                    <svg class="w-3.5 h-3.5 {{ $tab === 'plugin-bills' ? 'text-fuchsia-100' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z"/></svg>
-                    <span>Plugin Invoices</span>
-                </button>
+                @if ($canPluginBills)
+                    <button wire:click="$set('tab', 'plugin-bills')" 
+                            class="px-3.5 py-2 text-xs font-bold rounded-xl transition-all duration-200 flex items-center gap-1.5 {{ $tab === 'plugin-bills' ? 'bg-gradient-to-r from-fuchsia-600 to-pink-600 text-white shadow-md shadow-fuchsia-600/25 ring-1 ring-fuchsia-500/30' : 'text-slate-600 hover:text-slate-900 hover:bg-white/70' }}" wire:loading.attr="disabled" wire:loading.class="opacity-50 cursor-wait">
+                        <svg class="w-3.5 h-3.5 {{ $tab === 'plugin-bills' ? 'text-fuchsia-100' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 4a2 2 0 114 0v1a1 1 0 001 1h3a1 1 0 011 1v3a1 1 0 01-1 1h-1a2 2 0 100 4h1a1 1 0 011 1v3a1 1 0 01-1 1h-3a1 1 0 01-1-1v-1a2 2 0 10-4 0v1a1 1 0 01-1 1H7a1 1 0 01-1-1v-3a1 1 0 00-1-1H4a2 2 0 110-4h1a1 1 0 001-1V7a1 1 0 011-1h3a1 1 0 001-1V4z"/></svg>
+                        <span>Plugin Invoices</span>
+                    </button>
+                @endif
             </div>
         </x-slot:after>
     </x-page-header>
@@ -62,7 +65,7 @@
                         {{ config('academyhub.currency_symbol', '₦') }}{{ number_format($this->totalIncome, 2) }}
                     </h3>
                     <div class="mt-1 flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                        <span class="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100/90 text-emerald-800">Verified Fees &amp; Collections</span>
+                        <span class="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100/90 text-emerald-800">All-Time Verified Fees</span>
                     </div>
                 </div>
                 <div class="h-11 w-11 sm:h-14 sm:w-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/25 group-hover:scale-105 transition-transform">
@@ -81,7 +84,7 @@
                         {{ config('academyhub.currency_symbol', '₦') }}{{ number_format($this->totalExpenses, 2) }}
                     </h3>
                     <div class="mt-1 flex items-center gap-1 text-[11px] font-semibold text-rose-700">
-                        <span class="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold bg-rose-100/90 text-rose-800">Operational Spending</span>
+                        <span class="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold bg-rose-100/90 text-rose-800">All-Time Operational Spending</span>
                     </div>
                 </div>
                 <div class="h-11 w-11 sm:h-14 sm:w-14 rounded-2xl bg-gradient-to-br from-rose-500 to-pink-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-rose-500/25 group-hover:scale-105 transition-transform">
@@ -101,7 +104,7 @@
                     </h3>
                     <div class="mt-1 flex items-center gap-1 text-[11px] font-semibold {{ $this->netBalance >= 0 ? 'text-indigo-700' : 'text-rose-700' }}">
                         <span class="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold {{ $this->netBalance >= 0 ? 'bg-indigo-100/90 text-indigo-800' : 'bg-rose-100/90 text-rose-800' }}">
-                            {{ $this->netBalance >= 0 ? 'Liquid Reserve Available' : 'Deficit' }}
+                            {{ $this->netBalance >= 0 ? 'All-Time Liquid Reserve' : 'All-Time Deficit' }}
                         </span>
                     </div>
                 </div>
@@ -112,7 +115,7 @@
         </div>
     @endif
 
-    @if ($canTransactions)
+    @if ($canTransactions && $tab === 'transactions')
         <div class="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-white border border-slate-200/80 shadow-lg sm:shadow-xl border-t-4 {{ $type === 'Income' ? 'border-t-emerald-500' : 'border-t-rose-500' }} transition-all duration-300">
             <!-- Header bar with subtle gradient background and mode toggle -->
             <div class="px-4 sm:px-6 py-3.5 sm:py-5 bg-gradient-to-r {{ $type === 'Income' ? 'from-emerald-50/90 via-teal-50/30 to-white' : 'from-rose-50/90 via-pink-50/30 to-white' }} border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
@@ -340,40 +343,55 @@
                                 </div>
                             @endif
                         @else
-                            {{-- Expense Description / Purpose --}}
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">
-                                    Expense Purpose / Description *
-                                </label>
-                                <input wire:model.live="category" type="text" placeholder="e.g. Generator Fuel, Science Lab Chemicals, Classroom Chalk" class="w-full text-sm rounded-xl border-slate-300 bg-white text-slate-900 shadow-sm focus:border-rose-500 focus:ring-rose-500" />
-                                @error('category') <p class="mt-1 text-xs text-rose-500 font-medium">{{ $message }}</p> @enderror
+                            {{-- Expense Description / Category & Date --}}
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                        Expense Purpose / Category *
+                                    </label>
+                                    <input wire:model.live="category" type="text" list="expense-suggestions" placeholder="e.g. Generator Fuel, Supplies, Maintenance" class="w-full text-sm rounded-xl border-slate-300 bg-white text-slate-900 shadow-sm focus:border-rose-500 focus:ring-rose-500" />
+                                    <datalist id="expense-suggestions">
+                                        <option value="Utilities &amp; Power">
+                                        <option value="Generator Fuel">
+                                        <option value="Classroom Supplies">
+                                        <option value="Facility Maintenance">
+                                        <option value="Staff Reimbursement">
+                                        <option value="Stationery &amp; Printing">
+                                    </datalist>
+                                    @error('category') <p class="mt-1 text-xs text-rose-500 font-medium">{{ $message }}</p> @enderror
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Transaction Date *</label>
+                                    <input wire:model.live="date" type="date" class="w-full text-sm rounded-xl border-slate-300 bg-white text-slate-900 shadow-sm focus:border-rose-500 focus:ring-rose-500" />
+                                    @error('date') <p class="mt-1 text-xs text-rose-500 font-medium">{{ $message }}</p> @enderror
+                                </div>
                             </div>
                         @endif
 
-                        {{-- Fee Category & Academic Timeline --}}
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">
-                                    Payment Category *
-                                </label>
-                                <input wire:model.live="category" type="text" list="category-suggestions" placeholder="e.g. Tuition" class="w-full text-sm rounded-xl border-slate-300 bg-white text-slate-900 shadow-sm focus:border-emerald-500 focus:ring-emerald-500" />
-                                <datalist id="category-suggestions">
-                                    <option value="Tuition">
-                                    <option value="Uniform">
-                                    <option value="Books">
-                                    <option value="Registration">
-                                    <option value="Transport">
-                                    <option value="PTA Levy">
-                                    <option value="Graduation">
-                                    <option value="Examination">
-                                </datalist>
-                                @error('category') <p class="mt-1 text-xs text-rose-500 font-medium">{{ $message }}</p> @enderror
-                            </div>
+                        {{-- Fee Category & Academic Timeline (Income Only) --}}
+                        @if ($type === 'Income')
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+                                        Payment Category *
+                                    </label>
+                                    <input wire:model.live="category" type="text" list="category-suggestions" placeholder="e.g. Tuition" class="w-full text-sm rounded-xl border-slate-300 bg-white text-slate-900 shadow-sm focus:border-emerald-500 focus:ring-emerald-500" />
+                                    <datalist id="category-suggestions">
+                                        <option value="Tuition">
+                                        <option value="Uniform">
+                                        <option value="Books">
+                                        <option value="Registration">
+                                        <option value="Transport">
+                                        <option value="PTA Levy">
+                                        <option value="Graduation">
+                                        <option value="Examination">
+                                    </datalist>
+                                    @error('category') <p class="mt-1 text-xs text-rose-500 font-medium">{{ $message }}</p> @enderror
+                                </div>
 
-                            @if ($type === 'Income')
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-700 mb-1.5">Academic Session</label>
-                                    <input wire:model.live="session" type="text" placeholder="2025/2026" class="w-full text-sm rounded-xl border-slate-300 bg-white text-slate-900 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 font-mono" />
+                                    <input wire:model.live="session" type="text" placeholder="2026/2027" class="w-full text-sm rounded-xl border-slate-300 bg-white text-slate-900 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 font-mono" />
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-700 mb-1.5">Academic Term</label>
@@ -389,15 +407,8 @@
                                         </div>
                                     </div>
                                 </div>
-                            @else
-                                <div class="sm:col-span-2">
-                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Transaction Date *</label>
-                                    <input wire:model.live="date" type="date" class="w-full text-sm rounded-xl border-slate-300 bg-white text-slate-900 shadow-sm focus:border-rose-500 focus:ring-rose-500" />
-                                </div>
-                            @endif
-                        </div>
+                            </div>
 
-                        @if ($type === 'Income')
                             <div>
                                 <label class="block text-xs font-semibold text-slate-700 mb-1.5">Transaction Date *</label>
                                 <input wire:model.live="date" type="date" class="w-full text-sm rounded-xl border-slate-300 bg-white text-slate-900 shadow-sm focus:border-emerald-500 focus:ring-emerald-500" />
@@ -588,11 +599,34 @@
     @if ($tab === 'transactions' && $canTransactions)
         <!-- Transaction Filters -->
         <div class="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-5 shadow-sm ring-1 ring-gray-200">
-            <div class="mb-3 sm:mb-4 flex items-center gap-2">
-                <svg class="h-4 w-4 sm:h-5 sm:w-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
-                </svg>
-                <h4 class="text-sm sm:text-base font-semibold text-gray-900">Filter Transactions</h4>
+            <div class="mb-3 sm:mb-4 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <svg class="h-4 w-4 sm:h-5 sm:w-5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                    </svg>
+                    <h4 class="text-sm sm:text-base font-semibold text-gray-900">Filter Transactions</h4>
+                </div>
+                <div class="flex items-center gap-3">
+                    <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer">
+                        <input type="checkbox" wire:model.live="includeVoided" class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+                        <span>Show Voided</span>
+                    </label>
+                    @if ($canExport)
+                        <a href="{{ route('billing.export.transactions', array_filter([
+                            'type' => $filterType,
+                            'category' => $filterCategory,
+                            'class_id' => $filterClassId,
+                            'student_id' => $filterStudentId,
+                            'from' => $filterFrom,
+                            'to' => $filterTo,
+                            'include_voided' => $includeVoided ? 1 : null,
+                        ])) }}"
+                           class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition-colors">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                            <span>Export CSV</span>
+                        </a>
+                    @endif
+                </div>
             </div>
             <div class="grid gap-2.5 sm:gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
                 <div class="relative">
@@ -607,7 +641,7 @@
                 </div>
                 <input wire:model.live.debounce.300ms="filterCategory" type="text" placeholder="Category" class="input-compact text-xs sm:text-sm" />
                 <div class="relative">
-                    <select wire:model.live="selectedClassId" class="select appearance-none text-xs sm:text-sm pr-8 cursor-pointer w-full">
+                    <select wire:model.live="filterClassId" class="select appearance-none text-xs sm:text-sm pr-8 cursor-pointer w-full">
                         <option value="">All Classes</option>
                         @foreach ($this->classes as $class)
                             <option value="{{ $class->id }}">{{ $class->name }}</option>
@@ -620,7 +654,7 @@
                 <div class="relative">
                     <select wire:model.live="filterStudentId" class="select appearance-none text-xs sm:text-sm pr-8 cursor-pointer w-full">
                         <option value="">All Students</option>
-                        @foreach ($this->students as $student)
+                        @foreach ($this->filterStudents as $student)
                             <option value="{{ $student->id }}">{{ $student->full_name }}</option>
                         @endforeach
                     </select>
@@ -1016,7 +1050,7 @@
                             </td>
                             <td class="px-4 py-3.5 text-right">
                                 <button type="button" 
-                                        wire:click="quickCollect({{ $row['student']->id }}, {{ $row['balance'] > 0 ? $row['balance'] : null }}, '{{ $registerCategory }}')" 
+                                        wire:click="quickCollect({{ $row['student']->id }}, {{ $row['balance'] > 0 ? $row['balance'] : 'null' }}, '{{ addslashes($registerCategory) }}')" 
                                         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-sm transition-all active:scale-95">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
                                     <span>Collect</span>
@@ -1054,22 +1088,33 @@
                         <p class="text-sm text-gray-600">Configure class fee amounts</p>
                     </div>
                 </div>
-                <form wire:submit="saveFeeStructure" class="grid gap-4 sm:grid-cols-5">
-                <div class="relative">
-                    <select wire:model.live="feeClassId" class="select appearance-none pr-8 cursor-pointer w-full">
-                        <option value="">Select Class</option>
-                        @foreach ($this->classes as $class)
-                            <option value="{{ $class->id }}">{{ $class->name }}</option>
-                        @endforeach
-                    </select>
-                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
-                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                <form wire:submit="saveFeeStructure" class="space-y-3">
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+                    <div class="relative">
+                        <select wire:model.live="feeClassId" class="select appearance-none pr-8 cursor-pointer w-full">
+                            <option value="">Select Class *</option>
+                            @foreach ($this->classes as $class)
+                                <option value="{{ $class->id }}">{{ $class->name }}</option>
+                            @endforeach
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
+                            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                        </div>
                     </div>
-                </div>
-                <input wire:model.live="feeCategory" type="text" placeholder="Category" class="input-compact" />
-                <input wire:model.live="feeAmountDue" type="number" step="0.01" placeholder="Amount" class="input-compact" />
-                <div class="flex gap-2">
-                    <div class="relative flex-1">
+                    <input wire:model.live="feeCategory" type="text" placeholder="Category (e.g. Tuition)" class="input-compact" />
+                    <input wire:model.live="feeAmountDue" type="number" step="0.01" min="0.01" placeholder="Amount Due (₦)" class="input-compact" />
+                    <div class="relative">
+                        <select wire:model.live="feeSession" class="select appearance-none pr-8 cursor-pointer w-full">
+                            <option value="">All Sessions</option>
+                            @foreach ($this->availableSessions as $sess)
+                                <option value="{{ $sess }}">{{ $sess }}</option>
+                            @endforeach
+                        </select>
+                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
+                            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                        </div>
+                    </div>
+                    <div class="relative">
                         <select wire:model.live="feeTerm" class="select appearance-none pr-8 cursor-pointer w-full">
                             <option value="">All Terms</option>
                             <option value="1">Term 1</option>
@@ -1080,12 +1125,21 @@
                             <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
                         </div>
                     </div>
-                    <button type="submit" class="btn-primary px-6">
-                        {{ $editingFeeId ? 'Update' : 'Save' }}
-                    </button>
+                    <div class="flex gap-2">
+                        <button type="submit" class="btn-primary flex-1 px-4">
+                            {{ $editingFeeId ? 'Update' : 'Save' }}
+                        </button>
+                        @if ($editingFeeId)
+                            <button type="button" wire:click="cancelEditFee" class="btn-outline px-3" wire:loading.attr="disabled" wire:loading.class="opacity-50 cursor-wait">Cancel</button>
+                        @endif
+                    </div>
                 </div>
-                @if ($editingFeeId)
-                    <button type="button" wire:click="cancelEditFee" class="btn-outline" wire:loading.attr="disabled" wire:loading.class="opacity-50 cursor-wait">Cancel</button>
+                @if ($errors->hasAny(['feeClassId', 'feeCategory', 'feeAmountDue', 'feeSession', 'feeTerm']))
+                    <div class="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-rose-700 space-y-0.5">
+                        @foreach (['feeClassId', 'feeCategory', 'feeAmountDue', 'feeSession', 'feeTerm'] as $field)
+                            @error($field) <div>• {{ $message }}</div> @enderror
+                        @endforeach
+                    </div>
                 @endif
             </form>
             </div>
@@ -1099,7 +1153,7 @@
                 </svg>
                 <h4 class="font-medium text-gray-900">Filter Fee Structures</h4>
             </div>
-            <div class="grid gap-3 sm:grid-cols-3">
+            <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div class="relative">
                     <select wire:model.live="feeFilterClassId" class="select appearance-none pr-8 cursor-pointer w-full">
                         <option value="">All Classes</option>
@@ -1112,6 +1166,17 @@
                     </div>
                 </div>
                 <input wire:model.live.debounce.300ms="feeFilterCategory" type="text" placeholder="Category" class="input-compact" />
+                <div class="relative">
+                    <select wire:model.live="feeFilterSession" class="select appearance-none pr-8 cursor-pointer w-full">
+                        <option value="">All Sessions</option>
+                        @foreach ($this->availableSessions as $sess)
+                            <option value="{{ $sess }}">{{ $sess }}</option>
+                        @endforeach
+                    </select>
+                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
+                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                    </div>
+                </div>
                 <div class="relative">
                     <select wire:model.live="feeFilterTerm" class="select appearance-none pr-8 cursor-pointer w-full">
                         <option value="">All Terms</option>
@@ -1270,7 +1335,7 @@
                 </tbody>
             </x-table>
         @endif
-    @elseif ($tab === 'plugin-bills')
+    @elseif ($tab === 'plugin-bills' && $canPluginBills)
         @if ($errorMessage)
             <div class="mb-4 p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-600 font-semibold flex items-center gap-2.5 shadow-sm">
                 <svg class="h-5 w-5 text-red-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
@@ -1351,13 +1416,13 @@
                         </td>
                         <td class="px-5 py-4 text-right text-sm text-gray-700">
                             @if ($bill->bill_type === 'setup')
-                                <div>Setup: {{ config('myacademy.currency_symbol', '₦') }}{{ number_format($bill->setup_fee, 2) }}</div>
+                                <div>Setup: {{ config('academyhub.currency_symbol', '₦') }}{{ number_format($bill->setup_fee, 2) }}</div>
                             @else
-                                <div>Rate: {{ config('myacademy.currency_symbol', '₦') }}{{ number_format($bill->usage_fee_per_student, 2) }}/std</div>
+                                <div>Rate: {{ config('academyhub.currency_symbol', '₦') }}{{ number_format($bill->usage_fee_per_student, 2) }}/std</div>
                             @endif
                         </td>
                         <td class="px-5 py-4 text-right text-sm font-semibold text-gray-900">
-                            {{ config('myacademy.currency_symbol', '₦') }}{{ number_format($bill->total_due, 2) }}
+                            {{ config('academyhub.currency_symbol', '₦') }}{{ number_format($bill->total_due, 2) }}
                         </td>
                         <td class="px-5 py-4">
                             @if ($bill->status === 'paid')

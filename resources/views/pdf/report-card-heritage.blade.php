@@ -336,6 +336,14 @@
 
         {{-- Cumulative Summary --}}
         @if($showCumulativeSummary && !empty($cumulativeSummary))
+        @php
+            $cumTermAvgs = collect(['term_1', 'term_2', 'term_3'])
+                ->map(fn ($k) => $cumulativeSummary[$k]['average'] ?? null)
+                ->filter(fn ($v) => $v !== null);
+            $cumulativeAvg = $cumTermAvgs->isNotEmpty()
+                ? round($cumTermAvgs->avg(), 1)
+                : round((float) $average, 1);
+        @endphp
         <div style="border:1.5px solid #a16207;background:#fffbeb;border-radius:3px;padding:5px 8px;margin-bottom:5px;">
             <div style="font-size:7.5px;font-weight:bold;text-transform:uppercase;color:#1e3a8a;margin-bottom:3px;">Annual Cumulative Summary ({{ $session }})</div>
             <table style="width:100%;border-collapse:collapse;text-align:center;font-size:8px;">
@@ -344,7 +352,7 @@
                     <td style="padding:3px;font-weight:600;">{{ $cumulativeSummary['term_1']['total'] ?? '—' }}</td>
                     <td style="padding:3px;font-weight:600;">{{ $cumulativeSummary['term_2']['total'] ?? '—' }}</td>
                     <td style="padding:3px;font-weight:600;">{{ $cumulativeSummary['term_3']['total'] ?? '—' }}</td>
-                    <td style="padding:3px;font-weight:800;">{{ $average }}%</td>
+                    <td style="padding:3px;font-weight:800;">{{ number_format($cumulativeAvg, 1) }}%</td>
                 </tr></tbody>
             </table>
         </div>

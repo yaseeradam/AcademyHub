@@ -564,10 +564,43 @@ class SettingsController extends Controller
             $subjectCount = max(1, (int) $rows->count());
             $average = round($grandTotal / $subjectCount, 2);
 
+            $savedSettings = $this->readSettings();
+            $settingBool = function (string $key, bool $default = false) use ($savedSettings): bool {
+                if (! array_key_exists($key, $savedSettings)) {
+                    return $default;
+                }
+                $val = $savedSettings[$key];
+                return is_bool($val) ? $val : filter_var($val, FILTER_VALIDATE_BOOLEAN);
+            };
+
+            $rawNextTermDate = $savedSettings['rc_next_term_date'] ?? null;
+            if ($rawNextTermDate && preg_match('/^\d{4}-\d{2}-\d{2}$/', trim((string) $rawNextTermDate))) {
+                try {
+                    $rawNextTermDate = \Carbon\Carbon::parse($rawNextTermDate)->format('d M, Y');
+                } catch (\Throwable) {
+                }
+            }
+
+            $feesByClass = $savedSettings['rc_school_fees_by_class'] ?? [];
+            if (is_string($feesByClass)) {
+                $feesByClass = json_decode($feesByClass, true) ?? [];
+            }
+            $sampleFeeAmount = 45000.00;
+            if (is_array($feesByClass) && ! empty($feesByClass)) {
+                $firstFee = reset($feesByClass);
+                if (is_numeric($firstFee) && (float) $firstFee > 0) {
+                    $sampleFeeAmount = (float) $firstFee;
+                }
+            }
+
+            $principalSig = $savedSettings['rc_principal_signature_image'] ?? null;
+            $teacherSig = $savedSettings['rc_teacher_signature_image'] ?? null;
+            $activeSession = \App\Models\AcademicTerm::activeSessionName() ?: (date('Y') . '/' . (date('Y') + 1));
+
             $data = [
                 'student' => $student,
-                'term' => 1,
-                'session' => '2025/2026',
+                'term' => \App\Models\AcademicTerm::activeTermNumber(),
+                'session' => $activeSession,
                 'rows' => $rows,
                 'grandTotal' => $grandTotal,
                 'average' => $average,
@@ -581,9 +614,9 @@ class SettingsController extends Controller
                 'timesAbsent' => 5,
                 'teacherRemarks' => 'An excellent student with outstanding academic performance.',
                 'principalRemarks' => 'A commendable result. Continue to strive for excellence.',
-                'nextTermDate' => 'September 8, 2025',
-                'principalName' => config('academyhub.rc_principal_name', ''),
-                'principalTitle' => config('academyhub.rc_principal_title', 'Principal'),
+                'nextTermDate' => $rawNextTermDate ?: 'To be announced',
+                'principalName' => $savedSettings['rc_principal_name'] ?? config('academyhub.rc_principal_name', ''),
+                'principalTitle' => $savedSettings['rc_principal_title'] ?? config('academyhub.rc_principal_title', 'Principal'),
                 'psychomotorTraits' => [
                     'Handwriting' => 4,
                     'Creativity' => 5,
@@ -596,34 +629,35 @@ class SettingsController extends Controller
                     'term_3' => ['total' => 430, 'average' => 86.0],
                 ],
                 'rcOptions' => [
-                    'show_position' => true,
-                    'show_attendance' => true,
-                    'show_grading_key' => true,
-                    'show_class_average' => true,
-                    'show_watermark' => true,
-                    'show_next_term_date' => true,
-                    'show_teacher_remarks' => true,
-                    'show_principal_remarks' => true,
-                    'show_psychomotor' => true,
-                    'show_school_fees' => true,
-                    'show_signatures' => true,
-                    'show_class_highest_lowest' => true,
-                    'show_subject_teacher_remarks' => true,
-                    'show_qr_code' => true,
-                    'show_cumulative_summary' => true,
-                    'show_color_badges' => true,
+                    'show_position' => $settingBool('rc_show_position', true),
+                    'show_attendance' => $settingBool('rc_show_attendance', true),
+                    'show_grading_key' => $settingBool('rc_show_grading_key', true),
+                    'show_class_average' => $settingBool('rc_show_class_average', true),
+                    'show_watermark' => $settingBool('rc_show_watermark', true),
+                    'show_next_term_date' => $settingBool('rc_show_next_term_date', true),
+                    'show_teacher_remarks' => $settingBool('rc_show_teacher_remarks', true),
+                    'show_principal_remarks' => $settingBool('rc_show_principal_remarks', true),
+                    'show_psychomotor' => $settingBool('rc_show_psychomotor', false),
+                    'psychomotor_style' => (string) ($savedSettings['rc_psychomotor_style'] ?? 'progress'),
+                    'show_school_fees' => $settingBool('rc_show_school_fees', false),
+                    'show_signatures' => $settingBool('rc_show_signatures', false),
+                    'show_class_highest_lowest' => $settingBool('rc_show_class_highest_lowest', false),
+                    'show_subject_teacher_remarks' => $settingBool('rc_show_subject_teacher_remarks', false),
+                    'show_qr_code' => $settingBool('rc_show_qr_code', true),
+                    'show_cumulative_summary' => $settingBool('rc_show_cumulative_summary', false),
+                    'show_color_badges' => $settingBool('rc_show_color_badges', true),
                 ],
 
                 'schoolFees' => [
-                    'amount'         => 45000.00,
-                    'account_number' => '1023456789',
-                    'bank_name'      => 'Zenith Bank',
-                    'account_name'   => 'AcademyHub Primary School',
-                    'currency'       => '₦',
+                    'amount'         => $sampleFeeAmount,
+                    'account_number' => ($savedSettings['rc_school_fees_account_number'] ?? '') ?: '1023456789',
+                    'bank_name'      => ($savedSettings['rc_school_fees_bank_name'] ?? '') ?: 'Zenith Bank',
+                    'account_name'   => ($savedSettings['rc_school_fees_account_name'] ?? '') ?: config('academyhub.school_name', 'AcademyHub School'),
+                    'currency'       => $savedSettings['currency_symbol'] ?? config('academyhub.currency_symbol', '₦'),
                 ],
                 'signatureImages' => [
-                    'principal' => null,
-                    'teacher'   => null,
+                    'principal' => $principalSig ? public_path('uploads/' . str_replace('\\', '/', $principalSig)) : null,
+                    'teacher'   => $teacherSig ? public_path('uploads/' . str_replace('\\', '/', $teacherSig)) : null,
                 ],
                 'qrCodeUri' => \App\Support\QrCodeGenerator::generatePng(url('/results/verify/ADM001')),
             ];

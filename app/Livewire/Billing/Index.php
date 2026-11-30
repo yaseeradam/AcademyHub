@@ -50,6 +50,7 @@ class Index extends Component
 
     public ?string $filterType = null;
     public string $filterCategory = '';
+    public ?int $filterClassId = null;
     public ?int $filterStudentId = null;
     public ?string $filterSession = null;
     public ?int $filterTerm = null;
@@ -87,8 +88,12 @@ class Index extends Component
         $canTransactions = (bool) ($user?->hasPermission('billing.transactions') ?? false);
         $canFees = (bool) ($user?->hasPermission('fees.manage') ?? false);
         $canView = (bool) ($user?->hasPermission('billing.view') ?? false);
+        $canPluginBills = $user && in_array($user->role, ['admin', 'proprietor'], true);
 
-        $allowedTabs = ['plugin-bills'];
+        $allowedTabs = [];
+        if ($canPluginBills) {
+            $allowedTabs[] = 'plugin-bills';
+        }
         if ($canTransactions || $canView) {
             $allowedTabs[] = 'debtors';
             $allowedTabs[] = 'class-register';
@@ -100,21 +105,23 @@ class Index extends Component
             $allowedTabs[] = 'fees';
         }
 
-        $defaultTab = $canTransactions ? 'transactions' : ($canFees ? 'fees' : ($canView ? 'debtors' : 'plugin-bills'));
+        $activeTerm = \App\Models\AcademicTerm::activeTermNumber();
+
+        $defaultTab = $canTransactions ? 'transactions' : ($canFees ? 'fees' : ($canView ? 'debtors' : ($canPluginBills ? 'plugin-bills' : 'debtors')));
         $this->tab = ($requestedTab && in_array($requestedTab, $allowedTabs, true)) ? $requestedTab : $defaultTab;
         $this->date = now()->toDateString();
         $this->session = $this->session ?? $this->defaultSession();
-        $this->term = $this->term ?? 1;
+        $this->term = $this->term ?? $activeTerm;
 
         $this->registerSession = $this->registerSession ?? $this->defaultSession();
-        $this->registerTerm = $this->registerTerm ?? 1;
+        $this->registerTerm = $this->registerTerm ?? $activeTerm;
         if (! $this->registerClassId) {
             $this->registerClassId = \App\Models\SchoolClass::query()->orderBy('level')->orderBy('name')->value('id');
         }
 
         $this->debtorsCategory = $this->debtorsCategory ?: $this->category ?: 'Tuition';
         $this->debtorsSession = $this->debtorsSession ?? $this->defaultSession();
-        $this->debtorsTerm = $this->debtorsTerm ?? 1;
+        $this->debtorsTerm = $this->debtorsTerm ?? $activeTerm;
 
         $this->feeSession = $this->feeSession ?? $this->defaultSession();
         $this->feeFilterSession = $this->feeFilterSession ?? $this->defaultSession();
@@ -125,8 +132,13 @@ class Index extends Component
 
     public function updatedSelectedClassId(): void
     {
-        $this->studentId = null; // Reset student selection when class changes
-        $this->filterStudentId = null; // Reset filter student selection
+        $this->studentId = null; // Reset student selection when class changes in cashier browser
+        $this->dispatch('$refresh');
+    }
+
+    public function updatedFilterClassId(): void
+    {
+        $this->filterStudentId = null; // Reset filter student selection when filter class changes
         $this->dispatch('$refresh');
     }
 
@@ -262,7 +274,7 @@ class Index extends Component
 
         return Student::query()
             ->with(['schoolClass', 'section'])
-            ->where('status', 'Active')
+            ->whereRaw('LOWER(status) = ?', ['active'])
             ->where(function ($q) use ($term) {
                 $q->where('first_name', 'like', "%{$term}%")
                   ->orWhere('last_name', 'like', "%{$term}%")
@@ -309,7 +321,7 @@ class Index extends Component
         $query = Student::query()
             ->with(['schoolClass', 'section'])
             ->where('class_id', $this->registerClassId)
-            ->where('status', 'Active')
+            ->whereRaw('LOWER(status) = ?', ['active'])
             ->orderBy('last_name');
 
         if ($this->registerSectionId) {
@@ -326,6 +338,7 @@ class Index extends Component
         }
 
         $students = $query->get();
+        $ledgers = BillingService::getClassTermLedgers($students, $session, $term, $category);
 
         $rows = [];
         $totalDue = 0.0;
@@ -334,7 +347,13 @@ class Index extends Component
         $totalBalance = 0.0;
 
         foreach ($students as $student) {
-            $ledger = BillingService::getStudentTermLedger($student, $session, $term, $category);
+            $ledger = $ledgers[$student->id] ?? [
+                'current_term_due' => 0.0,
+                'past_arrears' => 0.0,
+                'total_due' => 0.0,
+                'total_paid' => 0.0,
+                'total_balance' => 0.0,
+            ];
             $due = (float) ($ledger['current_term_due'] ?? $ledger['total_due']);
             $arrears = (float) ($ledger['past_arrears'] ?? 0);
             $paid = (float) ($ledger['total_paid'] ?? 0);
@@ -395,7 +414,7 @@ class Index extends Component
     {
         $query = Student::query()
             ->with(['schoolClass', 'section', 'user'])
-            ->where('status', 'Active')
+            ->whereRaw('LOWER(status) = ?', ['active'])
             ->orderBy('last_name');
 
         // Filter by selected class if specified
@@ -404,6 +423,20 @@ class Index extends Component
         }
 
         return $query->get();
+    }
+
+    #[Computed]
+    public function filterStudents()
+    {
+        $query = Student::query()
+            ->whereRaw('LOWER(status) = ?', ['active'])
+            ->orderBy('last_name');
+
+        if ($this->filterClassId) {
+            $query->where('class_id', $this->filterClassId);
+        }
+
+        return $query->get(['id', 'first_name', 'last_name', 'admission_number']);
     }
 
     #[Computed]
@@ -471,10 +504,10 @@ class Index extends Component
 
         if ($this->filterStudentId) {
             $query->where('student_id', $this->filterStudentId);
-        } elseif ($this->selectedClassId) {
+        } elseif ($this->filterClassId) {
             // Filter by class if no specific student selected
             $query->whereHas('student', function($q) {
-                $q->where('class_id', $this->selectedClassId);
+                $q->where('class_id', $this->filterClassId);
             });
         }
 
@@ -642,19 +675,26 @@ class Index extends Component
         $user = auth()->user();
         abort_unless($user && $user->hasPermission('fees.manage'), 403);
 
+        $tenantId = app()->bound('currentTenant') ? (app('currentTenant')->id ?? null) : null;
+        $classRule = Rule::exists('classes', 'id');
+        if ($tenantId) {
+            $classRule = $classRule->where('tenant_id', $tenantId);
+        }
+
+        $data = $this->validate([
+            'feeClassId' => ['required', 'integer', $classRule],
+            'feeCategory' => ['required', 'string', 'max:255'],
+            'feeTerm' => ['nullable', 'integer', 'between:1,3'],
+            'feeSession' => ['nullable', 'string', 'max:9'],
+            'feeAmountDue' => ['required', 'numeric', 'gt:0'],
+        ], [
+            'feeClassId.required' => 'Please select a class.',
+            'feeCategory.required' => 'Please enter a fee category.',
+            'feeAmountDue.required' => 'Please enter the amount due.',
+            'feeAmountDue.gt' => 'Amount must be greater than zero.',
+        ]);
+
         try {
-            $data = $this->validate([
-                'feeClassId' => ['required', 'integer', Rule::exists('classes', 'id')],
-                'feeCategory' => ['required', 'string', 'max:255'],
-                'feeTerm' => ['nullable', 'integer', 'between:1,3'],
-                'feeSession' => ['nullable', 'string', 'max:9'],
-                'feeAmountDue' => ['required', 'numeric', 'min:0'],
-            ], [
-                'feeClassId.required' => 'Please select a class.',
-                'feeCategory.required' => 'Please enter a fee category.',
-                'feeAmountDue.required' => 'Please enter the amount due.',
-                'feeAmountDue.min' => 'Amount must be greater than zero.',
-            ]);
 
             if ($this->editingFeeId) {
                 $fee = FeeStructure::query()->findOrFail($this->editingFeeId);
@@ -955,7 +995,7 @@ class Index extends Component
     public function payPluginBill(int $billId)
     {
         $user = auth()->user();
-        abort_unless($user && ($user->hasPermission('billing.transactions') || $user->hasPermission('fees.manage')), 403);
+        abort_unless($user && in_array($user->role, ['admin', 'proprietor'], true), 403);
 
         $tenant = $user->tenant;
         abort_unless($tenant, 404);
@@ -1004,7 +1044,7 @@ class Index extends Component
     public function verifyPluginBillPayment(string $reference): void
     {
         $user = auth()->user();
-        abort_unless($user && ($user->hasPermission('billing.transactions') || $user->hasPermission('fees.manage')), 403);
+        abort_unless($user && in_array($user->role, ['admin', 'proprietor'], true), 403);
 
         $response = \Illuminate\Support\Facades\Http::withToken(config('services.paystack.secret_key'))
             ->withOptions(['verify' => false])

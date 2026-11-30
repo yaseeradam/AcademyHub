@@ -196,7 +196,7 @@
                             $isLocked = !$t['free'] && !$hasPremium;
                         @endphp
                         <label
-                            :class="selectedReportTemplate === '{{ $t['key'] }}' ? 'border-emerald-500 ring-4 ring-emerald-500/20 bg-gradient-to-br from-white to-emerald-50/20 shadow-xl scale-[1.02] -translate-y-1 z-10' : 'border-gray-100 hover:border-emerald-250'"
+                            :class="selectedReportTemplate === '{{ $t['key'] }}' ? 'border-emerald-500 ring-4 ring-emerald-500/20 bg-gradient-to-br from-white to-emerald-50/20 shadow-xl scale-[1.02] -translate-y-1 z-10' : 'border-gray-100 hover:border-emerald-300'"
                             class="group cursor-pointer rounded-3xl border bg-white/70 p-5 shadow-sm ring-1 ring-white/50 backdrop-blur transition-all duration-300 ease-out hover:shadow-md {{ $isLocked ? 'opacity-60' : '' }} flex flex-col h-full">
                             <input type="radio" name="report_card_template" value="{{ $t['key'] }}" class="sr-only" x-model="selectedReportTemplate"
                                 @checked($reportCardTemplate === $t['key']) @disabled($isLocked) />
@@ -230,7 +230,7 @@
                                         <span>HERITAGE HALL</span> <div class="w-3.5 h-3.5 rounded-sm bg-yellow-500/30"></div>
                                     </div>
                                 @elseif($t['key'] === 'nordic')
-                                    <div class="h-8 rounded-md bg-slate-250 flex items-center justify-between px-2 text-[6px] text-slate-700 font-mono">
+                                    <div class="h-8 rounded-md bg-slate-200 flex items-center justify-between px-2 text-[6px] text-slate-700 font-mono">
                                         <span>NORDIC GRADES</span> <div class="w-3.5 h-3.5 bg-slate-400/30"></div>
                                     </div>
                                 @elseif($t['key'] === 'signature')
@@ -254,18 +254,18 @@
                                 {{-- Student Info Mock --}}
                                 <div class="space-y-1 mt-2">
                                     <div class="h-1.5 w-1/2 bg-slate-200 rounded"></div>
-                                    <div class="h-1 w-1/3 bg-slate-150 rounded"></div>
+                                    <div class="h-1 w-1/3 bg-slate-200 rounded"></div>
                                 </div>
 
                                 {{-- Grid/Table Mock --}}
                                 <div class="flex-1 mt-3 space-y-1">
                                     {{-- Table Header --}}
-                                    <div class="h-3.5 bg-slate-350 rounded flex items-center justify-between px-1">
-                                        <div class="h-1 w-1/4 bg-slate-450 rounded"></div>
+                                    <div class="h-3.5 bg-slate-300 rounded flex items-center justify-between px-1">
+                                        <div class="h-1 w-1/4 bg-slate-500 rounded"></div>
                                         <div class="flex gap-1 w-1/3 justify-end">
-                                            <div class="h-1 w-2.5 bg-slate-450 rounded"></div>
-                                            <div class="h-1 w-2.5 bg-slate-450 rounded"></div>
-                                            <div class="h-1 w-2.5 bg-slate-450 rounded"></div>
+                                            <div class="h-1 w-2.5 bg-slate-500 rounded"></div>
+                                            <div class="h-1 w-2.5 bg-slate-500 rounded"></div>
+                                            <div class="h-1 w-2.5 bg-slate-500 rounded"></div>
                                         </div>
                                     </div>
                                     {{-- Table Rows --}}
@@ -274,7 +274,7 @@
                                             <div class="h-1 w-1/3 bg-slate-200 rounded"></div>
                                             <div class="flex gap-1 w-1/3 justify-end">
                                                 <div class="h-1 w-2 bg-slate-100 rounded"></div>
-                                                <div class="h-1 w-2 bg-slate-150 rounded"></div>
+                                                <div class="h-1 w-2 bg-slate-200 rounded"></div>
                                                 <div class="h-1 w-2 bg-indigo-100 rounded"></div>
                                             </div>
                                         </div>
@@ -285,11 +285,11 @@
                                 <div class="border-t border-dashed border-slate-200 pt-2 mt-2 flex justify-between items-center">
                                     <div class="space-y-0.5 w-1/3">
                                         <div class="h-1 bg-slate-200 rounded"></div>
-                                        <div class="h-0.5 bg-slate-150 rounded w-2/3"></div>
+                                        <div class="h-0.5 bg-slate-200 rounded w-2/3"></div>
                                     </div>
                                     <div class="space-y-0.5 w-1/3 flex flex-col items-end">
                                         <div class="h-1 bg-slate-200 rounded w-full"></div>
-                                        <div class="h-0.5 bg-slate-150 rounded w-2/3"></div>
+                                        <div class="h-0.5 bg-slate-200 rounded w-2/3"></div>
                                     </div>
                                 </div>
                             </div>
@@ -398,8 +398,8 @@
                         <input type="hidden" name="rc_show_class_average" value="0" />
                         <input type="checkbox" name="rc_show_class_average" value="1" class="h-5 w-5 rounded-lg border-gray-300 text-violet-600 focus:ring-violet-500" @checked($rcShowClassAverage) />
                         <div>
-                            <div class="text-sm font-bold text-gray-900">Class Average / Highest / Lowest</div>
-                            <div class="text-xs text-gray-500">Show class average, highest, and lowest scores</div>
+                            <div class="text-sm font-bold text-gray-900">Class Average</div>
+                            <div class="text-xs text-gray-500">Show overall &amp; per-subject class average</div>
                         </div>
                     </label>
 
@@ -547,21 +547,31 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div class="rounded-2xl border border-gray-200 bg-white/90 p-4 shadow-sm">
                         <label class="block text-xs font-bold text-gray-800 uppercase tracking-wider mb-1">Presentation Layout Style</label>
-                        <select name="rc_psychomotor_style" class="w-full rounded-xl border-gray-300 py-2.5 pl-3 pr-10 text-sm font-semibold focus:border-purple-500 focus:ring-purple-500">
-                            <option value="grid" @selected($rcPsychomotorStyle === 'grid')>Grid Checkbox Matrix (Formal 2-Column Tables)</option>
-                            <option value="numeric" @selected($rcPsychomotorStyle === 'numeric')>Numeric Grade Scale (1–5 Blocks with Score)</option>
-                            <option value="progress" @selected($rcPsychomotorStyle === 'progress')>Horizontal Progress Bars (Modern Colored Meters)</option>
-                        </select>
+                        <div class="relative">
+                            <select name="rc_psychomotor_style" class="w-full appearance-none rounded-xl border border-gray-300 bg-white py-2.5 pl-3 pr-10 text-sm font-semibold text-gray-900 shadow-sm focus:border-purple-500 focus:ring-2 focus:ring-purple-500/30 cursor-pointer">
+                                <option value="grid" @selected($rcPsychomotorStyle === 'grid')>Grid Checkbox Matrix (Formal 2-Column Tables)</option>
+                                <option value="numeric" @selected($rcPsychomotorStyle === 'numeric')>Numeric Grade Scale (1–5 Blocks with Score)</option>
+                                <option value="progress" @selected($rcPsychomotorStyle === 'progress')>Horizontal Progress Bars (Modern Colored Meters)</option>
+                            </select>
+                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                            </div>
+                        </div>
                         <p class="text-[11px] text-gray-500 mt-1">Controls how traits are displayed on the printed report card.</p>
                     </div>
 
                     <div class="rounded-2xl border border-gray-200 bg-white/90 p-4 shadow-sm">
                         <label class="block text-xs font-bold text-gray-800 uppercase tracking-wider mb-1">Evaluation Rating Scale</label>
-                        <select name="rc_psychomotor_scale" class="w-full rounded-xl border-gray-300 py-2.5 pl-3 pr-10 text-sm font-semibold focus:border-purple-500 focus:ring-purple-500">
-                            <option value="5_point" @selected($rcPsychomotorScale === '5_point')>5-Point Numeric Scale (5 = Excellent, 1 = Poor)</option>
-                            <option value="letter" @selected($rcPsychomotorScale === 'letter')>Letter Scale (A = Distinction, E = Poor)</option>
-                            <option value="descriptive" @selected($rcPsychomotorScale === 'descriptive')>Descriptive Words (Excellent, Good, Average, Fair, Poor)</option>
-                        </select>
+                        <div class="relative">
+                            <select name="rc_psychomotor_scale" class="w-full appearance-none rounded-xl border border-gray-300 bg-white py-2.5 pl-3 pr-10 text-sm font-semibold text-gray-900 shadow-sm focus:border-purple-500 focus:ring-2 focus:ring-purple-500/30 cursor-pointer">
+                                <option value="5_point" @selected($rcPsychomotorScale === '5_point')>5-Point Numeric Scale (5 = Excellent, 1 = Poor)</option>
+                                <option value="letter" @selected($rcPsychomotorScale === 'letter')>Letter Scale (A = Distinction, E = Poor)</option>
+                                <option value="descriptive" @selected($rcPsychomotorScale === 'descriptive')>Descriptive Words (Excellent, Good, Average, Fair, Poor)</option>
+                            </select>
+                            <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                                <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                            </div>
+                        </div>
                         <p class="text-[11px] text-gray-500 mt-1">Scale used during teacher score entry and legend descriptions.</p>
                     </div>
                 </div>

@@ -202,7 +202,7 @@ class ReportCardService
             $totalStudents = Student::query()
                 ->where('class_id', $student->class_id)
                 ->when($displaySectionId > 0, fn ($q) => $q->where('section_id', $displaySectionId))
-                ->where('status', 'Active')
+                ->whereRaw('LOWER(status) = ?', ['active'])
                 ->count();
             $this->studentCountCache[$countCacheKey] = $totalStudents;
         }
@@ -324,6 +324,12 @@ class ReportCardService
         $principalTitle = $rawSettings['rc_principal_title'] ?? config('academyhub.rc_principal_title', 'Principal');
 
         $nextTermDate = $rawSettings['rc_next_term_date'] ?? null;
+        if ($nextTermDate && preg_match('/^\d{4}-\d{2}-\d{2}$/', trim((string) $nextTermDate))) {
+            try {
+                $nextTermDate = \Carbon\Carbon::parse($nextTermDate)->format('d M, Y');
+            } catch (\Throwable) {
+            }
+        }
         if (! $nextTermDate) {
             $nextTerm = \App\Models\AcademicTerm::query()
                 ->where('term_number', $term < 3 ? $term + 1 : 1)

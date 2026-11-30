@@ -2,9 +2,9 @@
     use App\Models\Transaction;
     use App\Support\ReportCardService;
 
-    // We can use the existing settings json logic to store opening balance
-    $settingsPath = storage_path('app/academyhub/settings.json');
-    $settings = file_exists($settingsPath) ? json_decode(file_get_contents($settingsPath), true) : [];
+    // Use tenant-isolated settings.json to read opening balance
+    $settingsPath = \App\Support\TenantSettings::settingsPath();
+    $settings = file_exists($settingsPath) ? (json_decode(file_get_contents($settingsPath), true) ?: []) : [];
     $openingBalance = (float) ($settings['bursar_opening_balance'] ?? 0);
 
     $incomeTotal = (float) Transaction::query()->where('type', 'Income')->where('is_void', false)->sum('amount_paid');

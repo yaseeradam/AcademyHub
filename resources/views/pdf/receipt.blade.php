@@ -308,22 +308,50 @@
         </style>
     </head>
     <body>
+        @php
+            $logoSetting = config('academyhub.school_logo');
+            $logoCandidates = array_filter([
+                $logoSetting ? public_path('uploads/' . str_replace('\\', '/', $logoSetting)) : null,
+                $logoSetting ? public_path(str_replace('\\', '/', $logoSetting)) : null,
+                $logoSetting ? storage_path('app/public/' . str_replace('\\', '/', $logoSetting)) : null,
+                public_path('academy.png'),
+                public_path('logo.png'),
+            ]);
+            $receiptLogoDataUri = null;
+            foreach ($logoCandidates as $cand) {
+                if ($cand && file_exists($cand)) {
+                    $ext = strtolower(pathinfo($cand, PATHINFO_EXTENSION));
+                    $mime = match ($ext) {
+                        'jpg', 'jpeg' => 'image/jpeg',
+                        'webp' => 'image/webp',
+                        'svg' => 'image/svg+xml',
+                        default => 'image/png',
+                    };
+                    $raw = @file_get_contents($cand);
+                    if ($raw) {
+                        $receiptLogoDataUri = 'data:' . $mime . ';base64,' . base64_encode($raw);
+                        break;
+                    }
+                }
+            }
+        @endphp
+
         @if ($transaction->is_void)
             <div class="void-watermark">VOID</div>
         @endif
 
-        @if(config('academyhub.school_logo'))
+        @if($receiptLogoDataUri)
             <div class="watermark">
-                <img src="{{ storage_path('app/public/' . config('academyhub.school_logo')) }}" alt="Watermark" style="width: 100%; height: 100%; object-fit: contain;" />
+                <img src="{{ $receiptLogoDataUri }}" alt="Watermark" style="width: 100%; height: 100%; object-fit: contain;" />
             </div>
         @endif
 
         <div class="receipt-container">
             <div class="header">
                 <div class="header-flex">
-                    @if(config('academyhub.school_logo'))
+                    @if($receiptLogoDataUri)
                         <div class="header-logo">
-                            <img src="{{ storage_path('app/public/' . config('academyhub.school_logo')) }}" alt="Logo" class="logo" />
+                            <img src="{{ $receiptLogoDataUri }}" alt="Logo" class="logo" />
                         </div>
                     @endif
                     <div class="header-center">
@@ -340,9 +368,9 @@
                         @endif
                         <div class="receipt-title">Official Payment Receipt</div>
                     </div>
-                    @if(config('academyhub.school_logo'))
+                    @if($receiptLogoDataUri)
                         <div class="header-logo">
-                            <img src="{{ storage_path('app/public/' . config('academyhub.school_logo')) }}" alt="Logo" class="logo" />
+                            <img src="{{ $receiptLogoDataUri }}" alt="Logo" class="logo" />
                         </div>
                     @endif
                 </div>
