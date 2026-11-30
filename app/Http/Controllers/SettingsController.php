@@ -564,7 +564,7 @@ class SettingsController extends Controller
             $subjectCount = max(1, (int) $rows->count());
             $average = round($grandTotal / $subjectCount, 2);
 
-            $savedSettings = $this->readSettings();
+            $savedSettings = $this->loadSettings($this->settingsPath());
             $settingBool = function (string $key, bool $default = false) use ($savedSettings): bool {
                 if (! array_key_exists($key, $savedSettings)) {
                     return $default;
