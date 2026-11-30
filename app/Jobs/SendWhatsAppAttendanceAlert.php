@@ -89,6 +89,24 @@ class SendWhatsAppAttendanceAlert implements ShouldQueue
                        "_Thank you for choosing {$schoolName}!_";
         }
 
+        $provider = config('services.whatsapp.provider', 'evolution');
+
+        if ($provider === 'evolution') {
+            $tenant = \App\Models\Tenant::find($tenantId);
+            $sent = \App\Support\WhatsAppService::sendMessage(
+                phone: $phone,
+                message: $message,
+                tenant: $tenant
+            );
+
+            if ($sent) {
+                Log::info("WhatsApp attendance alert sent via Evolution API to guardian of student {$this->student->id} ({$phone})");
+            } else {
+                Log::warning("WhatsApp attendance alert via Evolution API failed for student {$this->student->id} ({$phone})");
+            }
+            return;
+        }
+
         $token   = config('services.whatsapp.token');
         $phoneId = config('services.whatsapp.phone_number_id');
 
@@ -133,6 +151,13 @@ class SendWhatsAppAttendanceAlert implements ShouldQueue
         $cleanPhone = preg_replace('/\D/', '', $phone);
         if (str_starts_with($cleanPhone, '0') && strlen($cleanPhone) === 11) {
             $cleanPhone = '234' . substr($cleanPhone, 1);
+        }
+
+        if (config('services.whatsapp.provider', 'evolution') === 'evolution') {
+            $sent = \App\Support\WhatsAppService::sendMessage($cleanPhone, $message);
+            return $sent
+                ? ['status' => 'success', 'message' => "WhatsApp message successfully delivered to {$cleanPhone} via Evolution Gateway!"]
+                : ['status' => 'error', 'message' => "Evolution Gateway could not deliver to {$cleanPhone}. Check that WhatsApp is connected in Settings → WhatsApp Gateway."];
         }
 
         $token   = config('services.whatsapp.token');

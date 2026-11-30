@@ -141,6 +141,23 @@ class WhatsAppService
                 ];
             }
 
+            // Circuit breaker: avoid hammering Evolution API when it just reported Connection Closed
+            $closedCacheKey = "evolution_conn_closed_{$instance}";
+            if (\Illuminate\Support\Facades\Cache::has($closedCacheKey)) {
+                Log::warning("WhatsAppService (Evolution API): Skipping send to {$toPhone} — instance '{$instance}' is disconnected (cooldown active).");
+                return false;
+            }
+
+            // Anti-ban throttle: enforce a small gap (350ms) between consecutive outbound messages per instance
+            $lastSentKey = "evolution_last_sent_ms_{$instance}";
+            $nowMs = (int) round(microtime(true) * 1000);
+            $lastMs = (int) \Illuminate\Support\Facades\Cache::get($lastSentKey, 0);
+            $elapsed = $nowMs - $lastMs;
+            if ($lastMs > 0 && $elapsed >= 0 && $elapsed < 350) {
+                usleep((350 - $elapsed) * 1000);
+            }
+            \Illuminate\Support\Facades\Cache::put($lastSentKey, (int) round(microtime(true) * 1000), now()->addMinutes(5));
+
             $response = Http::withOptions(['verify' => false, 'timeout' => 15])
                 ->withHeaders([
                     'apikey'       => $apiKey,
@@ -149,9 +166,13 @@ class WhatsAppService
                 ->post($url, $payload);
 
             if ($response->failed()) {
+                $body = $response->body();
+                if (str_contains($body, 'Connection Closed')) {
+                    \Illuminate\Support\Facades\Cache::put($closedCacheKey, true, now()->addSeconds(30));
+                }
                 Log::error('WhatsAppService (Evolution API): Failed to send message', [
                     'status' => $response->status(),
-                    'body'   => $response->body(),
+                    'body'   => $body,
                 ]);
                 return false;
             }
@@ -269,6 +290,7 @@ class WhatsAppService
                 // connectionState in v2 does NOT return ownerJid.
                 // Fetch it from fetchInstances when connected.
                 if ($isConnected) {
+                    \Illuminate\Support\Facades\Cache::forget("evolution_conn_closed_{$instance}");
                     try {
                         $infoRes = Http::withOptions(['verify' => false, 'timeout' => 5])
                             ->withHeaders(['apikey' => $apiKey])
@@ -276,9 +298,13 @@ class WhatsAppService
 
                         if ($infoRes->successful()) {
                             $instances = $infoRes->json();
-                            // Response is an array of instance objects
+                            // Evolution v2.3+ returns ownerJid at top level; older versions nest under ['instance']
                             $inst = is_array($instances) ? ($instances[0] ?? null) : null;
-                            $phone = $inst['instance']['owner'] ?? $inst['instance']['ownerJid'] ?? null;
+                            $phone = $inst['ownerJid']
+                                ?? $inst['owner']
+                                ?? $inst['instance']['ownerJid']
+                                ?? $inst['instance']['owner']
+                                ?? null;
                         }
                     } catch (\Exception $e) {
                         // Non-critical: phone display will show 'Active Instance' fallback
@@ -328,7 +354,7 @@ class WhatsAppService
                         'qrcode'       => true,
                         'integration'  => 'WHATSAPP-BAILEYS',
                         'webhook' => [
-                            'url'      => rtrim(config('app.url', 'http://app'), '/') . '/api/whatsapp/webhook',
+                            'url'      => config('services.whatsapp.webhook_url', 'http://app/api/whatsapp/webhook'),
                             'byEvents' => false,
                             'enabled'  => true,
                             'events'   => ['MESSAGES_UPSERT'],

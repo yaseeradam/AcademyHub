@@ -81,7 +81,7 @@ class WhatsAppController extends Controller
 
         // --- Try staff / parent / admin login (email) ---
         $user = \App\Models\User::where('email', $identifier)
-            ->whereIn('role', ['admin', 'teacher', 'bursar', 'parent'])
+            ->whereIn('role', ['admin', 'proprietor', 'teacher', 'bursar', 'parent'])
             ->first();
 
         if (! $user) {
@@ -149,7 +149,7 @@ class WhatsAppController extends Controller
     public function getUser($phone)
     {
         $user = \App\Models\User::where('whatsapp_phone', $phone)
-            ->whereIn('role', ['parent', 'teacher', 'admin', 'superadmin', 'bursar', 'student'])
+            ->whereIn('role', ['parent', 'teacher', 'admin', 'proprietor', 'superadmin', 'bursar', 'student'])
             ->with('tenant')
             ->first();
 
@@ -172,7 +172,7 @@ class WhatsAppController extends Controller
         ]);
 
         $user = \App\Models\User::where('email', $request->email)
-            ->whereIn('role', ['parent', 'teacher', 'admin', 'superadmin', 'bursar'])
+            ->whereIn('role', ['parent', 'teacher', 'admin', 'proprietor', 'superadmin', 'bursar'])
             ->first();
             
         if (!$user) {
@@ -257,6 +257,66 @@ class WhatsAppController extends Controller
     }
 
 
+    /**
+     * Format student scores strictly exposing only published/released components
+     * for the student's class & section so HubGenie never leaks draft scores.
+     */
+    private function formatVisibleScoresForStudent(\App\Models\Student $student, $scores): array
+    {
+        $sectionId = $student->section_id ? (int) $student->section_id : null;
+        $ca1Max  = max(0, (int) config('academyhub.results_ca1_max', 20));
+        $ca2Max  = max(0, (int) config('academyhub.results_ca2_max', 20));
+        $examMax = max(0, (int) config('academyhub.results_exam_max', 60));
+
+        $stateCache = [];
+        $result = [];
+
+        foreach ($scores as $score) {
+            $cId  = (int) ($score->class_id ?: $student->class_id);
+            $term = (int) ($score->term ?? 0);
+            $sess = (string) ($score->session ?? '');
+            if ($term <= 0 || $sess === '') {
+                continue;
+            }
+
+            $key = "{$cId}|{$sectionId}|{$term}|{$sess}";
+            if (! isset($stateCache[$key])) {
+                $stateCache[$key] = \App\Models\ResultPublication::publishedState($cId, $term, $sess, $sectionId);
+            }
+            $state = $stateCache[$key];
+
+            if (! $state['any']) {
+                continue;
+            }
+
+            $isFull = $state['full'] || ($state['ca1'] && $state['ca2'] && $state['exam']);
+            $ca1  = $state['ca1'] ? (int) $score->ca1 : null;
+            $ca2  = $state['ca2'] ? (int) $score->ca2 : null;
+            $exam = $state['exam'] ? (int) $score->exam : null;
+            $visibleTotal = ($ca1 ?? 0) + ($ca2 ?? 0) + ($exam ?? 0);
+            $visibleMax = max(1,
+                ($state['ca1'] ? $ca1Max : 0) +
+                ($state['ca2'] ? $ca2Max : 0) +
+                ($state['exam'] ? $examMax : 0)
+            );
+
+            $result[] = [
+                'subject'      => $score->subject?->name,
+                'ca1_score'    => $ca1,
+                'ca2_score'    => $ca2,
+                'exam_score'   => $exam,
+                'total_score'  => $visibleTotal,
+                'max_score'    => $visibleMax,
+                'grade'        => $isFull ? ($score->grade ?: 'N/A') : 'Pending (Partial Release)',
+                'release_mode' => $isFull ? 'full' : 'partial',
+                'term'         => $term,
+                'session'      => $sess,
+            ];
+        }
+
+        return $result;
+    }
+
     private function buildParentContext(\App\Models\User $parent): array
     {
         $parent->load([
@@ -340,18 +400,23 @@ class WhatsAppController extends Controller
 
                 $attendanceTodayText = 'Not Marked Yet Today (Roll call pending)';
                 if ($todayMark) {
-                    if ($todayMark->status === 'P') $attendanceTodayText = 'Present';
-                    elseif ($todayMark->status === 'L') $attendanceTodayText = 'Late';
-                    elseif ($todayMark->status === 'A') $attendanceTodayText = 'Absent';
+                    $st = strtolower(trim((string) $todayMark->status));
+                    if (in_array($st, ['p', 'present'], true)) $attendanceTodayText = 'Present';
+                    elseif (in_array($st, ['l', 'late'], true)) $attendanceTodayText = 'Late';
+                    elseif (in_array($st, ['a', 'absent'], true)) $attendanceTodayText = 'Absent';
+                    elseif (in_array($st, ['e', 'excused'], true)) $attendanceTodayText = 'Excused';
+                    else $attendanceTodayText = ucfirst($st);
                 }
 
                 $attendanceHistory = $student->attendanceMarks->map(function ($m) {
                     $dateStr = $m->sheet ? \Carbon\Carbon::parse($m->sheet->date)->format('D, M j, Y') : 'Unknown Date';
-                    $statusText = match($m->status) {
-                        'P' => 'Present',
-                        'L' => 'Late',
-                        'A' => 'Absent',
-                        default => $m->status
+                    $st = strtolower(trim((string) $m->status));
+                    $statusText = match(true) {
+                        in_array($st, ['p', 'present'], true) => 'Present',
+                        in_array($st, ['l', 'late'], true)    => 'Late',
+                        in_array($st, ['a', 'absent'], true)  => 'Absent',
+                        in_array($st, ['e', 'excused'], true) => 'Excused',
+                        default => (string) $m->status,
                     };
                     return [
                         'date' => $dateStr,
@@ -406,15 +471,15 @@ class WhatsAppController extends Controller
                         'room' => $t->room
                     ])->all();
 
-                $studentClassIds = \App\Models\Score::where('student_id', $student->id)
-                    ->pluck('class_id')
-                    ->unique()
-                    ->filter()
-                    ->push($student->class_id)
-                    ->toArray();
-
-                $publishedResults = \App\Models\ResultPublication::whereIn('class_id', $studentClassIds)
-                    ->get()
+                $sectionId = $student->section_id ? (int) $student->section_id : null;
+                $pubQuery = \App\Models\ResultPublication::where('class_id', (int) $student->class_id)
+                    ->whereNotNull('published_at');
+                if ($sectionId !== null) {
+                    $pubQuery->where('section_id', $sectionId);
+                } else {
+                    $pubQuery->whereNull('section_id');
+                }
+                $publishedResults = $pubQuery->get()
                     ->map(fn($pub) => [
                         'term' => $pub->term,
                         'session' => $pub->session,
@@ -429,6 +494,8 @@ class WhatsAppController extends Controller
                         'is_submitted' => $hw->submissions->isNotEmpty(),
                     ];
                 })->values()->all();
+
+                $visibleScores = $this->formatVisibleScoresForStudent($student, $student->scores);
 
                 return [
                     'id' => $student->id,
@@ -451,18 +518,7 @@ class WhatsAppController extends Controller
                     'today_timetable' => $timetable,
                     'published_results' => $publishedResults,
                     'active_homework' => $homework,
-                    'recent_scores' => $student->scores->map(function ($score) {
-                        return [
-                            'subject'     => $score->subject?->name,
-                            'ca1_score'   => (int) $score->ca1,
-                            'ca2_score'   => (int) $score->ca2,
-                            'exam_score'  => (int) $score->exam,
-                            'total_score' => (int) $score->total,
-                            'grade'       => $score->grade ?: 'N/A',
-                            'term'        => $score->term ?? null,
-                            'session'     => $score->session ?? null,
-                        ];
-                    })->values()->all(),
+                    'recent_scores' => $visibleScores,
                 ];
             })->values()->all(),
         ];
@@ -771,37 +827,24 @@ class WhatsAppController extends Controller
             })
             ->first();
 
-        $studentClassIds = \App\Models\Score::where('student_id', $student->id)
-            ->pluck('class_id')
-            ->unique()
-            ->filter()
-            ->push($student->class_id)
-            ->toArray();
-
-        $publishedResults = \App\Models\ResultPublication::whereIn('class_id', $studentClassIds)
-            ->get()
+        $sectionId = $student->section_id ? (int) $student->section_id : null;
+        $pubQuery = \App\Models\ResultPublication::where('class_id', (int) $student->class_id)
+            ->whereNotNull('published_at');
+        if ($sectionId !== null) {
+            $pubQuery->where('section_id', $sectionId);
+        } else {
+            $pubQuery->whereNull('section_id');
+        }
+        $publishedResults = $pubQuery->get()
             ->map(fn($pub) => [
                 'term' => $pub->term,
                 'session' => $pub->session,
                 'published_at' => $pub->published_at?->toDateString(),
             ])->all();
 
-        // Fetch recent scores/results
-        $scores = $student->scores()
-            ->with('subject')
-            ->get()
-            ->map(function ($score) {
-                return [
-                    'subject'     => $score->subject?->name,
-                    'ca1_score'   => (int) $score->ca1,
-                    'ca2_score'   => (int) $score->ca2,
-                    'exam_score'  => (int) $score->exam,
-                    'total_score' => (int) $score->total,
-                    'grade'       => $score->grade ?: 'N/A',
-                    'term'        => $score->term,
-                    'session'     => $score->session,
-                ];
-            })->values()->all();
+        // Fetch only published/released scores/results for this student
+        $rawScores = $student->scores()->with('subject')->get();
+        $scores = $this->formatVisibleScoresForStudent($student, $rawScores);
 
         $timetable = \App\Models\TimetableEntry::where('class_id', $student->class_id)
             ->where('day_of_week', $dayOfWeek)
@@ -1171,24 +1214,14 @@ class WhatsAppController extends Controller
             $session = $active ?: date('Y') . '/' . (date('Y') + 1);
         }
 
-        // Verify if results are officially published for the class(es) the student has scores in for this term/session
-        $scoreClassIds = \App\Models\Score::where('student_id', $student->id)
-            ->where('term', $term)
-            ->where('session', $session)
-            ->pluck('class_id')
-            ->unique()
-            ->filter()
-            ->toArray();
-
-        if (empty($scoreClassIds)) {
-            $scoreClassIds = [$student->class_id];
-        }
-
-        $isPublished = \App\Models\ResultPublication::whereIn('class_id', $scoreClassIds)
-            ->where('term', $term)
-            ->where('session', $session)
-            ->whereNotNull('published_at')
-            ->exists();
+        // Verify if results are officially published for this student's class & section
+        $sectionId = $student->section_id ? (int) $student->section_id : null;
+        $isPublished = \App\Models\ResultPublication::isPublished(
+            (int) $student->class_id,
+            $term,
+            $session,
+            $sectionId
+        );
 
         if (!$isPublished) {
             abort(403, 'The report card for this term and session has not been officially published yet by the school administration.');
@@ -1832,13 +1865,21 @@ class WhatsAppController extends Controller
                     \Illuminate\Support\Facades\Cache::put($cacheKey, true, now()->addMinutes(10));
                 }
 
-                // Resolve real sender phone number (from contact remoteJid, not bot instance sender)
+                // Resolve real sender phone number (handle Baileys v7 @lid privacy JIDs via remoteJidAlt/participantAlt/senderPn)
                 $senderJid = $remoteJid;
                 if (str_contains($remoteJid, '@lid')) {
-                    if (!empty($key['participant']) && str_contains($key['participant'], '@s.whatsapp.net')) {
-                        $senderJid = $key['participant'];
-                    } elseif (!empty($data['participant']) && str_contains($data['participant'], '@s.whatsapp.net')) {
-                        $senderJid = $data['participant'];
+                    $altCandidates = [
+                        $key['remoteJidAlt'] ?? null,
+                        $key['participantAlt'] ?? null,
+                        $data['senderPn'] ?? null,
+                        $key['participant'] ?? null,
+                        $data['participant'] ?? null,
+                    ];
+                    foreach ($altCandidates as $cand) {
+                        if (is_string($cand) && !empty($cand) && (str_contains($cand, '@s.whatsapp.net') || preg_match('/^\d{10,15}$/', preg_replace('/\D/', '', $cand)))) {
+                            $senderJid = $cand;
+                            break;
+                        }
                     }
                 }
 
@@ -2039,20 +2080,14 @@ class WhatsAppController extends Controller
                     $this->loadTenantSettings($tenant);
                 }
 
-                // Verify if broadsheet results are officially published for this student's class, term, and session
-                $studentClassIds = \App\Models\Score::where('student_id', $studentObj->id)
-                    ->where('term', $term)
-                    ->where('session', $session)
-                    ->pluck('class_id')
-                    ->unique()
-                    ->filter()
-                    ->push($studentObj->class_id)
-                    ->toArray();
-
-                $isPublished = \App\Models\ResultPublication::whereIn('class_id', $studentClassIds)
-                    ->where('term', $term)
-                    ->where('session', $session)
-                    ->exists();
+                // Verify if results are officially published for this student's class & section
+                $sectionId = $studentObj->section_id ? (int) $studentObj->section_id : null;
+                $isPublished = \App\Models\ResultPublication::isPublished(
+                    (int) $studentObj->class_id,
+                    $term,
+                    $session,
+                    $sectionId
+                );
 
                 if (!$isPublished) {
                     $this->sendMetaMessage($phone, "⚠️ *Report Card Unavailable*\n\nThe official report card for Term {$term} ({$session}) has not been published yet by the school administration.");
@@ -2134,7 +2169,7 @@ class WhatsAppController extends Controller
                     return;
                 }
 
-                $stateObj['data']['school'] = $schoolSlug;
+                $stateObj['data']['school'] = $tenant->slug;
                 $stateObj['step'] = 'LOGIN_IDENTIFIER';
                 $stateObj['attempts'] = 0;
                 \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
@@ -2242,7 +2277,7 @@ class WhatsAppController extends Controller
 
                 // Check other users
                 $user = \App\Models\User::where('email', $identifier)
-                    ->whereIn('role', ['admin', 'teacher', 'bursar', 'parent'])
+                    ->whereIn('role', ['admin', 'proprietor', 'teacher', 'bursar', 'parent'])
                     ->first();
 
                 if (!$user) {
@@ -2410,16 +2445,11 @@ class WhatsAppController extends Controller
                 $botActive = $tenant->activeMarketplaceComponents()->where('slug', 'whatsapp-bot')->exists();
 
                 if (!$tenantActive || !$botActive) {
-                    // Deactivate user session on WhatsApp to prevent further loops
-                    $user->whatsapp_phone = null;
-                    $user->whatsapp_verified = false;
-                    $user->whatsapp_subscribed = false;
-                    $user->save();
-
+                    // Do NOT wipe user's linked whatsapp_phone on temporary suspension/plugin toggle
                     \Illuminate\Support\Facades\Cache::forget($cacheKey);
 
                     $reason = !$tenantActive ? "suspended or expired" : "uninstalled or deactivated";
-                    $this->sendMetaMessage($phone, "⚠️ *Service Unavailable*\n\nThis school's WhatsApp integration has been {$reason}. All automated interactions have been stopped. Please contact your school administrator.");
+                    $this->sendMetaMessage($phone, "⚠️ *Service Unavailable*\n\nThis school's WhatsApp integration is currently {$reason}. Please contact your school administrator.");
                     return;
                 }
 
@@ -2427,29 +2457,19 @@ class WhatsAppController extends Controller
                 $this->loadTenantSettings($tenant);
             }
 
-            // Verify that the User account itself is active
+            // Verify that the User account itself is active (do NOT wipe whatsapp_phone)
             if (!$user->is_active) {
-                $user->whatsapp_phone = null;
-                $user->whatsapp_verified = false;
-                $user->whatsapp_subscribed = false;
-                $user->save();
-
                 \Illuminate\Support\Facades\Cache::forget($cacheKey);
-                $this->sendMetaMessage($phone, "⚠️ *Account Suspended*\n\nYour school account is currently inactive. WhatsApp access has been disconnected. Please contact the school administrator.");
+                $this->sendMetaMessage($phone, "⚠️ *Account Inactive*\n\nYour school account is currently inactive. Please contact the school administrator.");
                 return;
             }
 
-            // If the user is a student, verify that their student profile is active
+            // If the user is a student, verify that their student profile is active (case-insensitive, non-destructive)
             if ($user->role === 'student') {
                 $student = \App\Models\Student::where('user_id', $user->id)->first();
-                if (!$student || $student->status !== 'Active') {
-                    $user->whatsapp_phone = null;
-                    $user->whatsapp_verified = false;
-                    $user->whatsapp_subscribed = false;
-                    $user->save();
-
+                if (!$student || strtolower((string) $student->status) !== 'active') {
                     \Illuminate\Support\Facades\Cache::forget($cacheKey);
-                    $this->sendMetaMessage($phone, "⚠️ *Access Revoked*\n\nYour student profile is no longer active. WhatsApp access has been disconnected.");
+                    $this->sendMetaMessage($phone, "⚠️ *Access Restricted*\n\nYour student profile is currently not active. Please contact the school administrator.");
                     return;
                 }
             }
@@ -2503,7 +2523,7 @@ class WhatsAppController extends Controller
             if (!empty($todaySheetIds)) {
                 $todayMarks = \App\Models\AttendanceMark::whereIn('sheet_id', $todaySheetIds)->get();
                 $todayMarksCount = $todayMarks->count();
-                $presentMarksCount = $todayMarks->filter(fn($m) => in_array($m->status, ['P', 'L']))->count();
+                $presentMarksCount = $todayMarks->filter(fn($m) => in_array(strtolower(trim((string) $m->status)), ['p', 'l', 'present', 'late'], true))->count();
             }
 
             if ($todayMarksCount > 0) {
@@ -3000,6 +3020,12 @@ class WhatsAppController extends Controller
                 ];
             }
 
+            $closedCacheKey = "evolution_conn_closed_{$instance}";
+            if (\Illuminate\Support\Facades\Cache::has($closedCacheKey)) {
+                \Illuminate\Support\Facades\Log::warning("WhatsAppController (Evolution API): Skipping send to {$cleanPhone} — instance '{$instance}' is disconnected (cooldown active).");
+                return false;
+            }
+
             $response = \Illuminate\Support\Facades\Http::withOptions(['verify' => false, 'timeout' => 15])
                 ->withHeaders([
                     'apikey'       => $apiKey,
@@ -3008,10 +3034,14 @@ class WhatsAppController extends Controller
                 ->post($url, $payload);
 
             if ($response->failed()) {
+                $body = $response->body();
+                if (str_contains($body, 'Connection Closed')) {
+                    \Illuminate\Support\Facades\Cache::put($closedCacheKey, true, now()->addSeconds(30));
+                }
                 \Illuminate\Support\Facades\Log::error('WhatsAppController (Evolution API): Failed to send message', [
                     'phone'    => $cleanPhone,
                     'status'   => $response->status(),
-                    'response' => $response->body(),
+                    'response' => $body,
                 ]);
             } else {
                 \Illuminate\Support\Facades\Log::info('WhatsAppController (Evolution API): Message sent successfully', [

@@ -25,6 +25,9 @@ class WhatsAppGateway extends Component
     public ?string $qrCode = null;
 
     #[Locked]
+    public ?int $qrLoadedAt = null;
+
+    #[Locked]
     public ?string $errorMessage = null;
 
     #[Locked]
@@ -84,9 +87,15 @@ class WhatsAppGateway extends Component
                     $this->errorMessage = 'WhatsApp gateway returned an unexpected response. The container may be restarting.';
                 }
 
-                $this->loadQr();
+                // Only fetch a new QR on first load or every 45s — never on every 10s poll,
+                // otherwise Evolution API hits QRCODE_LIMIT=30 and kills the pairing session.
+                $shouldRefreshQr = empty($this->qrCode) || !$this->qrLoadedAt || (time() - $this->qrLoadedAt) >= 45;
+                if ($shouldRefreshQr && empty($this->errorMessage)) {
+                    $this->loadQr();
+                }
             } else {
                 $this->qrCode = null;
+                $this->qrLoadedAt = null;
                 // Clear disconnect banner once reconnected
                 $this->statusMessage = null;
             }
@@ -112,6 +121,7 @@ class WhatsAppGateway extends Component
         $qr = WhatsAppService::getEvolutionQr();
         // Clear stale QR on failure so expired codes aren't displayed
         $this->qrCode = $qr ?: null;
+        $this->qrLoadedAt = $qr ? time() : null;
     }
 
     /**
