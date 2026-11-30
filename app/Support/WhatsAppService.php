@@ -71,6 +71,96 @@ class WhatsAppService
     }
 
     /**
+     * Send a human-like "typing..." (composing) presence indicator via Evolution API.
+     * Best-effort and non-blocking (short timeout, never throws).
+     */
+    public static function sendPresence(string $phone, string $presence = 'composing', int $delayMs = 2500, ?\App\Models\Tenant $tenant = null): void
+    {
+        if (config('services.whatsapp.provider', 'evolution') !== 'evolution') {
+            return;
+        }
+
+        try {
+            $baseUrl  = rtrim(config('services.whatsapp.evolution_url', 'http://whatsapp:8080'), '/');
+            $apiKey   = config('services.whatsapp.evolution_api_key', 'academyhub-wa-secret-key');
+            $instance = self::getInstanceName($tenant);
+
+            if (\Illuminate\Support\Facades\Cache::has("evolution_conn_closed_{$instance}")) {
+                return;
+            }
+
+            $toPhone = preg_replace('/\D/', '', $phone);
+            if (str_starts_with($toPhone, '0') && strlen($toPhone) === 11) {
+                $toPhone = '234' . substr($toPhone, 1);
+            }
+            if (empty($toPhone)) {
+                return;
+            }
+
+            Http::withOptions(['verify' => false, 'timeout' => 3])
+                ->withHeaders([
+                    'apikey'       => $apiKey,
+                    'Content-Type' => 'application/json',
+                ])
+                ->post("{$baseUrl}/chat/sendPresence/{$instance}", [
+                    'number'   => $toPhone,
+                    'presence' => $presence,
+                    'delay'    => $delayMs,
+                ]);
+        } catch (\Throwable) {
+            // Non-critical UX enhancement
+        }
+    }
+
+    /**
+     * Download incoming media (e.g. voice note / audioMessage) from Evolution API as base64.
+     *
+     * @return array{base64: string, mimetype: string}|null
+     */
+    public static function downloadEvolutionMediaBase64(array $messageData, ?\App\Models\Tenant $tenant = null): ?array
+    {
+        try {
+            $baseUrl  = rtrim(config('services.whatsapp.evolution_url', 'http://whatsapp:8080'), '/');
+            $apiKey   = config('services.whatsapp.evolution_api_key', 'academyhub-wa-secret-key');
+            $instance = self::getInstanceName($tenant);
+
+            if (\Illuminate\Support\Facades\Cache::has("evolution_conn_closed_{$instance}")) {
+                return null;
+            }
+
+            $response = Http::withOptions(['verify' => false, 'timeout' => 20])
+                ->withHeaders([
+                    'apikey'       => $apiKey,
+                    'Content-Type' => 'application/json',
+                ])
+                ->post("{$baseUrl}/chat/getBase64FromMediaMessage/{$instance}", [
+                    'message'      => $messageData,
+                    'convertToMp4' => false,
+                ]);
+
+            if ($response->successful()) {
+                $json = $response->json();
+                $b64 = $json['base64'] ?? $json['data']['base64'] ?? null;
+                $mime = $json['mimetype'] ?? $json['data']['mimetype'] ?? 'audio/ogg';
+                if (is_string($b64) && $b64 !== '') {
+                    return ['base64' => $b64, 'mimetype' => $mime];
+                }
+            }
+
+            Log::warning('WhatsAppService: downloadEvolutionMediaBase64 failed', [
+                'status' => $response->status(),
+                'body'   => substr($response->body(), 0, 300),
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('WhatsAppService: downloadEvolutionMediaBase64 exception', [
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        return null;
+    }
+
+    /**
      * Send via Free Multi-Device Gateway (Evolution API / Baileys).
      */
     public static function sendEvolutionMessage(string $phone, string $message, ?string $mediaUrl = null, ?string $filename = null, ?string $caption = null, ?array $buttons = null, ?\App\Models\Tenant $tenant = null): bool
