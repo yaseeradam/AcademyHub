@@ -444,7 +444,7 @@ class WhatsAppService
                         'qrcode'       => true,
                         'integration'  => 'WHATSAPP-BAILEYS',
                         'webhook' => [
-                            'url'      => config('services.whatsapp.webhook_url', 'http://app/api/whatsapp/webhook'),
+                            'url'      => config('services.whatsapp.webhook_url', 'http://academyhub-app/api/whatsapp/webhook'),
                             'byEvents' => false,
                             'enabled'  => true,
                             'events'   => ['MESSAGES_UPSERT'],

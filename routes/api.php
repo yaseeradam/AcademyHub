@@ -199,8 +199,8 @@ Route::middleware(['auth:sanctum', 'active', 'enforce.tenant', \App\Http\Middlew
     });
 });
 
-// Public Meta WhatsApp Webhook
-Route::match(['get', 'post'], 'whatsapp/webhook', [WhatsAppController::class, 'handleWebhook'])->middleware('throttle:60,1');
+// Public Meta / Evolution WhatsApp Webhook
+Route::match(['get', 'post'], 'whatsapp/webhook', [WhatsAppController::class, 'handleWebhook'])->middleware('throttle:600,1');
 
 // WhatsApp Bot — authenticated via shared API key
 Route::prefix('whatsapp')

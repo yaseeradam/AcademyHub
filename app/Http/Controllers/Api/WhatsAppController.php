@@ -2846,14 +2846,22 @@ class WhatsAppController extends Controller
             return;
         }
 
-        // 5. Handle Logout
+        // 5. Handle Logout (disconnect all accounts linked to this WhatsApp phone)
         if ($textLower === 'logout') {
-            $user->whatsapp_phone = null;
-            $user->whatsapp_verified = false;
-            $user->whatsapp_subscribed = false;
-            $user->save();
+            \App\Models\User::where(function ($q) use ($phoneVariants, $last10) {
+                $q->whereIn('whatsapp_phone', $phoneVariants);
+                if (strlen($last10) >= 10) {
+                    $q->orWhere('whatsapp_phone', 'LIKE', "%{$last10}");
+                }
+            })->update([
+                'whatsapp_phone'      => null,
+                'whatsapp_verified'   => false,
+                'whatsapp_subscribed' => false,
+            ]);
 
             \Illuminate\Support\Facades\Cache::forget($cacheKey);
+            \Illuminate\Support\Facades\Cache::forget("whatsapp_active_student_{$phoneDigits}");
+            \Illuminate\Support\Facades\Cache::forget("whatsapp_chat_history_{$phoneDigits}");
             $this->sendMetaMessage($phone, "🔒 *Logged out successfully!*\n\nYour account has been disconnected from this WhatsApp number. You can type *login* anytime to connect again.");
             return;
         }
