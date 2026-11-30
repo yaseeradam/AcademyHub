@@ -162,6 +162,7 @@ class MarkAbsentStudents extends Command
                     $students,
                     $existingMarks,
                     $dateStr,
+                    $systemUserId,
                     &$totalAbsent,
                     &$totalExcused,
                     &$totalProtected

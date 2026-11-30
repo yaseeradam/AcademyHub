@@ -319,13 +319,18 @@ class WhatsAppController extends Controller
 
     private function buildParentContext(\App\Models\User $parent): array
     {
+        $activeSessionForQuery = \App\Models\AcademicTerm::activeSessionName() ?: date('Y') . '/' . (date('Y') + 1);
+
         $parent->load([
             'students.schoolClass',
             'students.attendanceMarks' => function ($q) {
                 $q->with('sheet')->latest()->limit(5);
             },
-            'students.scores' => function ($q) {
-                $q->with('subject');
+            'students.scores' => function ($q) use ($activeSessionForQuery) {
+                $q->with('subject')
+                  ->where('session', $activeSessionForQuery)
+                  ->orderByDesc('term')
+                  ->limit(30);
             },
         ]);
 
@@ -345,7 +350,7 @@ class WhatsAppController extends Controller
 
         $events = \App\Models\SchoolEvent::where('starts_at', '>=', today())
             ->orderBy('starts_at')
-            ->limit(5)
+            ->limit(3)
             ->get()
             ->map(function($e) use ($parent) {
                 $rsvp = \App\Models\EventRsvp::where('event_id', $e->id)
@@ -354,7 +359,7 @@ class WhatsAppController extends Controller
                 return [
                     'id' => $e->id,
                     'title' => $e->title,
-                    'description' => $e->description,
+                    'description' => mb_substr((string) $e->description, 0, 140),
                     'date' => $e->starts_at?->toDateString(),
                     'location' => $e->location,
                     'your_rsvp_status' => $rsvp ? $rsvp->status : 'no response yet'
@@ -364,11 +369,11 @@ class WhatsAppController extends Controller
         $announcements = \App\Models\Announcement::whereIn('audience', ['parent', 'all'])
             ->where('published_at', '<=', now())
             ->latest()
-            ->limit(5)
+            ->limit(3)
             ->get(['title', 'body', 'published_at'])
             ->map(fn($a) => [
                 'title' => $a->title,
-                'body' => strip_tags((string)$a->body),
+                'body' => mb_substr(strip_tags((string)$a->body), 0, 160),
                 'date' => $a->published_at?->toDateString()
             ])->all();
 
@@ -1074,7 +1079,7 @@ class WhatsAppController extends Controller
             $roleLabel = "staff member ({$user->role})";
         }
         
-        $contextJson = json_encode($context, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        $contextJson = json_encode($context, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
         $history = $request->input('history', []);
         $historyText = "";
@@ -1628,7 +1633,16 @@ class WhatsAppController extends Controller
 
     private function tryGroqAPI(string $prompt, array $history = []): ?string
     {
-        $attempts = 3;
+        $configured = config('services.groq.model', 'llama-3.3-70b-versatile');
+        $models = array_values(array_filter(array_unique([
+            $configured,
+            'llama-3.3-70b-versatile',
+            'openai/gpt-oss-120b',
+            'llama-3.1-8b-instant',
+        ])));
+        $attempts = count($models);
+        $recentHistory = array_slice($history, -6);
+
         for ($i = 0; $i < $attempts; $i++) {
             try {
                 $raw = config('services.groq.key');
@@ -1642,19 +1656,17 @@ class WhatsAppController extends Controller
                     ['role' => 'system', 'content' => 'You are HubGenie, a warm, empathetic, human school coordinator assistant. Use ONLY the verified real-time school records provided in the prompt. Match the user\'s language naturally: if they write in Hausa, reply warmly in Hausa; if in English or Pidgin, reply in warm natural English (or light friendly Pidgin if appropriate). Keep replies concise, helpful, and easy to scan on a phone. NEVER use robotic terms (AI, bot, database, context, system, model). Format bold text with single asterisks (*bold*) and lists with literal bullets (•). NEVER use double asterisks (**) or markdown headings.'],
                 ];
 
-                foreach ($history as $msg) {
+                foreach ($recentHistory as $msg) {
                     if (isset($msg['role']) && isset($msg['content'])) {
                         $messages[] = [
                             'role'    => $msg['role'],
-                            'content' => $msg['content']
+                            'content' => mb_substr((string) $msg['content'], 0, 600),
                         ];
                     }
                 }
 
                 $messages[] = ['role' => 'user', 'content' => $prompt];
 
-                $configured = config('services.groq.model', 'qwen/qwen3.8-27b');
-                $models = array_values(array_filter(array_unique([$configured, 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b', 'openai/gpt-oss-120b'])));
                 $chosenModel = $models[$i % count($models)];
 
                 $response = \Illuminate\Support\Facades\Http::withOptions(['verify' => false])
@@ -2967,7 +2979,7 @@ class WhatsAppController extends Controller
             $roleLabel = "staff member ({$user->role})";
         }
 
-        $contextJson = json_encode($context, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        $contextJson = json_encode($context, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
         $prompt = "You are HubGenie, the official school coordinator assistant for the AcademyHub school management system.\n" .
                   "You are chatting with a {$roleLabel} on WhatsApp. Here is the verified, real-time context of the logged-in user, their school, academic calendar, and system statistics:\n" .

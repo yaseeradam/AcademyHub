@@ -265,8 +265,10 @@ class BiometricSyncService
             );
         }
 
-        // WhatsApp notification to parent
-        if (!empty($student->guardian_phone)) {
+        // WhatsApp notification to parent — ONLY for live today's punches (within 45 mins),
+        // never for offline historical batch uploads which would flood WhatsApp and risk logout.
+        $isLivePunch = $punchTime->isToday() && abs(now()->diffInMinutes($punchTime, false)) <= 45;
+        if ($isLivePunch && (!empty($student->guardian_phone) || $student->parents()->where('whatsapp_verified', true)->exists())) {
             $actionType = $isDeparture ? 'checkout' : 'checkin';
             $alertCacheKey = "zk_wa_alert_{$actionType}_{$student->id}_{$dateStr}";
             if (!Cache::has($alertCacheKey)) {

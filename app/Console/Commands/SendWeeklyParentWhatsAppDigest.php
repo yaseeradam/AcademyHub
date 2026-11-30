@@ -127,6 +127,7 @@ class SendWeeklyParentWhatsAppDigest extends Command
 
                 if (WhatsAppService::sendMessage($parent->whatsapp_phone, $body, null, null, null, null, $tenant)) {
                     $totalSent++;
+                    sleep(random_int(4, 7));
                 }
             }
         }

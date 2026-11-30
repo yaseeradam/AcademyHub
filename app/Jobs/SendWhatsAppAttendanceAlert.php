@@ -56,7 +56,53 @@ class SendWhatsAppAttendanceAlert implements ShouldQueue
             return;
         }
 
-        $phone = preg_replace('/\D/', '', $this->student->guardian_phone ?? '');
+        $punchTime = Carbon::parse($this->punchTimeStr);
+
+        // Guard against stale historical biometric sync dumps (e.g. morning punches synced at night)
+        if (! $punchTime->isToday() || abs(now()->diffInMinutes($punchTime, false)) > 60) {
+            Log::info("WhatsApp attendance alert skipped for student {$this->student->id}: stale punch ({$this->punchTimeStr})");
+            return;
+        }
+
+        $provider = config('services.whatsapp.provider', 'evolution');
+        $phone = '';
+        $guardianName = $this->student->guardian_name ?: 'Parent/Guardian';
+
+        if ($provider === 'evolution') {
+            // CRITICAL ANTI-BAN GUARD (Baileys / Evolution API):
+            // Never cold-blast unverified phone numbers that have never messaged HubGenie.
+            // Only send automated push alerts to parents who connected & verified on WhatsApp.
+            $verifiedParent = $this->student->parents()
+                ->withoutGlobalScopes()
+                ->where('is_active', true)
+                ->where('whatsapp_verified', true)
+                ->where('whatsapp_subscribed', true)
+                ->whereNotNull('whatsapp_phone')
+                ->first();
+
+            if (! $verifiedParent && ! empty($this->student->guardian_phone)) {
+                $rawDigits = preg_replace('/\D/', '', $this->student->guardian_phone);
+                $last10 = strlen($rawDigits) >= 10 ? substr($rawDigits, -10) : '';
+                if ($last10 !== '') {
+                    $verifiedParent = \App\Models\User::withoutGlobalScopes()
+                        ->where('tenant_id', $tenantId)
+                        ->where('is_active', true)
+                        ->where('whatsapp_verified', true)
+                        ->where('whatsapp_subscribed', true)
+                        ->where('whatsapp_phone', 'LIKE', "%{$last10}")
+                        ->first();
+                }
+            }
+
+            if (! $verifiedParent || empty($verifiedParent->whatsapp_phone)) {
+                return;
+            }
+
+            $phone = preg_replace('/\D/', '', $verifiedParent->whatsapp_phone);
+            $guardianName = $verifiedParent->name ?: $guardianName;
+        } else {
+            $phone = preg_replace('/\D/', '', $this->student->guardian_phone ?? '');
+        }
 
         if (empty($phone)) {
             return;
@@ -67,9 +113,7 @@ class SendWhatsAppAttendanceAlert implements ShouldQueue
             $phone = '234' . substr($phone, 1);
         }
 
-        $punchTime    = Carbon::parse($this->punchTimeStr);
-        $schoolName   = config('academyhub.school_name') ?: config('app.name', 'AcademyHub');
-        $guardianName = $this->student->guardian_name ?: 'Parent/Guardian';
+        $schoolName = config('academyhub.school_name') ?: config('app.name', 'AcademyHub');
 
         if ($this->action === 'checkout') {
             $message = "👋 *DEPARTURE ALERT - {$schoolName}*\n\n" .
@@ -89,10 +133,10 @@ class SendWhatsAppAttendanceAlert implements ShouldQueue
                        "_Thank you for choosing {$schoolName}!_";
         }
 
-        $provider = config('services.whatsapp.provider', 'evolution');
-
         if ($provider === 'evolution') {
             $tenant = \App\Models\Tenant::find($tenantId);
+            // Human-safe pacing jitter (4–8s) between queued attendance alerts to prevent WhatsApp spam flags
+            sleep(random_int(4, 8));
             $sent = \App\Support\WhatsAppService::sendMessage(
                 phone: $phone,
                 message: $message,
