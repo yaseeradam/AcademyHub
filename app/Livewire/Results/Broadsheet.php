@@ -419,15 +419,6 @@ class Broadsheet extends Component
             );
         }
 
-        if (!empty($sectionIds)) {
-            \App\Models\ResultPublication::query()
-                ->where('class_id', $this->classId)
-                ->whereNull('section_id')
-                ->where('term', $this->term)
-                ->where('session', $this->session)
-                ->delete();
-        }
-
         unset($this->isPublished);
 
         Audit::log('results.published', null, [

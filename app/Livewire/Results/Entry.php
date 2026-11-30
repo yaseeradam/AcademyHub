@@ -1328,16 +1328,6 @@ class Entry extends Component
             ]);
         }
 
-        // Remove any legacy section_id=NULL row when this class uses sections
-        if ($targetSectionIds !== [null]) {
-            ResultPublication::query()
-                ->where('class_id', (int) $this->classId)
-                ->whereNull('section_id')
-                ->where('term', (int) $this->term)
-                ->where('session', (string) $this->session)
-                ->delete();
-        }
-
         $this->clearPublicationCache();
 
         $sectionLabel = '';
@@ -1418,16 +1408,6 @@ class Entry extends Component
                     'session'    => $this->session,
                 ]);
             }
-        }
-
-        // Remove any legacy section_id=NULL row when this class uses sections
-        if ($targetSectionIds !== [null]) {
-            ResultPublication::query()
-                ->where('class_id', (int) $this->classId)
-                ->whereNull('section_id')
-                ->where('term', (int) $this->term)
-                ->where('session', (string) $this->session)
-                ->delete();
         }
 
         $this->clearPublicationCache();
