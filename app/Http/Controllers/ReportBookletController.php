@@ -38,8 +38,10 @@ class ReportBookletController extends Controller
                 if (is_string($allowedClassIds)) {
                     $allowedClassIds = json_decode($allowedClassIds, true) ?: [];
                 }
-                $allowedClassIds = is_array($allowedClassIds) ? $allowedClassIds : [];
-                abort_unless(in_array($student->class_id, $allowedClassIds), 403, 'Student Dashboard is not active for your child\'s class.');
+                $allowedClassIds = is_array($allowedClassIds) ? array_filter($allowedClassIds) : [];
+                if (! empty($allowedClassIds)) {
+                    abort_unless(in_array($student->class_id, $allowedClassIds), 403, 'Student Dashboard is not active for your child\'s class.');
+                }
             }
         } else {
             abort_unless($user->hasPermission('results.broadsheet') || in_array($user->role, ['admin', 'proprietor'], true), 403);
@@ -60,8 +62,9 @@ class ReportBookletController extends Controller
         $isParentOrStudent = in_array($user->role, ['parent', 'student'], true);
 
         if ($isParentOrStudent) {
-            // Check publication: must have at least one term published for this student's class
-            $publishedTerms = \App\Models\ResultPublication::publishedTermsForClass($student->class_id, $session);
+            // Check publication: must have at least one term published for this student's class & section
+            $sectionId = $student->section_id ? (int) $student->section_id : null;
+            $publishedTerms = \App\Models\ResultPublication::publishedTermsForClass((int) $student->class_id, $session, $sectionId);
             if (empty($publishedTerms)) {
                 abort(403, 'Academic results for this session have not yet been published by the school administration.');
             }
@@ -210,8 +213,10 @@ class ReportBookletController extends Controller
                 if (is_string($allowedClassIds)) {
                     $allowedClassIds = json_decode($allowedClassIds, true) ?: [];
                 }
-                $allowedClassIds = is_array($allowedClassIds) ? $allowedClassIds : [];
-                abort_unless(in_array($student->class_id, $allowedClassIds), 403, 'Student Dashboard is not active for your child\'s class.');
+                $allowedClassIds = is_array($allowedClassIds) ? array_filter($allowedClassIds) : [];
+                if (! empty($allowedClassIds)) {
+                    abort_unless(in_array($student->class_id, $allowedClassIds), 403, 'Student Dashboard is not active for your child\'s class.');
+                }
             }
         } elseif ($user->role === 'student') {
             abort_unless($user->email === $student->admission_number || session('student_id') == $student->id, 403);
@@ -234,7 +239,8 @@ class ReportBookletController extends Controller
         $isParentOrStudent = in_array($user->role, ['parent', 'student'], true);
 
         if ($isParentOrStudent) {
-            $publishedTerms = \App\Models\ResultPublication::publishedTermsForClass($student->class_id, $session);
+            $sectionId = $student->section_id ? (int) $student->section_id : null;
+            $publishedTerms = \App\Models\ResultPublication::publishedTermsForClass((int) $student->class_id, $session, $sectionId);
             if (empty($publishedTerms)) {
                 abort(403, 'Academic results for this session have not yet been published by the school administration.');
             }

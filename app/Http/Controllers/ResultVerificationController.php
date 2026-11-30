@@ -34,8 +34,9 @@ class ResultVerificationController extends Controller
 
         $session = AcademicSession::activeName() ?: (now()->format('Y') . '/' . (now()->format('Y') + 1));
 
-        // Retrieve published terms for student's class
-        $publishedTerms = ResultPublication::publishedTermsForClass($student->class_id, $session);
+        // Retrieve published terms for student's class & section
+        $sectionId = $student->section_id ? (int) $student->section_id : null;
+        $publishedTerms = ResultPublication::publishedTermsForClass((int) $student->class_id, $session, $sectionId);
 
         // Generate deterministic anti-tamper authenticity seal
         $hashSeed = ($student->tenant_id ?? '0') . '|' . $student->id . '|' . $student->admission_number . '|' . $student->created_at?->timestamp;

@@ -7,6 +7,7 @@
         'D' => ['label' => 'Below Avg',    'bg' => 'bg-orange-100',  'text' => 'text-orange-800',  'bar' => 'bg-orange-500'],
         'E' => ['label' => 'Poor',         'bg' => 'bg-red-100',     'text' => 'text-red-700',     'bar' => 'bg-red-400'],
         'F' => ['label' => 'Fail',         'bg' => 'bg-red-200',     'text' => 'text-red-900',     'bar' => 'bg-red-600'],
+        '-' => ['label' => 'In Progress',  'bg' => 'bg-slate-100',   'text' => 'text-slate-600',   'bar' => 'bg-indigo-500'],
     ];
     $avgPct = $maxTotal > 0 ? round(($average / $maxTotal) * 100) : 0;
     $avgColor = $avgPct >= 70 ? 'text-emerald-600' : ($avgPct >= 50 ? 'text-amber-600' : 'text-red-600');
@@ -21,7 +22,7 @@
             <h1 class="text-2xl font-bold text-gray-900">My Results</h1>
             <p class="text-sm text-gray-500">{{ $student->full_name }} &bull; {{ $student->schoolClass?->name }}</p>
         </div>
-        @if ($published && $scores->isNotEmpty())
+        @if (!empty($fullPublished) && $scores->isNotEmpty())
             <a href="{{ route('student.report-card', ['term' => $selectedTerm, 'session' => $selectedSession]) }}"
                target="_blank"
                class="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-semibold text-white shadow hover:bg-violet-700 transition">

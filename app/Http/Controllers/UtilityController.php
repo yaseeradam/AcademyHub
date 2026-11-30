@@ -293,9 +293,8 @@ class UtilityController extends Controller
 
         abort_unless($term >= 1 && $term <= 3, 422);
 
-        $published = ResultPublication::where('class_id', $student->class_id)
-            ->where('term', $term)->where('session', $session)
-            ->whereNotNull('published_at')->exists();
+        $sectionId = $student->section_id ? (int) $student->section_id : null;
+        $published = ResultPublication::isPublished((int) $student->class_id, $term, $session, $sectionId);
         abort_unless($published, 403);
 
         $data = $reportCardService->build($student, $term, $session);

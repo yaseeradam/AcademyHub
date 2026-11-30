@@ -60,35 +60,78 @@ class Dashboard extends Component
         $this->stats['total_days'] = $totalAttendance;
         $this->stats['present_days'] = $presentCount;
 
-        // Academic performance
-        $scores = Score::where('student_id', $this->student->id)
-            ->where('session', $currentSession)
-            ->where('term', $currentTerm)
-            ->get();
+        // Academic performance — strictly gated by ResultPublication for this student's class & arm
+        $sectionId = $this->student->section_id ? (int) $this->student->section_id : null;
+        $pubState = \App\Models\ResultPublication::publishedState(
+            (int) $this->student->class_id,
+            (int) $currentTerm,
+            (string) $currentSession,
+            $sectionId
+        );
 
-        $this->stats['total_subjects'] = $scores->count();
-        $this->stats['average_score'] = $scores->count() > 0 
-            ? round($scores->avg('total'), 1) 
-            : 0;
+        $this->stats['total_subjects'] = 0;
+        $this->stats['average_score']  = 0;
+        $this->stats['grades']         = [];
+        $this->stats['position']       = null;
+        $this->stats['total_students'] = 0;
 
-        // Grade distribution
-        $this->stats['grades'] = $scores->groupBy('grade')->map->count()->toArray();
+        if ($pubState['any']) {
+            $ca1Max  = max(0, (int) config('academyhub.results_ca1_max', 20));
+            $ca2Max  = max(0, (int) config('academyhub.results_ca2_max', 20));
+            $examMax = max(0, (int) config('academyhub.results_exam_max', 60));
+            $isFull  = $pubState['full'] || ($pubState['ca1'] && $pubState['ca2'] && $pubState['exam']);
+            $visibleMax = max(1,
+                ($pubState['ca1'] ? $ca1Max : 0) +
+                ($pubState['ca2'] ? $ca2Max : 0) +
+                ($pubState['exam'] ? $examMax : 0)
+            );
 
-        // Position in class
-        $classScores = Score::where('class_id', $this->student->class_id)
-            ->where('session', $currentSession)
-            ->where('term', $currentTerm)
-            ->selectRaw('student_id, SUM(total) as total_score')
-            ->groupBy('student_id')
-            ->orderByDesc('total_score')
-            ->get();
+            $scores = Score::where('student_id', $this->student->id)
+                ->where('session', $currentSession)
+                ->where('term', $currentTerm)
+                ->get();
 
-        $position = $classScores->search(function($item) {
-            return $item->student_id == $this->student->id;
-        });
+            $this->stats['total_subjects'] = $scores->count();
+            if ($scores->isNotEmpty()) {
+                $avgVisible = $scores->avg(function ($s) use ($pubState, $isFull) {
+                    if ($isFull) {
+                        return (int) $s->total;
+                    }
+                    return ($pubState['ca1'] ? (int) $s->ca1 : 0)
+                        + ($pubState['ca2'] ? (int) $s->ca2 : 0)
+                        + ($pubState['exam'] ? (int) $s->exam : 0);
+                });
+                $this->stats['average_score'] = round(((float) $avgVisible / $visibleMax) * 100, 1);
+            }
 
-        $this->stats['position'] = $position !== false ? $position + 1 : null;
-        $this->stats['total_students'] = $classScores->count();
+            if ($isFull) {
+                $this->stats['grades'] = $scores->groupBy('grade')->map->count()->toArray();
+            }
+
+            if ($pubState['full'] && $scores->isNotEmpty()) {
+                $classScores = Score::where('class_id', $this->student->class_id)
+                    ->where('session', $currentSession)
+                    ->where('term', $currentTerm)
+                    ->when($sectionId, function ($q) use ($sectionId) {
+                        $q->whereIn('student_id', function ($sub) use ($sectionId) {
+                            $sub->select('id')->from('students')->where('section_id', $sectionId)->where('status', 'Active');
+                        });
+                    })
+                    ->selectRaw('student_id, SUM(total) as total_score')
+                    ->groupBy('student_id')
+                    ->orderByDesc('total_score')
+                    ->get();
+
+                $myTotal = (int) $scores->sum('total');
+                $higherCount = $classScores->filter(fn ($row) => (int) $row->total_score > $myTotal)->count();
+
+                $this->stats['position']       = $higherCount + 1;
+                $this->stats['total_students'] = Student::where('class_id', $this->student->class_id)
+                    ->when($sectionId, fn ($q) => $q->where('section_id', $sectionId))
+                    ->where('status', 'Active')
+                    ->count();
+            }
+        }
 
         // Homework stats
         $homework = $this->student->getHomeworkForStudent();

@@ -38,8 +38,10 @@ class ReportCardController extends Controller
                 if (is_string($allowedClassIds)) {
                     $allowedClassIds = json_decode($allowedClassIds, true) ?: [];
                 }
-                $allowedClassIds = is_array($allowedClassIds) ? $allowedClassIds : [];
-                abort_unless(in_array($student->class_id, $allowedClassIds), 403, 'Student Dashboard is not active for your child\'s class.');
+                $allowedClassIds = is_array($allowedClassIds) ? array_filter($allowedClassIds) : [];
+                if (! empty($allowedClassIds)) {
+                    abort_unless(in_array($student->class_id, $allowedClassIds), 403, 'Student Dashboard is not active for your child\'s class.');
+                }
             }
         } else {
             abort_unless($user && $user->hasPermission('results.broadsheet'), 403);
@@ -61,12 +63,8 @@ class ReportCardController extends Controller
         abort_unless(preg_match('/^\d{4}\/\d{4}$/', $session) === 1, 422);
 
         if (in_array($user->role, ['teacher', 'parent', 'student'], true)) {
-            $published = ResultPublication::query()
-                ->where('class_id', $student->class_id)
-                ->where('term', $term)
-                ->where('session', $session)
-                ->whereNotNull('published_at')
-                ->exists();
+            $sectionId = $student->section_id ? (int) $student->section_id : null;
+            $published = ResultPublication::isPublished((int) $student->class_id, $term, $session, $sectionId);
 
             abort_unless($published, 403, 'Academic results for this term have not yet been published.');
         }

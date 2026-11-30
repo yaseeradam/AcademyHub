@@ -50,53 +50,72 @@ class Results extends Component
             $sessions = $sessions->unique()->values();
         }
 
-        // Check if any results or assessments are published for this class/section/term/session
+        // Check publication state for this student's class & section
         $sectionId = $student->section_id ? (int) $student->section_id : null;
-        $published = ResultPublication::anyPublished((int) $student->class_id, (int) $this->selectedTerm, (string) $this->selectedSession, $sectionId);
+        $classId   = (int) $student->class_id;
+        $term      = (int) $this->selectedTerm;
+        $session   = (string) $this->selectedSession;
+
+        $pubState      = ResultPublication::publishedState($classId, $term, $session, $sectionId);
+        $published     = (bool) $pubState['any'];
+        $fullPublished = (bool) $pubState['full'];
+
+        $ca1Max  = max(0, (int) config('academyhub.results_ca1_max', 20));
+        $ca2Max  = max(0, (int) config('academyhub.results_ca2_max', 20));
+        $examMax = max(0, (int) config('academyhub.results_exam_max', 60));
+
+        $isCa1  = (bool) $pubState['ca1'];
+        $isCa2  = (bool) $pubState['ca2'];
+        $isExam = (bool) $pubState['exam'];
+        $isFull = $fullPublished || ($isCa1 && $isCa2 && $isExam);
+
+        $maxTotal = $isFull
+            ? max(1, $ca1Max + $ca2Max + $examMax)
+            : max(1, ($isCa1 ? $ca1Max : 0) + ($isCa2 ? $ca2Max : 0) + ($isExam ? $examMax : 0));
 
         $scores = collect();
         $classSize = 0;
         $overallPosition = null;
 
         if ($published) {
-            $classId = (int) $student->class_id;
-            $term = (int) $this->selectedTerm;
-            $session = (string) $this->selectedSession;
-
-            $isCa1 = ResultPublication::isCa1Published($classId, $term, $session, $sectionId);
-            $isCa2 = ResultPublication::isCa2Published($classId, $term, $session, $sectionId);
-            $isExam = ResultPublication::isExamPublished($classId, $term, $session, $sectionId);
-
             $scores = Score::where('student_id', $student->id)
                 ->where('session', $session)
                 ->where('term', $term)
                 ->with('subject')
                 ->orderBy('subject_id')
                 ->get()
-                ->map(function ($s) use ($isCa1, $isCa2, $isExam) {
-                    $s->ca1 = $isCa1 ? $s->ca1 : null;
-                    $s->ca2 = $isCa2 ? $s->ca2 : null;
-                    $s->exam = $isExam ? $s->exam : null;
-                    if (! $isExam) {
-                        $s->total = ($s->ca1 ?? 0) + ($s->ca2 ?? 0);
+                ->map(function ($s) use ($isCa1, $isCa2, $isExam, $isFull) {
+                    $s->ca1  = $isCa1 ? (int) $s->ca1 : null;
+                    $s->ca2  = $isCa2 ? (int) $s->ca2 : null;
+                    $s->exam = $isExam ? (int) $s->exam : null;
+                    $s->total = ($s->ca1 ?? 0) + ($s->ca2 ?? 0) + ($s->exam ?? 0);
+                    if (! $isFull) {
                         $s->grade = '-';
                     }
                     return $s;
                 });
 
-            // Overall position: rank by sum of totals across all students in same class/term/session
-            if ($scores->isNotEmpty()) {
+            // Overall position: rank only when full results are published, scoped to student's arm/section
+            if ($fullPublished && $scores->isNotEmpty()) {
                 $classSize = Student::where('class_id', $student->class_id)
-                    ->where('status', 'Active')->count();
+                    ->when($sectionId, fn ($q) => $q->where('section_id', $sectionId))
+                    ->where('status', 'Active')
+                    ->count();
 
-                $myTotal = $scores->sum('total');
+                $myTotal = (int) $scores->sum('total');
 
                 $higherCount = Score::where('class_id', $student->class_id)
-                    ->where('session', $this->selectedSession)
-                    ->where('term', $this->selectedTerm)
+                    ->where('session', $session)
+                    ->where('term', $term)
+                    ->when($sectionId, function ($q) use ($sectionId) {
+                        $q->whereIn('student_id', function ($sub) use ($sectionId) {
+                            $sub->select('id')->from('students')->where('section_id', $sectionId)->where('status', 'Active');
+                        });
+                    })
                     ->selectRaw('student_id, SUM(total) as grand_total')
                     ->groupBy('student_id')
                     ->havingRaw('SUM(total) > ?', [$myTotal])
+                    ->get()
                     ->count();
 
                 $overallPosition = $higherCount + 1;
@@ -108,17 +127,11 @@ class Results extends Component
         $average        = $totalSubjects > 0 ? round($scores->avg('total'), 1) : 0;
         $highest        = $scores->max('total');
         $lowest         = $scores->min('total');
-        $passed         = $scores->whereNotIn('grade', ['F', 'E'])->count();
-        $failed         = $scores->whereIn('grade', ['F', 'E'])->count();
-
-        $maxTotal = max(1,
-            (int) config('academyhub.results_ca1_max', 20) +
-            (int) config('academyhub.results_ca2_max', 20) +
-            (int) config('academyhub.results_exam_max', 60)
-        );
+        $passed         = $isFull ? $scores->whereNotIn('grade', ['F', 'E', '-'])->count() : 0;
+        $failed         = $isFull ? $scores->whereIn('grade', ['F', 'E'])->count() : 0;
 
         return view('livewire.student.results', compact(
-            'student', 'sessions', 'scores', 'published',
+            'student', 'sessions', 'scores', 'published', 'fullPublished',
             'totalSubjects', 'average', 'highest', 'lowest',
             'passed', 'failed', 'classSize', 'overallPosition', 'maxTotal'
         ))->layout('layouts.student');

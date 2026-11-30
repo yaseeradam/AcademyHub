@@ -129,6 +129,39 @@ class ResultPublication extends Model
             ->exists();
     }
 
+    /**
+     * Return all publication flags for a given scope in a single query.
+     *
+     * @return array{ca1:bool, ca2:bool, exam:bool, full:bool, any:bool}
+     */
+    public static function publishedState(int $classId, int $term, string $session, ?int $sectionId = null): array
+    {
+        $pub = self::forScope($classId, $term, $session, $sectionId)->first();
+
+        if (! $pub) {
+            return [
+                'ca1'  => false,
+                'ca2'  => false,
+                'exam' => false,
+                'full' => false,
+                'any'  => false,
+            ];
+        }
+
+        $full = $pub->published_at !== null;
+        $ca1  = $full || $pub->ca1_published_at !== null;
+        $ca2  = $full || $pub->ca2_published_at !== null;
+        $exam = $full || $pub->exam_published_at !== null;
+
+        return [
+            'ca1'  => $ca1,
+            'ca2'  => $ca2,
+            'exam' => $exam,
+            'full' => $full,
+            'any'  => $full || $ca1 || $ca2 || $exam,
+        ];
+    }
+
     public static function publishedTermsForClass(int $classId, string $session, ?int $sectionId = null): array
     {
         $query = self::query()

@@ -88,12 +88,21 @@ class Broadsheet extends Component
             return false;
         }
 
-        return \App\Models\ResultPublication::query()
+        $sectionIds = \App\Models\Section::where('class_id', $this->classId)->pluck('id')->all();
+
+        if (empty($sectionIds)) {
+            return \App\Models\ResultPublication::isPublished((int) $this->classId, (int) $this->term, (string) $this->session, null);
+        }
+
+        $publishedCount = \App\Models\ResultPublication::query()
             ->where('class_id', $this->classId)
+            ->whereIn('section_id', $sectionIds)
             ->where('term', $this->term)
             ->where('session', $this->session)
             ->whereNotNull('published_at')
-            ->exists();
+            ->count();
+
+        return $publishedCount >= count($sectionIds);
     }
 
     public function getIsPublished(): bool
@@ -387,22 +396,44 @@ class Broadsheet extends Component
             return;
         }
 
-        \App\Models\ResultPublication::query()->updateOrCreate(
-            [
-                'class_id' => $this->classId,
-                'term' => $this->term,
-                'session' => $this->session,
-            ],
-            [
-                'published_at' => now(),
-                'published_by' => $user->id,
-            ]
-        );
+        $sectionIds = \App\Models\Section::where('class_id', $this->classId)->pluck('id')->all();
+        $targets = !empty($sectionIds) ? $sectionIds : [null];
+        $now = now();
+
+        foreach ($targets as $secId) {
+            \App\Models\ResultPublication::query()->updateOrCreate(
+                [
+                    'class_id'   => (int) $this->classId,
+                    'section_id' => $secId,
+                    'term'       => (int) $this->term,
+                    'session'    => (string) $this->session,
+                ],
+                [
+                    'tenant_id'         => $user->tenant_id,
+                    'published_at'      => $now,
+                    'ca1_published_at'  => $now,
+                    'ca2_published_at'  => $now,
+                    'exam_published_at' => $now,
+                    'published_by'      => $user->id,
+                ]
+            );
+        }
+
+        if (!empty($sectionIds)) {
+            \App\Models\ResultPublication::query()
+                ->where('class_id', $this->classId)
+                ->whereNull('section_id')
+                ->where('term', $this->term)
+                ->where('session', $this->session)
+                ->delete();
+        }
+
+        unset($this->isPublished);
 
         Audit::log('results.published', null, [
             'class_id' => $this->classId,
-            'term' => $this->term,
-            'session' => $this->session,
+            'term'     => $this->term,
+            'session'  => $this->session,
         ]);
 
         $this->dispatch('alert', message: 'Results published successfully.', type: 'success');
@@ -422,12 +453,19 @@ class Broadsheet extends Component
             ->where('class_id', $this->classId)
             ->where('term', $this->term)
             ->where('session', $this->session)
-            ->delete();
+            ->update([
+                'published_at'      => null,
+                'ca1_published_at'  => null,
+                'ca2_published_at'  => null,
+                'exam_published_at' => null,
+            ]);
+
+        unset($this->isPublished);
 
         Audit::log('results.unpublished', null, [
             'class_id' => $this->classId,
-            'term' => $this->term,
-            'session' => $this->session,
+            'term'     => $this->term,
+            'session'  => $this->session,
         ]);
 
         $this->dispatch('alert', message: 'Results unpublished successfully.', type: 'success');

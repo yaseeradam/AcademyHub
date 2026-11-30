@@ -322,6 +322,31 @@ class Entry extends Component
         return $query->orderBy('last_name')->orderBy('first_name')->get();
     }
 
+    /**
+     * Resolve the section IDs targeted by the current selection.
+     * Returns [sectionId] when a specific arm is selected, all class section IDs
+     * when "All Arms" is selected on a sectioned class, or [null] if the class has no arms.
+     *
+     * @return array<int, int|null>
+     */
+    protected function targetSectionIds(): array
+    {
+        if (! $this->classId) {
+            return [];
+        }
+
+        if ($this->sectionId) {
+            return [(int) $this->sectionId];
+        }
+
+        $sections = Section::where('class_id', (int) $this->classId)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        return ! empty($sections) ? $sections : [null];
+    }
+
     #[Computed]
     public function currentPublication(): ?ResultPublication
     {
@@ -343,41 +368,74 @@ class Entry extends Component
         return $query->first();
     }
 
+    protected function checkAllTargetSectionsPublished(?string $componentField = null): bool
+    {
+        if (! $this->classId || ! $this->session || ! $this->term) {
+            return false;
+        }
+
+        $targetSectionIds = $this->targetSectionIds();
+        if (empty($targetSectionIds)) {
+            return false;
+        }
+
+        // Single class-wide (no sections) scope
+        if ($targetSectionIds === [null]) {
+            $pub = $this->currentPublication();
+            if (! $pub) {
+                return false;
+            }
+            return $componentField
+                ? ($pub->published_at !== null || $pub->{$componentField} !== null)
+                : ($pub->published_at !== null);
+        }
+
+        $pubs = ResultPublication::query()
+            ->where('class_id', (int) $this->classId)
+            ->whereIn('section_id', $targetSectionIds)
+            ->where('term', (int) $this->term)
+            ->where('session', (string) $this->session)
+            ->get()
+            ->keyBy('section_id');
+
+        foreach ($targetSectionIds as $secId) {
+            $pub = $pubs->get($secId);
+            if (! $pub) {
+                return false;
+            }
+            $isSet = $componentField
+                ? ($pub->published_at !== null || $pub->{$componentField} !== null)
+                : ($pub->published_at !== null);
+            if (! $isSet) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     #[Computed]
     public function isPublished(): bool
     {
-        $pub = $this->currentPublication();
-        return (bool) ($pub && $pub->published_at !== null);
+        return $this->checkAllTargetSectionsPublished(null);
     }
 
     #[Computed]
     public function isCa1Published(): bool
     {
-        $pub = $this->currentPublication();
-        if (! $pub) {
-            return false;
-        }
-        return $pub->published_at !== null || $pub->ca1_published_at !== null;
+        return $this->checkAllTargetSectionsPublished('ca1_published_at');
     }
 
     #[Computed]
     public function isCa2Published(): bool
     {
-        $pub = $this->currentPublication();
-        if (! $pub) {
-            return false;
-        }
-        return $pub->published_at !== null || $pub->ca2_published_at !== null;
+        return $this->checkAllTargetSectionsPublished('ca2_published_at');
     }
 
     #[Computed]
     public function isExamPublished(): bool
     {
-        $pub = $this->currentPublication();
-        if (! $pub) {
-            return false;
-        }
-        return $pub->published_at !== null || $pub->exam_published_at !== null;
+        return $this->checkAllTargetSectionsPublished('exam_published_at');
     }
 
     #[Computed]
@@ -766,14 +824,14 @@ class Entry extends Component
             return;
         }
 
-        if ($this->isPublished()) {
+        $studentSectionId = Student::whereKey($studentId)->value('section_id');
+        $activeSectionId = $this->sectionId ? (int) $this->sectionId : ($studentSectionId ? (int) $studentSectionId : null);
+
+        if (ResultPublication::isPublished((int) $this->classId, (int) $this->term, (string) $this->session, $activeSectionId)) {
             return;
         }
 
         if ($user->role === 'teacher') {
-            $studentSectionId = Student::whereKey($studentId)->value('section_id');
-            $activeSectionId = $this->sectionId ?: $studentSectionId;
-
             $subQuery = ScoreSubmission::query()
                 ->where('class_id', $this->classId)
                 ->where('subject_id', $this->subjectId)
@@ -951,6 +1009,11 @@ class Entry extends Component
                     ]);
                 }
 
+                $secId = $student->section_id ? (int) $student->section_id : ($this->sectionId ? (int) $this->sectionId : null);
+                if (ResultPublication::isPublished((int) $this->classId, (int) $this->term, (string) $this->session, $secId)) {
+                    continue;
+                }
+
                 $existing = Score::query()
                     ->where('student_id', $student->id)
                     ->where('subject_id', $this->subjectId)
@@ -960,7 +1023,6 @@ class Entry extends Component
                     ->first();
 
                 if ($user?->role === 'teacher') {
-                    $secId = $student->section_id ? (int) $student->section_id : ($this->sectionId ? (int) $this->sectionId : null);
                     if (ResultPublication::isCa1Published((int) $this->classId, (int) $this->term, (string) $this->session, $secId) && $existing) {
                         $ca1 = (int) $existing->ca1;
                     }
@@ -1219,63 +1281,61 @@ class Entry extends Component
 
         $field = "{$comp}_published_at";
         $label = strtoupper($comp);
+        $targetSectionIds = $this->targetSectionIds();
 
-        // Target section: specific section if selected; otherwise all sections of the class or null (if no sections exist)
-        $targetSectionIds = [];
-        if ($this->sectionId) {
-            $targetSectionIds[] = (int) $this->sectionId;
-        } else {
-            $sections = Section::where('class_id', (int) $this->classId)->pluck('id')->all();
-            if (! empty($sections)) {
-                $targetSectionIds = $sections;
-            } else {
-                $targetSectionIds = [null];
-            }
-        }
-
-        $nowReleased = false;
+        // Decide direction uniformly up front so "All Arms" never flips mixed sections
+        $currentlyReleased = $this->checkAllTargetSectionsPublished($field);
+        $shouldRelease = ! $currentlyReleased;
+        $now = now();
 
         foreach ($targetSectionIds as $secId) {
             $pub = ResultPublication::query()->firstOrCreate(
                 [
-                    'class_id' => (int) $this->classId,
+                    'class_id'   => (int) $this->classId,
                     'section_id' => $secId,
-                    'term' => (int) $this->term,
-                    'session' => (string) $this->session,
+                    'term'       => (int) $this->term,
+                    'session'    => (string) $this->session,
                 ],
                 [
-                    'tenant_id' => $user->tenant_id,
+                    'tenant_id'    => $user->tenant_id,
                     'published_by' => $user->id,
                 ]
             );
 
-            if ($pub->published_at !== null) {
-                // Full terminal results were published; un-releasing this component unpublishes it specifically
-                $pub->published_at = null;
-                $pub->ca1_published_at = $comp === 'ca1' ? null : now();
-                $pub->ca2_published_at = $comp === 'ca2' ? null : now();
-                $pub->exam_published_at = $comp === 'exam' ? null : now();
+            if ($shouldRelease) {
+                $pub->{$field} = $now;
+                $pub->published_by = $user->id;
                 $pub->save();
-                $nowReleased = false;
             } else {
-                if ($pub->{$field} !== null) {
-                    $pub->{$field} = null;
-                    $nowReleased = false;
+                if ($pub->published_at !== null) {
+                    // Full terminal results were published; un-releasing this component keeps the others published
+                    $pub->published_at      = null;
+                    $pub->ca1_published_at  = $comp === 'ca1' ? null : ($pub->ca1_published_at ?? $now);
+                    $pub->ca2_published_at  = $comp === 'ca2' ? null : ($pub->ca2_published_at ?? $now);
+                    $pub->exam_published_at = $comp === 'exam' ? null : ($pub->exam_published_at ?? $now);
                 } else {
-                    $pub->{$field} = now();
-                    $pub->published_by = $user->id;
-                    $nowReleased = true;
+                    $pub->{$field} = null;
                 }
                 $pub->save();
             }
 
-            Audit::log($nowReleased ? "results.{$comp}_published" : "results.{$comp}_unpublished", null, [
-                'class_id' => $this->classId,
+            Audit::log($shouldRelease ? "results.{$comp}_published" : "results.{$comp}_unpublished", null, [
+                'class_id'   => $this->classId,
                 'section_id' => $secId,
-                'term' => $this->term,
-                'session' => $this->session,
-                'component' => $comp,
+                'term'       => $this->term,
+                'session'    => $this->session,
+                'component'  => $comp,
             ]);
+        }
+
+        // Remove any legacy section_id=NULL row when this class uses sections
+        if ($targetSectionIds !== [null]) {
+            ResultPublication::query()
+                ->where('class_id', (int) $this->classId)
+                ->whereNull('section_id')
+                ->where('term', (int) $this->term)
+                ->where('session', (string) $this->session)
+                ->delete();
         }
 
         $this->clearPublicationCache();
@@ -1286,7 +1346,7 @@ class Entry extends Component
             $sectionLabel = $secName ? " for {$secName}" : '';
         }
 
-        if ($nowReleased) {
+        if ($shouldRelease) {
             $this->dispatch('alert', message: "{$label} released to parents and locked for teachers{$sectionLabel}.", type: 'success');
         } else {
             $this->dispatch('alert', message: "{$label} unreleased{$sectionLabel}. Teachers can now edit {$label} scores.", type: 'info');
@@ -1305,71 +1365,74 @@ class Entry extends Component
             return;
         }
 
-        $targetSectionIds = [];
-        if ($this->sectionId) {
-            $targetSectionIds[] = (int) $this->sectionId;
-        } else {
-            $sections = Section::where('class_id', (int) $this->classId)->pluck('id')->all();
-            if (! empty($sections)) {
-                $targetSectionIds = $sections;
-            } else {
-                $targetSectionIds = [null];
-            }
-        }
-
+        $targetSectionIds = $this->targetSectionIds();
         $isCurrentlyPublished = $this->isPublished();
+        $shouldPublish = ! $isCurrentlyPublished;
+        $now = now();
 
         foreach ($targetSectionIds as $secId) {
-            $existing = ResultPublication::query()
-                ->where('class_id', (int) $this->classId)
-                ->when($secId, fn($q) => $q->where('section_id', $secId), fn($q) => $q->whereNull('section_id'))
-                ->where('term', (int) $this->term)
-                ->where('session', (string) $this->session)
-                ->first();
-
-            if ($existing && $existing->published_at !== null) {
-                $existing->published_at = null;
-                $existing->ca1_published_at = null;
-                $existing->ca2_published_at = null;
-                $existing->exam_published_at = null;
-                $existing->save();
-
-                Audit::log('results.unpublished', null, [
-                    'class_id' => $this->classId,
-                    'section_id' => $secId,
-                    'term' => $this->term,
-                    'session' => $this->session,
-                ]);
-            } else {
+            if ($shouldPublish) {
                 ResultPublication::query()->updateOrCreate(
                     [
-                        'class_id' => (int) $this->classId,
+                        'class_id'   => (int) $this->classId,
                         'section_id' => $secId,
-                        'term' => (int) $this->term,
-                        'session' => (string) $this->session,
+                        'term'       => (int) $this->term,
+                        'session'    => (string) $this->session,
                     ],
                     [
-                        'tenant_id' => $user->tenant_id,
-                        'published_at' => now(),
-                        'ca1_published_at' => now(),
-                        'ca2_published_at' => now(),
-                        'exam_published_at' => now(),
-                        'published_by' => $user->id,
+                        'tenant_id'         => $user->tenant_id,
+                        'published_at'      => $now,
+                        'ca1_published_at'  => $now,
+                        'ca2_published_at'  => $now,
+                        'exam_published_at' => $now,
+                        'published_by'      => $user->id,
                     ]
                 );
 
                 Audit::log('results.published', null, [
-                    'class_id' => $this->classId,
+                    'class_id'   => $this->classId,
                     'section_id' => $secId,
-                    'term' => $this->term,
-                    'session' => $this->session,
+                    'term'       => $this->term,
+                    'session'    => $this->session,
+                ]);
+            } else {
+                $existing = ResultPublication::query()
+                    ->where('class_id', (int) $this->classId)
+                    ->when($secId, fn ($q) => $q->where('section_id', $secId), fn ($q) => $q->whereNull('section_id'))
+                    ->where('term', (int) $this->term)
+                    ->where('session', (string) $this->session)
+                    ->first();
+
+                if ($existing) {
+                    $existing->published_at      = null;
+                    $existing->ca1_published_at  = null;
+                    $existing->ca2_published_at  = null;
+                    $existing->exam_published_at = null;
+                    $existing->save();
+                }
+
+                Audit::log('results.unpublished', null, [
+                    'class_id'   => $this->classId,
+                    'section_id' => $secId,
+                    'term'       => $this->term,
+                    'session'    => $this->session,
                 ]);
             }
         }
 
+        // Remove any legacy section_id=NULL row when this class uses sections
+        if ($targetSectionIds !== [null]) {
+            ResultPublication::query()
+                ->where('class_id', (int) $this->classId)
+                ->whereNull('section_id')
+                ->where('term', (int) $this->term)
+                ->where('session', (string) $this->session)
+                ->delete();
+        }
+
         $this->clearPublicationCache();
 
-        if ($isCurrentlyPublished) {
+        if (! $shouldPublish) {
             $this->dispatch('alert', message: 'All results unpublished. Parents and students cannot view scores until re-released.', type: 'info');
         } else {
             $this->dispatch('alert', message: 'All results released! Parents and students can now view grades and download report cards.', type: 'success');

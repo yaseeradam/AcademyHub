@@ -16,7 +16,9 @@
         'B' => 'bg-blue-100 text-blue-800 border-blue-250',
         'C' => 'bg-yellow-100 text-yellow-800 border-yellow-250',
         'D' => 'bg-orange-100 text-orange-800 border-orange-250',
-        default => 'bg-red-100 text-red-800 border-red-250' 
+        'E' => 'bg-rose-100 text-rose-800 border-rose-250',
+        'F' => 'bg-red-100 text-red-800 border-red-250',
+        default => 'bg-slate-100 text-slate-500 border-slate-200' 
     };
 
     $user = auth()->user();
@@ -530,15 +532,16 @@
 
         @if($activeTab === 'overview')
             @php
-                $stats     = $this->performanceStats;
-                $att       = $this->attendance;
-                $fees      = $this->fees;
-                $recent    = $this->recentAttendance;
-                $todayAtt  = $this->todayAttendance;
-                $calData   = $this->attendanceCalendarData;
-                $homework  = $this->homework;
-                $published = $this->resultsPublished;
-                $maxTotal  = $stats['maxTotal'] ?? 100;
+                $stats         = $this->performanceStats;
+                $att           = $this->attendance;
+                $fees          = $this->fees;
+                $recent        = $this->recentAttendance;
+                $todayAtt      = $this->todayAttendance;
+                $calData       = $this->attendanceCalendarData;
+                $homework      = $this->homework;
+                $published     = $this->resultsPublished;
+                $fullPublished = $this->fullResultsPublished;
+                $maxTotal      = $stats['maxTotal'] ?? 100;
             @endphp
             <div class="space-y-6">
                 {{-- 4 Hero KPI Cards Matching Mockup --}}
@@ -552,16 +555,14 @@
                             </div>
                             <div class="min-w-0">
                                 <div class="text-2xl sm:text-3xl font-black text-emerald-600 leading-tight">
-                                    {{ $stats['average'] > 0 ? $stats['average'] . '%' : '--' }}
+                                    {{ $published && $stats['average'] > 0 ? $stats['average'] . '%' : '--' }}
                                 </div>
                                 <span class="text-[11px] font-semibold text-slate-500 block truncate">Academic Average</span>
                                 <span class="text-[10px] font-black {{ ($stats['trend']['direction'] ?? '') === 'down' ? 'text-rose-600' : 'text-emerald-700' }} mt-0.5 block truncate">
                                     @if(!empty($stats['trend']))
                                         {{ $stats['trend']['label'] }}
-                                    @elseif($published && $stats['average'] > 0)
-                                        Term {{ $term }} Published
                                     @else
-                                        Term {{ $term }} in progress
+                                        {{ $stats['releaseLabel'] ?? "Term {$term} in progress" }}
                                     @endif
                                 </span>
                             </div>
@@ -577,7 +578,7 @@
                             </div>
                             <div class="min-w-0">
                                 <div class="text-2xl sm:text-3xl font-black text-purple-600 leading-tight">
-                                    @if($published && !empty($stats['position']))
+                                    @if($fullPublished && !empty($stats['position']))
                                         {{ $ordinal($stats['position']) }}
                                     @else
                                         <span class="text-slate-400 text-xl font-bold">--</span>
@@ -585,8 +586,10 @@
                                 </div>
                                 <span class="text-[11px] font-semibold text-slate-500 block truncate">Class Position</span>
                                 <span class="text-[10px] font-semibold text-purple-400 mt-0.5 block truncate">
-                                    @if($published && !empty($stats['position']) && !empty($stats['classSize']))
+                                    @if($fullPublished && !empty($stats['position']) && !empty($stats['classSize']))
                                         (out of {{ $stats['classSize'] }}{{ !empty($stats['sectionName']) ? ' in ' . $stats['sectionName'] : '' }})
+                                    @elseif($published && ! $fullPublished)
+                                        Pending full release
                                     @elseif(! $published)
                                         Pending release
                                     @else
@@ -666,8 +669,12 @@
                         @endphp
 
                         @if(empty($chartItems))
-                            <div class="py-16 text-center text-xs font-bold text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200 my-4">
-                                No assessment records found for Term {{ $term }}.
+                            <div class="py-16 text-center text-xs font-bold text-slate-400 bg-slate-50 rounded-2xl border border-dashed border-slate-200 my-4 px-4">
+                                @if(! $published)
+                                    Results for Term {{ $term }} ({{ $session }}) have not been released yet.
+                                @else
+                                    No assessment records found for Term {{ $term }}.
+                                @endif
                             </div>
                         @else
                             {{-- Vertical Bar Chart Area with Pinned Y-axis and Scrollable Canvas --}}
@@ -699,10 +706,10 @@
                                         <div class="relative z-10 h-full w-full overflow-x-auto overflow-y-hidden pb-1 scrollbar-thin scrollbar-thumb-slate-200 scrollbar-track-transparent" style="width: 100%; max-width: 100%; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch;">
                                             <div class="h-full flex items-end gap-2 sm:gap-3 px-1 {{ count($chartItems) <= 6 ? 'justify-around w-full' : 'min-w-max' }}">
                                                 @foreach($chartItems as $bar)
-                                                    <div class="flex flex-col items-center h-full justify-end group {{ count($chartItems) <= 6 ? 'flex-1 max-w-[48px]' : 'w-12 shrink-0' }}" title="{{ $bar['name'] }}: {{ $bar['score'] }}%">
+                                                    <div class="flex flex-col items-center h-full justify-end group {{ count($chartItems) <= 6 ? 'flex-1 max-w-[48px]' : 'w-12 shrink-0' }}" title="{{ $bar['tooltip'] ?? ($bar['name'] . ': ' . $bar['score'] . '%') }}">
                                                         {{-- Score floating above the bar --}}
                                                         <span class="text-[10px] sm:text-[11px] font-black text-slate-700 mb-1.5 opacity-90 group-hover:scale-110 transition-transform whitespace-nowrap">
-                                                            {{ $bar['score'] }}
+                                                            {{ $bar['display'] ?? $bar['score'] }}
                                                         </span>
                                                         {{-- The Bar (Inline background-color ensures vibrant color is never white/purged) --}}
                                                         <div class="w-full max-w-[34px] sm:max-w-[38px] {{ $bar['bar_class'] }} rounded-t-xl transition-all duration-300 group-hover:brightness-95 shadow-2xs"
@@ -749,13 +756,24 @@
                                     <span class="col-span-2 text-right">Grade</span>
                                 </div>
                                 @forelse($overviewScores as $sc)
+                                    @php
+                                        $dispGrade = $sc->display_grade ?? '-';
+                                        $dispGradeClass = match(true) {
+                                            in_array($dispGrade, ['A', 'A+']) => 'text-emerald-600',
+                                            in_array($dispGrade, ['B', 'C'])  => 'text-amber-500',
+                                            $dispGrade === '-'                => 'text-slate-400',
+                                            default                           => 'text-rose-500',
+                                        };
+                                    @endphp
                                     <div class="grid grid-cols-12 py-2 items-center">
                                         <span class="col-span-7 font-semibold text-slate-700 truncate">{{ $sc->subject?->name }}</span>
-                                        <span class="col-span-3 text-center font-bold text-slate-800">{{ round($sc->total) }}%</span>
-                                        <span class="col-span-2 text-right font-black {{ in_array($sc->grade, ['A', 'A+']) ? 'text-emerald-600' : (in_array($sc->grade, ['B', 'C']) ? 'text-amber-500' : 'text-rose-500') }}">{{ $sc->grade }}</span>
+                                        <span class="col-span-3 text-center font-bold text-slate-800">{{ $sc->is_partial ? $sc->display_total : (round((float) $sc->visible_score) . '%') }}</span>
+                                        <span class="col-span-2 text-right font-black {{ $dispGradeClass }}">{{ $dispGrade }}</span>
                                     </div>
                                 @empty
-                                    <div class="py-6 text-center text-xs text-slate-400 font-semibold">No results recorded yet</div>
+                                    <div class="py-6 text-center text-xs text-slate-400 font-semibold">
+                                        {{ ! $published ? 'Results pending release' : 'No results recorded yet' }}
+                                    </div>
                                 @endforelse
                             </div>
                         </div>
@@ -1466,24 +1484,52 @@
 
         @if($activeTab === 'results')
             @php
-                $stats     = $this->performanceStats;
-                $scores    = $this->scores;
-                $published = $this->resultsPublished;
-                $maxTotal  = $stats['maxTotal'] ?? 100;
+                $stats         = $this->performanceStats;
+                $scores        = $this->scores;
+                $published     = $this->resultsPublished;
+                $fullPublished = $this->fullResultsPublished;
+                $pubState      = $this->publicationState;
+                $maxMarks      = $this->maxMarks;
+                $maxTotal      = $maxMarks['total'] ?? 100;
             @endphp
             {{-- Academic Results Tab --}}
             <div class="rounded-3xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
                 <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-100 bg-slate-50/50 px-4 sm:px-6 py-4 sm:py-5">
                     <div>
-                        <h3 class="text-base font-black text-slate-800 uppercase tracking-wide">Academic Results</h3>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h3 class="text-base font-black text-slate-800 uppercase tracking-wide">Academic Results</h3>
+                            @if($published)
+                                <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider {{ $fullPublished ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-amber-100 text-amber-800 border border-amber-200' }}">
+                                    {{ $stats['releaseLabel'] ?? ($fullPublished ? 'Published' : 'Partial Release') }}
+                                </span>
+                            @endif
+                        </div>
                         <p class="text-xs font-semibold text-slate-500 mt-1">Academic report scores for {{ $child->full_name }} (Term {{ $term }}, {{ $session }})</p>
+                        @if($published)
+                            <div class="flex flex-wrap items-center gap-1.5 mt-2">
+                                <span class="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-bold border {{ $pubState['ca1'] ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-400 border-slate-200' }}">
+                                    CA1 /{{ $maxMarks['ca1'] }}: {{ $pubState['ca1'] ? 'Released' : 'Pending' }}
+                                </span>
+                                <span class="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-bold border {{ $pubState['ca2'] ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-400 border-slate-200' }}">
+                                    CA2 /{{ $maxMarks['ca2'] }}: {{ $pubState['ca2'] ? 'Released' : 'Pending' }}
+                                </span>
+                                <span class="inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-bold border {{ $pubState['exam'] ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-400 border-slate-200' }}">
+                                    Exam /{{ $maxMarks['exam'] }}: {{ $pubState['exam'] ? 'Released' : 'Pending' }}
+                                </span>
+                            </div>
+                        @endif
                     </div>
-                    @if ($published && $scores->isNotEmpty())
+                    @if ($fullPublished && $scores->isNotEmpty())
                         <a href="{{ route('results.report-card', ['student' => $child, 'term' => $term, 'session' => $session]) }}"
-                           target="_blank" class="w-full sm:w-auto btn-outline text-xs px-4 py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-sm font-bold">
+                           target="_blank" class="w-full sm:w-auto btn-outline text-xs px-4 py-2.5 rounded-xl flex items-center justify-center gap-2 shadow-sm font-bold shrink-0">
                             <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                             Download Report Card PDF
                         </a>
+                    @elseif ($published && ! $fullPublished)
+                        <span class="inline-flex items-center gap-1.5 rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] font-bold text-amber-800 shrink-0">
+                            <svg class="h-3.5 w-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            Report Card PDF available after full release
+                        </span>
                     @endif
                 </div>
 
@@ -1492,7 +1538,7 @@
                         <div class="mx-auto h-16 w-16 bg-slate-50 rounded-full flex items-center justify-center mb-4 ring-1 ring-slate-100">
                             <svg class="h-8 w-8 text-slate-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                         </div>
-                        <span class="rounded-full bg-slate-100 px-4 py-2 text-xs font-bold text-slate-500">Results are currently pending school compilation & release.</span>
+                        <span class="rounded-full bg-slate-100 px-4 py-2 text-xs font-bold text-slate-500">Results are currently pending school compilation &amp; release.</span>
                     </div>
                 @elseif ($scores->isEmpty())
                     <div class="py-16 text-center text-sm font-semibold text-slate-400 px-4">No subject scores recorded for this child.</div>
@@ -1503,23 +1549,27 @@
                             <div class="rounded-2xl border border-slate-150 bg-slate-50/40 p-4 space-y-3 shadow-2xs">
                                 <div class="flex items-start justify-between gap-2">
                                     <div class="font-black text-slate-800 text-sm leading-snug">{{ $score->subject?->name }}</div>
-                                    <span class="shrink-0 rounded-lg px-2.5 py-1 text-xs uppercase font-black {{ $gradeColor($score->grade) }}">
-                                        {{ $score->grade ?? '-' }}
+                                    <span class="shrink-0 rounded-lg px-2.5 py-1 text-xs uppercase font-black {{ $gradeColor($score->display_grade ?? '-') }}">
+                                        {{ $score->display_grade ?? '-' }}
                                     </span>
                                 </div>
                                 
-                                <div class="grid grid-cols-3 gap-2 text-center pt-1">
-                                    <div class="bg-white rounded-xl p-2.5 border border-slate-200/70 shadow-2xs">
-                                        <span class="block text-[9px] font-black uppercase tracking-wider text-slate-400">CA</span>
-                                        <span class="text-sm font-bold text-slate-700">{{ $score->display_ca ?? '-' }}</span>
+                                <div class="grid grid-cols-4 gap-2 text-center pt-1">
+                                    <div class="bg-white rounded-xl p-2 border border-slate-200/70 shadow-2xs">
+                                        <span class="block text-[9px] font-black uppercase tracking-wider text-slate-400">CA1</span>
+                                        <span class="text-xs font-bold text-slate-700">{{ $score->display_ca1 !== null ? $score->display_ca1 : '-' }}</span>
                                     </div>
-                                    <div class="bg-white rounded-xl p-2.5 border border-slate-200/70 shadow-2xs">
+                                    <div class="bg-white rounded-xl p-2 border border-slate-200/70 shadow-2xs">
+                                        <span class="block text-[9px] font-black uppercase tracking-wider text-slate-400">CA2</span>
+                                        <span class="text-xs font-bold text-slate-700">{{ $score->display_ca2 !== null ? $score->display_ca2 : '-' }}</span>
+                                    </div>
+                                    <div class="bg-white rounded-xl p-2 border border-slate-200/70 shadow-2xs">
                                         <span class="block text-[9px] font-black uppercase tracking-wider text-slate-400">Exam</span>
-                                        <span class="text-sm font-bold text-slate-700">{{ $score->display_exam ?? '-' }}</span>
+                                        <span class="text-xs font-bold text-slate-700">{{ $score->display_exam !== null ? $score->display_exam : '-' }}</span>
                                     </div>
-                                    <div class="bg-indigo-50/70 rounded-xl p-2.5 border border-indigo-100 shadow-2xs">
+                                    <div class="bg-indigo-50/70 rounded-xl p-2 border border-indigo-100 shadow-2xs">
                                         <span class="block text-[9px] font-black uppercase tracking-wider text-indigo-500">Total</span>
-                                        <span class="text-sm font-black text-indigo-700">{{ $score->display_total ?? '-' }}</span>
+                                        <span class="text-xs font-black text-indigo-700">{{ $score->display_total ?? '-' }}</span>
                                     </div>
                                 </div>
                             </div>
@@ -1532,25 +1582,33 @@
                             <thead class="bg-slate-50/50 border-b border-slate-100 text-[10px] font-black uppercase text-slate-400 tracking-wider">
                                 <tr>
                                     <th class="px-6 py-4">Subject Title</th>
-                                    <th class="px-6 py-4 text-center">Continuous Assessment</th>
-                                    <th class="px-6 py-4 text-center">Terminal Exam</th>
-                                    <th class="px-6 py-4 text-center">Grand Total</th>
-                                    <th class="px-6 py-4 text-right">Letter Grade</th>
+                                    <th class="px-4 py-4 text-center">CA1 /{{ $maxMarks['ca1'] }}</th>
+                                    <th class="px-4 py-4 text-center">CA2 /{{ $maxMarks['ca2'] }}</th>
+                                    <th class="px-4 py-4 text-center">Exam /{{ $maxMarks['exam'] }}</th>
+                                    <th class="px-5 py-4 text-center">Total</th>
+                                    <th class="px-6 py-4 text-right">Grade</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-50">
                                 @foreach ($scores as $score)
                                     <tr class="hover:bg-slate-50 transition-colors">
                                         <td class="px-6 py-4 font-bold text-slate-800">{{ $score->subject?->name }}</td>
-                                        <td class="px-6 py-4 text-center text-slate-500 font-semibold">{{ $score->display_ca ?? '-' }}</td>
-                                        <td class="px-6 py-4 text-center text-slate-500 font-semibold">{{ $score->display_exam ?? '-' }}</td>
-                                        <td class="px-6 py-4 text-center">
-                                            <div class="inline-flex items-center justify-center rounded-lg bg-slate-100 h-8 w-16 text-sm font-black text-slate-800 border border-slate-200">
+                                        <td class="px-4 py-4 text-center font-semibold {{ $score->display_ca1 !== null ? 'text-slate-700' : 'text-slate-300' }}">
+                                            {{ $score->display_ca1 !== null ? $score->display_ca1 : '-' }}
+                                        </td>
+                                        <td class="px-4 py-4 text-center font-semibold {{ $score->display_ca2 !== null ? 'text-slate-700' : 'text-slate-300' }}">
+                                            {{ $score->display_ca2 !== null ? $score->display_ca2 : '-' }}
+                                        </td>
+                                        <td class="px-4 py-4 text-center font-semibold {{ $score->display_exam !== null ? 'text-slate-700' : 'text-slate-300' }}">
+                                            {{ $score->display_exam !== null ? $score->display_exam : '-' }}
+                                        </td>
+                                        <td class="px-5 py-4 text-center">
+                                            <div class="inline-flex items-center justify-center rounded-lg bg-slate-100 h-8 min-w-[4.25rem] px-3 text-sm font-black text-slate-800 border border-slate-200 whitespace-nowrap">
                                                 {{ $score->display_total ?? '-' }}
                                             </div>
                                         </td>
                                         <td class="px-6 py-4 text-right">
-                                            <span class="rounded-md px-2.5 py-1 text-[11px] uppercase font-black {{ $gradeColor($score->display_grade ?? $score->grade) }}">
+                                            <span class="rounded-md px-2.5 py-1 text-[11px] uppercase font-black {{ $gradeColor($score->display_grade ?? '-') }}">
                                                 {{ $score->display_grade ?? '-' }}
                                             </span>
                                         </td>
@@ -1568,7 +1626,8 @@
                         <div class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded bg-emerald-500"></span> A (70-100) Excellent</div>
                         <div class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded bg-blue-500"></span> B (60-69) Very Good</div>
                         <div class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded bg-yellow-500"></span> C (50-59) Good</div>
-                        <div class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded bg-orange-500"></span> D (40-49) Pass</div>
+                        <div class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded bg-orange-500"></span> D (45-49) Fair</div>
+                        <div class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded bg-rose-400"></span> E (40-44) Pass</div>
                         <div class="flex items-center gap-1"><span class="h-2.5 w-2.5 rounded bg-red-500"></span> F (0-39) Fail</div>
                     </div>
                 @endif
