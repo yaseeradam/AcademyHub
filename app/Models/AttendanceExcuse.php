@@ -60,6 +60,7 @@ class AttendanceExcuse extends Model
     {
         return $query->where('student_id', $studentId)
                      ->where('start_date', '<=', $date)
-                     ->where('end_date', '>=', $date);
+                     ->where('end_date', '>=', $date)
+                     ->whereRaw("LOWER(status) IN ('approved', 'pending')");
     }
 }

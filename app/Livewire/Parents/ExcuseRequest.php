@@ -115,6 +115,7 @@ class ExcuseRequest extends Component
         }
 
         $query = AttendanceExcuse::query()
+            ->whereRaw("LOWER(status) != 'cancelled'")
             ->with(['student.schoolClass', 'student.section', 'parent', 'reviewer'])
             ->latest('start_date');
 
@@ -128,7 +129,7 @@ class ExcuseRequest extends Component
         }
 
         if ($this->statusFilter !== 'all') {
-            $query->where('status', $this->statusFilter);
+            $query->whereRaw('LOWER(status) = ?', [strtolower($this->statusFilter)]);
         }
 
         if ($this->search) {
@@ -155,16 +156,16 @@ class ExcuseRequest extends Component
             return ['all' => 0, 'pending' => 0, 'approved' => 0, 'rejected' => 0];
         }
 
-        $base = AttendanceExcuse::query();
+        $base = AttendanceExcuse::query()->whereRaw("LOWER(status) != 'cancelled'");
         if ($this->isParent) {
             $childIds = $this->children->pluck('id')->all();
             $base->whereIn('student_id', $childIds);
         }
 
         $all = (clone $base)->count();
-        $pending = (clone $base)->where('status', 'pending')->count();
-        $approved = (clone $base)->where('status', 'approved')->count();
-        $rejected = (clone $base)->where('status', 'rejected')->count();
+        $pending = (clone $base)->whereRaw('LOWER(status) = ?', ['pending'])->count();
+        $approved = (clone $base)->whereRaw('LOWER(status) = ?', ['approved'])->count();
+        $rejected = (clone $base)->whereRaw('LOWER(status) = ?', ['rejected'])->count();
 
         return compact('all', 'pending', 'approved', 'rejected');
     }
@@ -223,14 +224,14 @@ class ExcuseRequest extends Component
 
     public function cancelRequest(int $id): void
     {
-        $query = AttendanceExcuse::where('id', $id)->where('status', 'pending');
+        $query = AttendanceExcuse::where('id', $id)->whereRaw('LOWER(status) = ?', ['pending']);
         if ($this->isParent) {
             $query->where('parent_id', auth()->id());
         }
 
         $excuse = $query->first();
         if ($excuse) {
-            $excuse->delete();
+            $excuse->update(['status' => 'cancelled']);
             $this->dispatch('alert', message: 'Excuse request cancelled.', type: 'info');
         }
     }

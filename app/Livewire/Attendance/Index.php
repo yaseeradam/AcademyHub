@@ -242,31 +242,13 @@ class Index extends Component
 
         if ($isMonthly) {
             $monthStr = $this->selectedMonthYear ?: Carbon::parse($this->date ?: now())->format('Y-m');
-            $startOfMonth = Carbon::parse($monthStr . '-01')->startOfMonth();
-            $endOfMonth = $startOfMonth->copy()->endOfMonth();
+            $startRange = Carbon::parse($monthStr . '-01')->startOfMonth();
+            $endRange = $startRange->copy()->endOfMonth();
 
-            $periodRangeLabel = 'Month of ' . $startOfMonth->format('F Y');
+            $periodRangeLabel = 'Month of ' . $startRange->format('F Y');
             $reportPeriodTitle = 'Monthly';
-
-            $cur = $startOfMonth->copy();
-            while ($cur->lte($endOfMonth)) {
-                if (!$cur->isWeekend()) {
-                    $weekDays[] = [
-                        'date'       => $cur->toDateString(),
-                        'name'       => $cur->format('D'),
-                        'name_short' => substr($cur->format('D'), 0, 1),
-                        'formatted'  => $cur->format('d/m'),
-                        'day_num'    => $cur->format('j'),
-                    ];
-                }
-                $cur->addDay();
-            }
-
-            $sheetsQuery = AttendanceSheet::withoutGlobalScopes()
-                ->where('class_id', (int) $this->classId)
-                ->whereBetween('date', [$startOfMonth->toDateString(), $endOfMonth->toDateString()]);
         } else {
-            // Weekly
+            // Weekly (query Mon-Sun so Saturday/Sunday Islamiyya classes are captured)
             if ($this->selectedWeek === 'previous') {
                 $ref = Carbon::parse($this->date ?: now())->subWeek();
             } elseif ($this->selectedWeek === 'custom' && !empty($this->customWeekDate)) {
@@ -275,30 +257,23 @@ class Index extends Component
                 $ref = $this->date ? Carbon::parse($this->date) : now();
             }
 
-            $startOfWeek = $ref->copy()->startOfWeek(Carbon::MONDAY);
-            $endOfWeek = $startOfWeek->copy()->addDays(4); // Friday
-
-            $periodRangeLabel = 'Week of ' . $startOfWeek->format('D, d M') . ' – ' . $endOfWeek->format('D, d M, Y');
+            $startRange = $ref->copy()->startOfWeek(Carbon::MONDAY);
+            $endRange = $startRange->copy()->addDays(6); // Sunday
             $reportPeriodTitle = 'Weekly';
-
-            for ($i = 0; $i < 5; $i++) {
-                $dayDate = $startOfWeek->copy()->addDays($i);
-                $weekDays[] = [
-                    'date'       => $dayDate->toDateString(),
-                    'name'       => $dayDate->format('D'),
-                    'name_short' => substr($dayDate->format('D'), 0, 1),
-                    'formatted'  => $dayDate->format('d M'),
-                    'day_num'    => $dayDate->format('j'),
-                ];
-            }
-
-            $sheetsQuery = AttendanceSheet::withoutGlobalScopes()
-                ->where('class_id', (int) $this->classId)
-                ->whereBetween('date', [$startOfWeek->toDateString(), $endOfWeek->toDateString()]);
         }
 
+        $sheetsQuery = AttendanceSheet::withoutGlobalScopes()
+            ->where('class_id', (int) $this->classId)
+            ->whereYear('date', '>=', 2024)
+            ->whereBetween('date', [$startRange->toDateString(), $endRange->toDateString()])
+            ->whereHas('marks', fn ($mq) => $mq->whereRaw("LOWER(status) != 'unmarked'"));
+
         if ($this->sectionId) {
-            $sheetsQuery->where('section_id', (int) $this->sectionId);
+            $secId = (int) $this->sectionId;
+            $sheetsQuery->where(function ($q) use ($secId) {
+                $q->where('section_id', $secId)
+                  ->orWhereNull('section_id');
+            });
         }
 
         $tenantId = auth()->user()?->tenant_id;
@@ -308,13 +283,37 @@ class Index extends Component
             });
         }
 
-        $sheets = $sheetsQuery->with(['marks.student'])->get();
-        $sheetsByDate = $sheets->keyBy(fn($s) => Carbon::parse($s->date)->toDateString());
-        $activeDaysCount = $sheets->count() > 0 ? $sheets->count() : count($weekDays);
+        $sheets = $sheetsQuery->with(['marks'])->get();
+        $sheetsByDate = $sheets->groupBy(fn ($s) => Carbon::parse($s->date)->toDateString());
+
+        $cur = $startRange->copy();
+        while ($cur->lte($endRange)) {
+            $dateStr = $cur->toDateString();
+            // Include all Mon-Fri weekdays, PLUS any Sat/Sun that has recorded attendance marks
+            if (!$cur->isWeekend() || $sheetsByDate->has($dateStr)) {
+                $weekDays[] = [
+                    'date'       => $dateStr,
+                    'name'       => $cur->format('D'),
+                    'name_short' => substr($cur->format('D'), 0, 1),
+                    'formatted'  => $isMonthly ? $cur->format('d/m') : $cur->format('d M'),
+                    'day_num'    => $cur->format('j'),
+                ];
+            }
+            $cur->addDay();
+        }
+
+        if (!$isMonthly) {
+            $lastDayCarbon = !empty($weekDays)
+                ? Carbon::parse($weekDays[count($weekDays) - 1]['date'])
+                : $startRange->copy()->addDays(4);
+            $periodRangeLabel = 'Week of ' . $startRange->format('D, d M') . ' – ' . $lastDayCarbon->format('D, d M, Y');
+        }
+
+        $activeDaysCount = $sheetsByDate->count();
 
         $studentsQuery = Student::query()
             ->where('class_id', (int) $this->classId)
-            ->where('status', 'Active');
+            ->whereRaw('LOWER(status) = ?', ['active']);
 
         if ($this->sectionId) {
             $studentsQuery->where('section_id', (int) $this->sectionId);
@@ -331,17 +330,37 @@ class Index extends Component
             $daysPresent = 0;
             $daysLate = 0;
             $daysAbsent = 0;
+            $daysExcused = 0;
 
             foreach ($weekDays as $day) {
-                $sheet = $sheetsByDate->get($day['date']);
-                if ($sheet) {
-                    $mark = $sheet->marks->firstWhere('student_id', $student->id);
-                    $status = $mark ? $mark->status : 'Unmarked';
+                $daySheets = $sheetsByDate->get($day['date']);
+                if ($daySheets && $daySheets->isNotEmpty()) {
+                    $status = 'Unmarked';
+                    foreach ($daySheets as $ds) {
+                        $mark = $ds->marks->firstWhere('student_id', $student->id);
+                        if (!$mark) {
+                            continue;
+                        }
+                        $norm = strtolower(trim((string) $mark->status));
+                        if (in_array($norm, ['present', 'p'], true)) {
+                            $status = 'Present';
+                            break;
+                        } elseif (in_array($norm, ['late', 'l'], true)) {
+                            $status = 'Late';
+                        } elseif (in_array($norm, ['excused', 'e'], true) && $status !== 'Late') {
+                            $status = 'Excused';
+                        } elseif (in_array($norm, ['absent', 'a'], true) && $status === 'Unmarked') {
+                            $status = 'Absent';
+                        }
+                    }
+
                     if ($status === 'Present') {
                         $daysPresent++;
                     } elseif ($status === 'Late') {
                         $daysPresent++;
                         $daysLate++;
+                    } elseif ($status === 'Excused') {
+                        $daysExcused++;
                     } elseif ($status === 'Absent') {
                         $daysAbsent++;
                     }
@@ -353,14 +372,15 @@ class Index extends Component
                 ];
             }
 
-            $rate = $activeDaysCount > 0 ? (int) round(($daysPresent / $activeDaysCount) * 100) : 0;
+            $effectiveDays = max(0, $activeDaysCount - $daysExcused);
+            $rate = $effectiveDays > 0 ? (int) round(($daysPresent / $effectiveDays) * 100) : ($activeDaysCount > 0 && $daysExcused > 0 ? 100 : 0);
             if ($rate > 100) {
                 $rate = 100;
             }
 
             $stars = 0;
-            if ($activeDaysCount > 0) {
-                $ratio = $daysPresent / $activeDaysCount;
+            if ($effectiveDays > 0) {
+                $ratio = $daysPresent / $effectiveDays;
                 if ($ratio >= 1.0) {
                     $stars = 5;
                 } elseif ($ratio >= 0.8) {
@@ -372,10 +392,12 @@ class Index extends Component
                 } elseif ($ratio >= 0.2) {
                     $stars = 1;
                 }
+            } elseif ($activeDaysCount > 0 && $daysExcused > 0) {
+                $stars = 5;
             }
 
             $totalPresentMarksAll += $daysPresent;
-            $totalPossibleMarksAll += $activeDaysCount;
+            $totalPossibleMarksAll += $effectiveDays;
 
             $studentRows[] = [
                 'name'         => $student->full_name,
@@ -604,15 +626,22 @@ class Index extends Component
     #[Computed]
     public function students()
     {
-        if (!$this->classId || !$this->sectionId) {
+        if (!$this->classId) {
             return collect();
         }
-        return Student::query()
+        $hasSections = $this->getSections()->isNotEmpty();
+        if ($hasSections && !$this->sectionId) {
+            return collect();
+        }
+        $query = Student::query()
             ->where('class_id', (int) $this->classId)
-            ->where('section_id', (int) $this->sectionId)
-            ->where('status', 'Active')
-            ->orderBy('last_name')
-            ->get();
+            ->whereRaw('LOWER(status) = ?', ['active']);
+
+        if ($this->sectionId) {
+            $query->where('section_id', (int) $this->sectionId);
+        }
+
+        return $query->orderBy('last_name')->get();
     }
 
     public function getStudents()
@@ -967,7 +996,7 @@ class Index extends Component
             $excuses = AttendanceExcuse::whereIn('student_id', $studentIds)
                 ->whereDate('start_date', '<=', $dateStr)
                 ->whereDate('end_date', '>=', $dateStr)
-                ->where('status', 'Approved')
+                ->whereRaw('LOWER(status) = ?', ['approved'])
                 ->get()
                 ->keyBy('student_id');
 
@@ -1326,23 +1355,35 @@ class Index extends Component
 
     private function getLatestExistingSheet(): ?AttendanceSheet
     {
-        if (!$this->classId || !$this->sectionId) {
+        if (!$this->classId) {
+            return null;
+        }
+        if ($this->getSections()->isNotEmpty() && !$this->sectionId) {
             return null;
         }
 
-        return AttendanceSheet::query()
+        $query = AttendanceSheet::query()
             ->withCount([
                 'marks as present_count' => function ($query) {
-                    $query->where('status', 'Present');
+                    $query->whereRaw("LOWER(status) IN ('present', 'late', 'p', 'l')");
                 },
                 'marks as total_count',
             ])
             ->where('class_id', (int) $this->classId)
-            ->where('section_id', (int) $this->sectionId)
             ->where('term', (int) $this->term)
             ->where('session', $this->session)
-            ->orderBy('date', 'desc')
-            ->first();
+            ->whereYear('date', '>=', 2024)
+            ->whereDate('date', '<=', now()->toDateString());
+
+        if ($this->sectionId) {
+            $secId = (int) $this->sectionId;
+            $query->where(function ($q) use ($secId) {
+                $q->where('section_id', $secId)
+                  ->orWhereNull('section_id');
+            });
+        }
+
+        return $query->orderBy('date', 'desc')->first();
     }
 
     public function render()

@@ -291,7 +291,7 @@ class StudentDossierService
         $totalStudents = $this->getStudentCount($classId, $displaySectionId > 0 ? $displaySectionId : null);
 
         // Longitudinal Attendance Tracking across Term 1, 2, 3
-        $attendanceTimeline = $this->buildAttendanceTimeline($student, $session);
+        $attendanceTimeline = $this->buildAttendanceTimeline($student, $session, $classId);
 
         // Multi-term Psychomotor & Affective Traits Evolution
         $psychomotorTimeline = $this->buildPsychomotorTimeline($student, $session);
@@ -438,80 +438,24 @@ class StudentDossierService
     /**
      * Build attendance timeline across Term 1, 2, 3 and grand totals.
      */
-    protected function buildAttendanceTimeline(Student $student, string $session): array
+    protected function buildAttendanceTimeline(Student $student, string $session, ?int $classIdOverride = null): array
     {
-        $sectionId = (int) ($student->section_id ?? 0);
-        $allowWeekends = (bool) TenantSettings::get('allow_weekend_attendance', false);
-        $sessionYears = [];
-        if (preg_match('/^(\d{4})\/(\d{4})$/', $session, $m)) {
-            $sessionYears = [(int) $m[1], (int) $m[2]];
-        }
-
         $timeline = [];
         $totalOpened = 0;
         $totalPresent = 0;
         $totalAbsent = 0;
 
         for ($t = 1; $t <= 3; $t++) {
-            // Build sheets query: include section-specific AND class-wide (NULL section) sheets
-            // so no school day is missed regardless of how the sheet was recorded.
-            $sheetsQuery = AttendanceSheet::query()
-                ->where('class_id', $student->class_id)
-                ->where('term', $t)
-                ->where('session', $session);
+            [$openedVal, $presentVal, $absentVal] = ReportCardService::computeTermAttendance(
+                $student,
+                $t,
+                $session,
+                $classIdOverride
+            );
 
-            if ($sectionId > 0) {
-                $sheetsQuery->where(function ($q) use ($sectionId) {
-                    $q->where('section_id', $sectionId)
-                      ->orWhereNull('section_id');
-                });
-            } else {
-                $sheetsQuery->whereNull('section_id');
-            }
-
-            $sheets = $sheetsQuery->get(['id', 'date']);
-
-            $validSheetIds = $sheets->filter(function ($sheet) use ($allowWeekends, $sessionYears) {
-                if (!$sheet->date) {
-                    return false;
-                }
-                try {
-                    $c = \Carbon\Carbon::parse($sheet->date);
-                    if (!empty($sessionYears) && !in_array($c->year, $sessionYears, true)) {
-                        return false;
-                    }
-                    if (!$allowWeekends && $c->isWeekend()) {
-                        return false;
-                    }
-                    return true;
-                } catch (\Throwable) {
-                    return false;
-                }
-            })->pluck('id');
-
-            // Deduplicate by date to avoid double-counting same day across sheet types
-            $uniqueValidSheetIds = $sheets
-                ->whereIn('id', $validSheetIds->all())
-                ->unique(fn ($s) => \Carbon\Carbon::parse($s->date)->toDateString())
-                ->pluck('id');
-
-            $opened = $uniqueValidSheetIds->count();
-            if ($opened > 0) {
-                $marks = AttendanceMark::query()
-                    ->whereIn('sheet_id', $uniqueValidSheetIds)
-                    ->where('student_id', $student->id)
-                    ->get(['id', 'sheet_id', 'status']);
-
-                $present = (int) $marks->whereIn('status', ['Present', 'Late', 'Excused'])->count();
-                $explicitAbsent = (int) $marks->where('status', 'Absent')->count();
-
-                // Any school day without an explicit mark is treated as absent.
-                // Do NOT overwrite $opened — it is the authoritative count of valid school days.
-                $absent = max($explicitAbsent, $opened - $present);
-            } else {
-                $present = 0;
-                $absent  = 0;
-            }
+            $opened = (int) ($openedVal ?? 0);
+            $present = (int) ($presentVal ?? 0);
+            $absent = (int) ($absentVal ?? 0);
 
             $rate = $opened > 0 ? round(($present / $opened) * 100, 1) : null;
 
@@ -532,8 +476,8 @@ class StudentDossierService
         return [
             'terms'         => $timeline,
             'total_opened'  => $totalOpened > 0 ? $totalOpened : null,
-            'total_present' => $totalPresent > 0 ? $totalPresent : null,
-            'total_absent'  => $totalAbsent > 0 ? $totalAbsent : null,
+            'total_present' => $totalOpened > 0 ? $totalPresent : null,
+            'total_absent'  => $totalOpened > 0 ? $totalAbsent : null,
             'annual_rate'   => $annualRate,
         ];
     }

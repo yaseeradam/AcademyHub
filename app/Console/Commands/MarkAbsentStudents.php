@@ -122,7 +122,7 @@ class MarkAbsentStudents extends Command
 
                 // Find all active students in this class and section
                 $studentsQuery = Student::where('class_id', $class->id)
-                    ->where('status', 'Active');
+                    ->whereRaw('LOWER(status) = ?', ['active']);
                 if ($secId) {
                     $studentsQuery->where('section_id', $secId);
                 }
@@ -204,7 +204,7 @@ class MarkAbsentStudents extends Command
                         $hasExcuse = AttendanceExcuse::where('student_id', $student->id)
                             ->whereDate('start_date', '<=', $dateStr)
                             ->whereDate('end_date', '>=', $dateStr)
-                            ->where('status', 'Approved')
+                            ->whereRaw('LOWER(status) = ?', ['approved'])
                             ->exists();
 
                         $isTeacherSheet = !empty($sheet->taken_by) && (int) $sheet->taken_by !== (int) $systemUserId;

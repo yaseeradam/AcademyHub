@@ -193,17 +193,33 @@
     
     if ($hasAttendance && isset($student) && isset($term) && isset($session)) {
         $sectionId = (int) ($student->section_id ?? 0);
-        if ($sectionId > 0) {
-            $tardy = (int) \App\Models\AttendanceMark::query()
-                ->join('attendance_sheets', 'attendance_sheets.id', '=', 'attendance_marks.sheet_id')
-                ->where('attendance_marks.student_id', $student->id)
-                ->where('attendance_sheets.class_id', $student->class_id)
-                ->where('attendance_sheets.section_id', $sectionId)
-                ->where('attendance_sheets.term', $term)
-                ->where('attendance_sheets.session', $session)
-                ->where('attendance_marks.status', 'Late')
-                ->count();
+        $sessionYears = [];
+        if (preg_match('/^(\d{4})\/(\d{4})$/', (string) $session, $m)) {
+            $sessionYears = [(int) $m[1], (int) $m[2]];
         }
+        $tardyQuery = \App\Models\AttendanceMark::query()
+            ->join('attendance_sheets', 'attendance_sheets.id', '=', 'attendance_marks.sheet_id')
+            ->where('attendance_marks.student_id', $student->id)
+            ->where('attendance_sheets.term', $term)
+            ->where('attendance_sheets.session', $session)
+            ->whereDate('attendance_sheets.date', '<=', now()->toDateString())
+            ->whereRaw("LOWER(attendance_marks.status) IN ('late', 'l')");
+
+        if (! empty($sessionYears)) {
+            $tardyQuery->whereIn(\Illuminate\Support\Facades\DB::raw('YEAR(attendance_sheets.date)'), $sessionYears);
+        } else {
+            $tardyQuery->whereYear('attendance_sheets.date', '>=', 2024);
+        }
+
+        if ($sectionId > 0) {
+            $tardyQuery->where(function ($q) use ($student, $sectionId) {
+                $q->where('attendance_sheets.section_id', $sectionId)
+                  ->orWhereNull('attendance_sheets.section_id')
+                  ->orWhere('attendance_sheets.class_id', $student->class_id);
+            });
+        }
+
+        $tardy = (int) $tardyQuery->distinct()->count('attendance_sheets.date');
     } else {
         $tardy = '—';
     }

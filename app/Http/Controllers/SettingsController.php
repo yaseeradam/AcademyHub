@@ -722,20 +722,23 @@ class SettingsController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view('pages.settings.attendance', compact('western', 'islamic', 'classes'));
+        $allowWeekends = (bool) \App\Support\TenantSettings::get('allow_weekend_attendance', false);
+
+        return view('pages.settings.attendance', compact('western', 'islamic', 'classes', 'allowWeekends'));
     }
 
     public function updateAttendance(Request $request)
     {
         $data = $request->validate([
-            'western_start_time'     => ['required', 'string'],
-            'western_late_threshold' => ['required', 'string'],
-            'western_end_time'       => ['required', 'string'],
-            'islamic_start_time'     => ['required', 'string'],
-            'islamic_late_threshold' => ['required', 'string'],
-            'islamic_end_time'       => ['required', 'string'],
-            'section_shifts'         => ['nullable', 'array'],
-            'section_shifts.*'       => ['nullable', 'string', 'in:Western,Islamic'],
+            'western_start_time'       => ['required', 'string'],
+            'western_late_threshold'   => ['required', 'string'],
+            'western_end_time'         => ['required', 'string'],
+            'islamic_start_time'       => ['required', 'string'],
+            'islamic_late_threshold'   => ['required', 'string'],
+            'islamic_end_time'         => ['required', 'string'],
+            'allow_weekend_attendance' => ['nullable', 'boolean'],
+            'section_shifts'           => ['nullable', 'array'],
+            'section_shifts.*'         => ['nullable', 'string', 'in:Western,Islamic'],
         ]);
 
         try {
@@ -749,6 +752,8 @@ class SettingsController extends Controller
             $settings['islamic_start_time']     = \App\Support\AttendanceShiftConfig::standardizeTime($data['islamic_start_time'], '12:00:00');
             $settings['islamic_late_threshold'] = \App\Support\AttendanceShiftConfig::standardizeTime($data['islamic_late_threshold'], '12:45:00');
             $settings['islamic_end_time']       = \App\Support\AttendanceShiftConfig::standardizeTime($data['islamic_end_time'], '17:00:00');
+
+            $settings['allow_weekend_attendance'] = $request->boolean('allow_weekend_attendance');
 
             // Also update general fallbacks
             $settings['attendance_start_time'] = $settings['western_start_time'];

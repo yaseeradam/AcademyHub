@@ -319,8 +319,33 @@ class Dashboard extends Component
         }
 
         $marks = AttendanceMark::where('student_id', $this->selectedChild->id)
-            ->whereHas('sheet', fn ($q) => $q->where('term', $this->term)->where('session', $this->session))
-            ->get();
+            ->whereHas('sheet', fn ($q) => $q
+                ->where('term', $this->term)
+                ->where('session', $this->session)
+                ->whereYear('date', '>=', 2024)
+                ->whereDate('date', '<=', now()->toDateString())
+            )
+            ->with('sheet:id,date')
+            ->get()
+            ->groupBy(fn ($m) => $m->sheet?->date?->format('Y-m-d'))
+            ->map(function ($dayMarks) {
+                $best = $dayMarks->first();
+                foreach ($dayMarks as $dm) {
+                    $norm = strtolower(trim((string) $dm->status));
+                    if (in_array($norm, ['present', 'p'], true)) {
+                        $dm->status = 'Present';
+                        return $dm;
+                    }
+                    if (in_array($norm, ['late', 'l'], true)) {
+                        $dm->status = 'Late';
+                        $best = $dm;
+                    } elseif (in_array($norm, ['excused', 'e'], true) && strtolower((string) $best->status) !== 'late') {
+                        $dm->status = 'Excused';
+                        $best = $dm;
+                    }
+                }
+                return $best;
+            });
 
         $present = $marks->where('status', 'Present')->count();
         $absent  = $marks->where('status', 'Absent')->count();
@@ -377,10 +402,15 @@ class Dashboard extends Component
 
         return AttendanceMark::where('student_id', $this->selectedChild->id)
             ->with('sheet')
-            ->whereHas('sheet')
+            ->whereHas('sheet', fn ($q) => $q
+                ->whereYear('date', '>=', 2024)
+                ->whereDate('date', '<=', now()->toDateString())
+            )
             ->get()
             ->sortByDesc(fn ($m) => $m->sheet->date)
-            ->take(7);
+            ->unique(fn ($m) => $m->sheet->date->format('Y-m-d'))
+            ->take(7)
+            ->values();
     }
 
     #[Computed]

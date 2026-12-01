@@ -213,6 +213,30 @@
 
         </div>
 
+        {{-- Weekend / Islamiyya Attendance Toggle --}}
+        <div class="mt-6 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-100 px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-start gap-3.5">
+                <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600">
+                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-sm font-bold text-slate-900">Allow Weekend / Islamiyya Attendance (Saturday &amp; Sunday)</h3>
+                    <p class="mt-0.5 text-xs text-slate-500">
+                        Enable if your school runs Saturday or Sunday Islamiyya / weekend classes so biometric gate punches, Weekly/Monthly PDFs, and Report Card attendance summaries include weekend sessions.
+                    </p>
+                </div>
+            </div>
+            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none shrink-0 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 hover:bg-slate-100 transition">
+                <input type="hidden" name="allow_weekend_attendance" value="0" />
+                <input type="checkbox" name="allow_weekend_attendance" value="1"
+                    {{ old('allow_weekend_attendance', $allowWeekends ?? false) ? 'checked' : '' }}
+                    class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+                <span class="text-xs font-bold text-slate-800">Count Weekend Sessions</span>
+            </label>
+        </div>
+
         {{-- Section Shift Assignment Matrix --}}
         <div class="mt-8 overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-100">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 px-6 py-5 bg-slate-50/50">
