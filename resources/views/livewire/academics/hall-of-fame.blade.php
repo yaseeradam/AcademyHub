@@ -72,15 +72,24 @@
             </button>
         </div>
 
-        {{-- Class Selector (Visible in 'class' mode) --}}
+        {{-- Class & Section Selector (Visible in 'class' mode) --}}
         @if($scope === 'class')
-            <div class="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
+            <div class="flex flex-wrap items-center gap-2 overflow-x-auto pb-1 md:pb-0">
                 <span class="text-xs font-bold text-slate-400 whitespace-nowrap">Class:</span>
                 <select wire:model.live="selectedClassId" class="text-xs font-bold bg-indigo-50 border border-indigo-200 text-indigo-900 rounded-xl px-3 py-1 outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
                     @foreach($classes as $c)
                         <option value="{{ $c->id }}">{{ $c->name }}</option>
                     @endforeach
                 </select>
+
+                @if($sections->isNotEmpty())
+                    <select wire:model.live="selectedSectionId" class="text-xs font-bold bg-slate-50 border border-slate-200 text-slate-700 rounded-xl px-3 py-1 outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
+                        <option value="">All Arms</option>
+                        @foreach($sections as $sec)
+                            <option value="{{ $sec->id }}">Arm {{ $sec->name }}</option>
+                        @endforeach
+                    </select>
+                @endif
             </div>
         @else
             <div class="text-xs text-slate-500 font-medium flex items-center gap-2">
@@ -88,6 +97,20 @@
                 Top performers across all class levels
             </div>
         @endif
+    </div>
+
+    {{-- Clear Explanation of How Points & Rankings Work --}}
+    <div class="rounded-2xl bg-amber-50/70 border border-amber-200/80 px-4 py-3 text-xs text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="flex items-start sm:items-center gap-2.5">
+            <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-amber-200/80 text-amber-900 font-black">?</span>
+            <div>
+                <span class="font-extrabold">How Points &amp; Ranks Work:</span>
+                <span class="text-amber-900/90">
+                    <strong>Points (pts)</strong> = sum of a student's subject scores (<strong>CA1 + CA2 + Exam</strong>) across their assigned subjects for the selected term.
+                    <strong>Ranking</strong> is ordered by <strong>Average %</strong> (Total Points &divide; Subjects), then Total Points, then Distinctions (&ge; 75).
+                </span>
+            </div>
+        </div>
     </div>
 
     {{-- MAIN HIERARCHY TREE VIEW --}}

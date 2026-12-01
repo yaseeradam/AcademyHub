@@ -5,6 +5,7 @@ namespace App\Livewire\Academics;
 use App\Models\AcademicSession;
 use App\Models\AcademicTerm;
 use App\Models\SchoolClass;
+use App\Models\Section;
 use App\Models\Score;
 use App\Models\Student;
 use Livewire\Attributes\Computed;
@@ -16,6 +17,7 @@ class HallOfFame extends Component
 {
     public string $scope = 'overall'; // 'overall' or 'class'
     public ?int $selectedClassId = null;
+    public ?int $selectedSectionId = null;
     public ?string $selectedSession = null;
     public ?int $selectedTerm = null;
     public ?int $selectedStudentId = null;
@@ -56,6 +58,20 @@ class HallOfFame extends Component
     }
 
     #[Computed]
+    public function sections()
+    {
+        if (!$this->selectedClassId) {
+            return collect();
+        }
+        return Section::where('class_id', $this->selectedClassId)->orderBy('name')->get();
+    }
+
+    public function updatedSelectedClassId(): void
+    {
+        $this->selectedSectionId = null;
+    }
+
+    #[Computed]
     public function sessions()
     {
         return AcademicSession::orderByDesc('name')->get();
@@ -79,10 +95,13 @@ class HallOfFame extends Component
         }
 
         $query = Student::query()
-            ->where('status', 'Active');
+            ->whereRaw("(status IS NULL OR LOWER(status) = 'active')");
 
         if ($this->scope === 'class' && $this->selectedClassId) {
             $query->where('class_id', $this->selectedClassId);
+            if ($this->selectedSectionId) {
+                $query->where('section_id', $this->selectedSectionId);
+            }
         }
 
         $students = $query->with([
@@ -150,11 +169,21 @@ class HallOfFame extends Component
             return $b['distinctions'] <=> $a['distinctions'];
         });
 
-        // Assign rankings (handling ties gracefully)
+        // Assign rankings (identical scores share the same rank)
         $currentRank = 1;
         foreach ($ranked as $index => &$item) {
-            $item['rank'] = $index + 1;
+            if ($index > 0) {
+                $prev = $ranked[$index - 1];
+                $isTie = ($item['average'] == $prev['average'])
+                    && ($item['total_points'] == $prev['total_points'])
+                    && ($item['distinctions'] == $prev['distinctions']);
+                if (!$isTie) {
+                    $currentRank = $index + 1;
+                }
+            }
+            $item['rank'] = $currentRank;
         }
+        unset($item);
 
         return $ranked;
     }
@@ -251,6 +280,7 @@ class HallOfFame extends Component
             'currentClassName' => $this->currentClassName(),
             'sessions' => $this->sessions(),
             'classes' => $this->classes(),
+            'sections' => $this->sections(),
             'rankedStudents' => $ranked,
             'apexStudent' => $ranked[0] ?? null,
             'silverStudent' => $ranked[1] ?? null,
