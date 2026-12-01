@@ -549,9 +549,7 @@ class Index extends Component
 
         event(new \App\Events\BiometricScanDetected($scanPayload));
 
-        SendWhatsAppAttendanceAlert::dispatch($student, now()->toISOString(), $status, 'checkin');
-
-        $this->dispatch('alert', message: "Student arrival punch recorded for {$student->full_name}! Modal popup & parent alert dispatched.", type: 'success');
+        $this->dispatch('alert', message: "Student arrival punch recorded for {$student->full_name}! Modal popup dispatched.", type: 'success');
     }
 
     public function triggerDepartureTest(): void
@@ -635,9 +633,7 @@ class Index extends Component
 
         event(new \App\Events\BiometricScanDetected($scanPayload));
 
-        SendWhatsAppAttendanceAlert::dispatch($student, now()->toISOString(), 'Departed', 'checkout');
-
-        $this->dispatch('alert', message: "Student departure recorded for {$student->full_name}! Parent closing alert queued.", type: 'success');
+        $this->dispatch('alert', message: "Student departure recorded for {$student->full_name}.", type: 'success');
     }
 
     public function triggerStaffScanTest(): void

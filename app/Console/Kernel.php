@@ -50,13 +50,6 @@ class Kernel extends ConsoleKernel
             ->at('17:00')
             ->withoutOverlapping()
             ->runInBackground();
-
-        // ── Opt-in Weekly Friday Parent Digest (HubGenie WhatsApp) ────────
-        $schedule->command('whatsapp:weekly-digest')
-            ->fridays()
-            ->at('16:00')
-            ->withoutOverlapping()
-            ->runInBackground();
     }
 
     /**
