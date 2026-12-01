@@ -1,4 +1,4 @@
-<div class="space-y-6 max-w-7xl mx-auto pb-16">
+<div class="space-y-6 max-w-7xl mx-auto pb-16" x-data="{ showScoringInfo: false }">
     {{-- Header & Title Bar --}}
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white/80 backdrop-blur-md p-4 sm:p-5 rounded-3xl border border-slate-200/80 shadow-xs">
         <div class="flex items-center gap-3">
@@ -53,7 +53,32 @@
                     List
                 </button>
             </div>
+
+            {{-- Small Info Button --}}
+            <button type="button" @click="showScoringInfo = !showScoringInfo"
+                    title="How Points & Ranks Work"
+                    class="inline-flex h-7 w-7 items-center justify-center rounded-full border border-amber-200 bg-amber-50 text-xs font-black text-amber-700 hover:bg-amber-100 transition cursor-pointer">
+                ?
+            </button>
         </div>
+    </div>
+
+    {{-- Collapsible Scoring Explanation (Hidden until ? button is clicked) --}}
+    <div x-show="showScoringInfo" x-cloak x-transition
+         class="rounded-2xl bg-amber-50/90 border border-amber-200 px-4 py-3 text-xs text-amber-950 flex items-start justify-between gap-3 shadow-xs">
+        <div class="flex items-start gap-2.5">
+            <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-amber-200 text-amber-900 font-black text-[11px] mt-0.5">?</span>
+            <div>
+                <span class="font-extrabold">How Points &amp; Ranks Work:</span>
+                <span class="text-amber-900/90">
+                    <strong>Points (pts)</strong> = sum of a student's subject scores (<strong>CA1 + CA2 + Exam</strong>) across their assigned subjects for the selected term.
+                    <strong>Ranking</strong> is ordered by <strong>Average %</strong> (Total Points &divide; Subjects), then Total Points, then Distinctions (&ge; 75).
+                </span>
+            </div>
+        </div>
+        <button type="button" @click="showScoringInfo = false" class="text-amber-700 hover:text-amber-950 font-bold text-xs shrink-0">
+            &times;
+        </button>
     </div>
 
     {{-- Filter Bar: Overall vs Class Selector --}}
@@ -97,20 +122,6 @@
                 Top performers across all class levels
             </div>
         @endif
-    </div>
-
-    {{-- Clear Explanation of How Points & Rankings Work --}}
-    <div class="rounded-2xl bg-amber-50/70 border border-amber-200/80 px-4 py-3 text-xs text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div class="flex items-start sm:items-center gap-2.5">
-            <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-amber-200/80 text-amber-900 font-black">?</span>
-            <div>
-                <span class="font-extrabold">How Points &amp; Ranks Work:</span>
-                <span class="text-amber-900/90">
-                    <strong>Points (pts)</strong> = sum of a student's subject scores (<strong>CA1 + CA2 + Exam</strong>) across their assigned subjects for the selected term.
-                    <strong>Ranking</strong> is ordered by <strong>Average %</strong> (Total Points &divide; Subjects), then Total Points, then Distinctions (&ge; 75).
-                </span>
-            </div>
-        </div>
     </div>
 
     {{-- MAIN HIERARCHY TREE VIEW --}}
