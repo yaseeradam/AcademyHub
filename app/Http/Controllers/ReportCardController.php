@@ -98,6 +98,8 @@ class ReportCardController extends Controller
         $view = ReportCardService::viewForTemplate($safeTemplate);
         $viewPath = resource_path('views/' . str_replace('.', '/', $view) . '.blade.php');
         $viewTimestamp = file_exists($viewPath) ? filemtime($viewPath) : null;
+        $servicePath = app_path('Support/ReportCardService.php');
+        $serviceTimestamp = file_exists($servicePath) ? filemtime($servicePath) : null;
 
         // Cache invalidation: regenerate when scores, psychomotor, settings, student details, view template, or attendance change.
         $lastScoreAt = \App\Models\Score::where('student_id', $student->id)
@@ -162,6 +164,10 @@ class ReportCardController extends Controller
             }
 
             if ($viewTimestamp !== null && $cacheTimestamp < $viewTimestamp) {
+                $stale = true;
+            }
+
+            if ($serviceTimestamp !== null && $cacheTimestamp < $serviceTimestamp) {
                 $stale = true;
             }
 

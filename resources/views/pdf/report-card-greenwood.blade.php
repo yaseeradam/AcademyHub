@@ -179,8 +179,10 @@
     $enrolled = $hasAttendance ? $timesOpened : '—';
     $present = $hasAttendance ? $timesPresent : '—';
     $absent = $hasAttendance ? $timesAbsent : '—';
+    $lateCount = $hasAttendance ? (int) ($timesLate ?? 0) : 0;
+    $excusedCount = $hasAttendance ? (int) ($timesExcused ?? 0) : 0;
     $attendanceRate = ($hasAttendance && is_numeric($enrolled) && $enrolled > 0 && is_numeric($present))
-        ? round(($present / $enrolled) * 100)
+        ? round(($present / $enrolled) * 100, 1)
         : '—';
 
     // Helper for performance label
@@ -343,17 +345,25 @@
                             </thead>
                             <tbody>
                                 <tr>
-                                    <td>Days Enrolled</td>
+                                    <td>Days Recorded</td>
                                     <td class="val">{{ $enrolled }}</td>
                                 </tr>
                                 <tr>
                                     <td>Days Present</td>
-                                    <td class="val">{{ $present }}</td>
+                                    <td class="val">
+                                        {{ $present }}@if($lateCount > 0) <span style="font-weight:normal;font-size:6px;color:#64748b;">({{ $lateCount }} late)</span>@endif
+                                    </td>
                                 </tr>
                                 <tr>
                                     <td>Days Absent</td>
                                     <td class="val">{{ $absent }}</td>
                                 </tr>
+                                @if($excusedCount > 0)
+                                <tr>
+                                    <td>Days Excused</td>
+                                    <td class="val">{{ $excusedCount }}</td>
+                                </tr>
+                                @endif
                                 <tr>
                                     <td><strong>Attendance Rate</strong></td>
                                     <td class="val" style="color: #004b49; font-weight: 900;">{{ is_numeric($attendanceRate) ? $attendanceRate . '%' : '—' }}</td>

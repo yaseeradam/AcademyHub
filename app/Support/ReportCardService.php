@@ -193,7 +193,7 @@ class ReportCardService
             sectionId: $displaySectionId > 0 ? $displaySectionId : null
         );
 
-        [$timesOpened, $timesPresent, $timesAbsent] = $this->attendanceSummary($student, $term, $session);
+        [$timesOpened, $timesPresent, $timesAbsent, $timesLate, $timesExcused] = self::computeTermAttendanceDetailed($student, $term, $session);
 
         $countCacheKey = $student->class_id . ($displaySectionId > 0 ? "-{$displaySectionId}" : '');
         if (isset($this->studentCountCache[$countCacheKey])) {
@@ -356,6 +356,8 @@ class ReportCardService
             'timesOpened' => $timesOpened,
             'timesPresent' => $timesPresent,
             'timesAbsent' => $timesAbsent,
+            'timesLate' => $timesLate,
+            'timesExcused' => $timesExcused,
             'totalStudents' => $totalStudents,
             'highestAverage' => $highestAverage,
             'lowestAverage' => $lowestAverage,
@@ -374,15 +376,18 @@ class ReportCardService
 
 
     /**
-     * Authoritative term attendance calculator shared by Terminal Report Cards and Academic Dossiers.
+     * Authoritative term attendance calculator based strictly on the student's actual recorded marks
+     * (Present, Late, Excused, Absent) so unmarked days never fabricate false absences.
      *
-     * @return array{0:int|null,1:int|null,2:int|null} times opened, present, absent.
+     * @return array{0:int|null,1:int|null,2:int|null,3:int,4:int} [timesOpened, timesPresent, timesAbsent, timesLate, timesExcused]
      */
-    public static function computeTermAttendance(Student $student, int $term, string $session, ?int $classIdOverride = null): array
+    public static function computeTermAttendanceDetailed(Student $student, int $term, string $session, ?int $classIdOverride = null): array
     {
-        $effectiveClassId = (int) ($classIdOverride ?: $student->class_id);
-        $sectionId = (int) ($student->section_id ?? 0);
-        $allowWeekends = (bool) TenantSettings::get('allow_weekend_attendance', false);
+        $tenantId = $student->tenant_id ?? TenantSettings::tenantId() ?? 1;
+        $allowWeekends = filter_var(
+            TenantSettings::getForTenant('allow_weekend_attendance', (int) $tenantId, TenantSettings::get('allow_weekend_attendance', false)),
+            FILTER_VALIDATE_BOOLEAN
+        );
         $todayStr = now()->toDateString();
 
         // Parse valid academic session years (e.g. "2026/2027" -> [2026, 2027])
@@ -391,139 +396,112 @@ class ReportCardService
             $sessionYears = [(int) $m[1], (int) $m[2]];
         }
 
-        // Include class/section sheets that actually have recorded marks (ignoring empty 0-mark sheets),
-        // PLUS any sheet in this term/session where this student explicitly has a recorded mark
-        // (e.g. if the student transferred arms mid-term or punched a gate sheet).
-        $sheetsQuery = AttendanceSheet::query()
-            ->where('term', $term)
-            ->where('session', $session)
-            ->whereHas('marks', fn ($mq) => $mq->whereRaw("LOWER(status) != 'unmarked'"))
-            ->where(function ($q) use ($effectiveClassId, $sectionId, $student) {
-                $q->where(function ($cq) use ($effectiveClassId, $sectionId) {
-                    $cq->where('class_id', $effectiveClassId);
-                    if ($sectionId > 0) {
-                        $cq->where(function ($sq) use ($sectionId) {
-                            $sq->where('section_id', $sectionId)
-                               ->orWhereNull('section_id');
-                        });
-                    } else {
-                        $cq->whereNull('section_id');
-                    }
-                })->orWhereHas('marks', function ($mq) use ($student) {
-                    $mq->where('student_id', $student->id)
-                       ->whereRaw("LOWER(status) != 'unmarked'");
-                });
-            });
+        // Fetch all recorded marks for this student in this term & session
+        $marks = AttendanceMark::query()
+            ->join('attendance_sheets', 'attendance_sheets.id', '=', 'attendance_marks.sheet_id')
+            ->where('attendance_marks.student_id', $student->id)
+            ->where('attendance_sheets.term', $term)
+            ->where('attendance_sheets.session', $session)
+            ->get([
+                'attendance_marks.status as status',
+                'attendance_sheets.date as sheet_date',
+            ]);
 
-        $sheets = $sheetsQuery->get(['id', 'date']);
-
-        // Filter out corrupted dates (e.g. 2020-01-01 RTC resets) and future dates
-        $candidateSheets = $sheets->filter(function ($sheet) use ($sessionYears, $todayStr) {
-            if (! $sheet->date) {
-                return false;
-            }
-            try {
-                $c = \Carbon\Carbon::parse($sheet->date);
-                if (! empty($sessionYears) && ! in_array($c->year, $sessionYears, true)) {
-                    return false;
-                }
-                if (empty($sessionYears) && $c->year < 2024) {
-                    return false;
-                }
-                if ($c->toDateString() > $todayStr) {
-                    return false;
-                }
-                return true;
-            } catch (\Throwable) {
-                return false;
-            }
-        });
-
-        if ($candidateSheets->isEmpty()) {
-            return [null, null, null];
+        if ($marks->isEmpty()) {
+            return [null, null, null, 0, 0];
         }
 
-        $candidateSheetIds = $candidateSheets->pluck('id')->all();
-
-        // Fetch all marks for this student across ALL candidate sheets (before date deduplication
-        // so marks on either a section sheet or a class-wide sheet on the same day are never lost).
-        $studentMarksBySheet = AttendanceMark::query()
-            ->whereIn('sheet_id', $candidateSheetIds)
-            ->where('student_id', $student->id)
-            ->get(['sheet_id', 'status'])
-            ->groupBy('sheet_id');
-
-        // Identify weekend sheets that had full roll-call (explicit Absent marks recorded),
-        // distinguishing mandatory weekend school days from optional/selective weekend sessions.
-        $weekendSheetIds = $candidateSheets
-            ->filter(fn ($s) => \Carbon\Carbon::parse($s->date)->isWeekend())
-            ->pluck('id');
-
-        $mandatoryWeekendSheetIds = $weekendSheetIds->isNotEmpty()
-            ? AttendanceMark::query()
-                ->whereIn('sheet_id', $weekendSheetIds->all())
-                ->whereRaw("LOWER(status) IN ('absent', 'a')")
-                ->distinct()
-                ->pluck('sheet_id')
-                ->flip()
-            : collect();
-
-        $sheetsByDate = $candidateSheets->groupBy(fn ($s) => \Carbon\Carbon::parse($s->date)->toDateString());
-
-        $timesOpened = 0;
-        $timesPresent = 0;
-
-        foreach ($sheetsByDate as $dateStr => $daySheets) {
-            // Resolve student's effective status across all sheets for this date
-            $hasPresentLike = false;
-            $hasAbsent = false;
-
-            foreach ($daySheets as $ds) {
-                foreach ($studentMarksBySheet->get($ds->id, collect()) as $m) {
-                    $norm = strtolower(trim((string) $m->status));
-                    if (in_array($norm, ['present', 'p', 'late', 'l', 'excused', 'e'], true)) {
-                        $hasPresentLike = true;
-                    } elseif (in_array($norm, ['absent', 'a'], true)) {
-                        $hasAbsent = true;
-                    }
-                }
+        // Resolve one authoritative status per valid calendar date (Present > Late > Excused > Absent)
+        $statusByDate = [];
+        foreach ($marks as $m) {
+            if (empty($m->sheet_date)) {
+                continue;
             }
-
-            $dayStatus = $hasPresentLike ? 'present' : ($hasAbsent ? 'absent' : null);
-
-            // Do not penalize unmarked students on today's sheet while roll call / gate sync is still active
-            if ($dateStr === $todayStr && $dayStatus === null) {
+            try {
+                $c = \Carbon\Carbon::parse($m->sheet_date);
+                if (! empty($sessionYears) && ! in_array($c->year, $sessionYears, true)) {
+                    continue; // Rejects 2020-01-01 K40 RTC resets
+                }
+                if (empty($sessionYears) && $c->year < 2024) {
+                    continue;
+                }
+                $dateStr = $c->toDateString();
+                if ($dateStr > $todayStr) {
+                    continue;
+                }
+                if (! $allowWeekends && $c->isWeekend()) {
+                    continue;
+                }
+            } catch (\Throwable) {
                 continue;
             }
 
-            $isWeekend = \Carbon\Carbon::parse($dateStr)->isWeekend();
-            if ($isWeekend) {
-                if ($dayStatus === null) {
-                    // Student was not marked on this weekend sheet: only count as opened/absent
-                    // if weekend attendance is enabled AND absentees were explicitly marked on this sheet.
-                    $isMandatoryWeekend = $allowWeekends && $daySheets->contains(
-                        fn ($ds) => $mandatoryWeekendSheetIds->has($ds->id)
-                    );
-                    if (! $isMandatoryWeekend) {
-                        continue;
-                    }
-                }
-                // If $dayStatus !== null, the student has an explicit weekend mark (e.g. Sunday Islamiyya) — count it!
+            $norm = strtolower(trim((string) $m->status));
+            $mapped = match (true) {
+                in_array($norm, ['present', 'p'], true) => 'present',
+                in_array($norm, ['late', 'l'], true)    => 'late',
+                in_array($norm, ['excused', 'e'], true) => 'excused',
+                in_array($norm, ['absent', 'a'], true)  => 'absent',
+                default                                 => null,
+            };
+
+            if ($mapped === null) {
+                continue;
             }
 
-            $timesOpened++;
-            if ($dayStatus === 'present') {
-                $timesPresent++;
+            $prev = $statusByDate[$dateStr] ?? null;
+            $rank = ['present' => 4, 'late' => 3, 'excused' => 2, 'absent' => 1];
+            if ($prev === null || $rank[$mapped] > $rank[$prev]) {
+                $statusByDate[$dateStr] = $mapped;
             }
+        }
+
+        if (empty($statusByDate)) {
+            return [null, null, null, 0, 0];
+        }
+
+        $strictPresent = 0;
+        $lateDays      = 0;
+        $excusedDays   = 0;
+        $absentDays    = 0;
+
+        foreach ($statusByDate as $st) {
+            if ($st === 'present') {
+                $strictPresent++;
+            } elseif ($st === 'late') {
+                $lateDays++;
+            } elseif ($st === 'excused') {
+                $excusedDays++;
+            } elseif ($st === 'absent') {
+                $absentDays++;
+            }
+        }
+
+        $timesPresent = $strictPresent + $lateDays;
+        $timesAbsent  = $absentDays;
+        // Exclude approved excused leaves from effective denominator so excused leaves don't penalize rate
+        $timesOpened  = $timesPresent + $timesAbsent;
+
+        if ($timesOpened === 0 && $excusedDays > 0) {
+            return [$excusedDays, $excusedDays, 0, 0, $excusedDays];
         }
 
         if ($timesOpened === 0) {
-            return [null, null, null];
+            return [null, null, null, 0, 0];
         }
 
-        $timesAbsent = max(0, $timesOpened - $timesPresent);
+        return [$timesOpened, $timesPresent, $timesAbsent, $lateDays, $excusedDays];
+    }
 
-        return [$timesOpened, $timesPresent, $timesAbsent];
+    /**
+     * Authoritative term attendance calculator shared by Terminal Report Cards and Academic Dossiers.
+     *
+     * @return array{0:int|null,1:int|null,2:int|null} times opened, present, absent.
+     */
+    public static function computeTermAttendance(Student $student, int $term, string $session, ?int $classIdOverride = null): array
+    {
+        [$opened, $present, $absent] = self::computeTermAttendanceDetailed($student, $term, $session, $classIdOverride);
+        return [$opened, $present, $absent];
     }
 
     /**
