@@ -310,8 +310,96 @@ HTML;
             <span class="text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider bg-emerald-50 text-emerald-700">PWA</span>
         </div>
     </a>
+@elseif($user?->role === 'bursar')
+    {{-- Dedicated Finance & Operations Sidebar for Bursars (All items always visible from Dashboard) --}}
+    @php
+        $bursarComponents = $user?->tenant?->activeMarketplaceComponents()->pluck('slug')->flip() ?? collect();
+    @endphp
+
+    {!! $navLink(route('billing.index'), 'Billing & Fees',
+        'bg-emerald-100', 'text-emerald-600',
+        '<path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>',
+        request()->routeIs('billing.*')) !!}
+
+    @if($user?->hasPermission('billing.transactions'))
+        {!! $navLink(route('accounts'), 'Accounts Overview',
+            'bg-teal-100', 'text-teal-600',
+            '<path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>',
+            request()->routeIs('accounts')) !!}
+    @endif
+
+    @if($bursarComponents->has('payment-gateway'))
+        {!! $navLink(route('payment-gateway.index'), 'Payment Gateway',
+            'bg-purple-100', 'text-purple-500',
+            '<path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.952 11.952 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>',
+            request()->routeIs('payment-gateway.*')) !!}
+    @endif
+
+    @if($bursarComponents->has('procurement-records'))
+        {!! $navLink(route('procurement.index'), 'Procurement',
+            'bg-indigo-100', 'text-indigo-500',
+            '<path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/>',
+            request()->routeIs('procurement.index')) !!}
+
+        {!! $navLink(route('procurement.cash-flow'), 'Cash Flow',
+            'bg-emerald-100', 'text-emerald-600',
+            '<path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>',
+            request()->routeIs('procurement.cash-flow')) !!}
+    @endif
+
+    @if($bursarComponents->has('savings-loan'))
+        {!! $navLink(route('savings-loan.index'), 'Savings & Loan',
+            'bg-amber-100', 'text-amber-600',
+            '<path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/>',
+            request()->routeIs('savings-loan.*')) !!}
+    @endif
+
+    {!! $navLink(route('attendance.staff-timesheet'), 'Staff Timesheet',
+        'bg-orange-100', 'text-orange-500',
+        '<path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/>',
+        request()->routeIs('attendance.staff-timesheet')) !!}
+
+    {!! $navLink(route('students.index'), 'Students',
+        'bg-blue-100', 'text-blue-500',
+        '<path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"/>',
+        request()->routeIs('students.*')) !!}
+
+    @if($bursarComponents->has('messages') && ($user?->hasPermission('messages.access') ?? true))
+        {!! $navLink(route('messages'), 'Messages',
+            'bg-sky-100', 'text-sky-500',
+            '<path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>',
+            request()->routeIs('messages*')) !!}
+    @endif
+
+    {!! $navLink(route('announcements'), 'Announcements',
+        'bg-pink-100', 'text-pink-500',
+        '<path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/>',
+        request()->routeIs('announcements*')) !!}
+
+    {!! $navLink(route('profile'), 'My Profile',
+        'bg-violet-100', 'text-violet-500',
+        '<path stroke-linecap="round" stroke-linejoin="round" d="M5.121 17.804A13.937 13.937 0 0112 16c2.5 0 4.847.655 6.879 1.804M15 10a3 3 0 11-6 0 3 3 0 016 0zm6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>',
+        request()->routeIs('profile')) !!}
+
+    <a href="javascript:void(0)" onclick="if(window.triggerPwaInstall){window.triggerPwaInstall()}else{alert('To install AcademyHub: Use the 3 dots menu in your browser and click Install App.')}" 
+       title="Install App"
+       class="pwa-install-trigger flex items-center transition-all duration-300 hover:bg-white hover:shadow-sm {{ $isMobile ? 'w-full gap-3 px-3 py-2.5 rounded-2xl' : '' }}"
+       {!! !$isMobile ? 'x-bind:class="sidebarCollapsed ? \'w-11 h-11 mx-auto justify-center rounded-xl p-0\' : \'w-full gap-3 px-3 py-2.5 rounded-2xl\'"' : '' !!}>
+        <div class="nav-icon-box bg-emerald-100 rounded-xl transition-all duration-300 flex-shrink-0">
+            <svg class="h-5 w-5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+            </svg>
+        </div>
+        <span class="text-slate-700 font-bold flex-1 text-sm leading-none whitespace-nowrap overflow-hidden"
+              {!! !$isMobile ? 'x-show="!sidebarCollapsed" x-transition:enter="transition-opacity ease-out duration-200 delay-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="transition-opacity ease-in duration-75" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"' : '' !!}>
+            Install App
+        </span>
+        <div {!! !$isMobile ? 'x-show="!sidebarCollapsed" x-transition:enter="transition-opacity ease-out duration-200 delay-200" x-transition:enter-start="opacity-0" x-transition:enter-end="opacity-100" x-transition:leave="transition-opacity ease-in duration-75" x-transition:leave-start="opacity-100" x-transition:leave-end="opacity-0"' : '' !!}>
+            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wider bg-emerald-50 text-emerald-700">PWA</span>
+        </div>
+    </a>
 @else
-    {{-- Dropdowns for Administrators and Bursars --}}
+    {{-- Dropdowns for Administrators --}}
     
     {{-- Dropdown 1: Registry & Users --}}
     @php
