@@ -318,11 +318,11 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/procurement/cash-flow', \App\Livewire\Procurement\CashFlow::class)->name('procurement.cash-flow');
     });
 
-    // ZKTeco K40 Biometrics — accessible to admin when plugin is installed
-    Route::middleware(['role:admin', 'plugin:k40-biometrics'])->group(function () {
+    // ZKTeco K40 Biometrics — accessible to admin & proprietor when plugin is installed
+    Route::middleware(['role:admin,proprietor', 'plugin:k40-biometrics'])->group(function () {
         Route::get('/biometrics', \App\Livewire\Biometrics\Index::class)->name('biometrics.index');
         Route::get('/biometrics/students-pdf', [K40StudentsPdfController::class, 'download'])->name('biometrics.students-pdf');
-        Route::post('/biometrics/auto-assign-k40', [K40StudentsPdfController::class, 'autoAssign'])->middleware('role:admin,proprietor')->name('biometrics.auto-assign-k40');
+        Route::post('/biometrics/auto-assign-k40', [K40StudentsPdfController::class, 'autoAssign'])->name('biometrics.auto-assign-k40');
     });
 
     // Staff & Parents Management — accessible only to administrators & proprietors

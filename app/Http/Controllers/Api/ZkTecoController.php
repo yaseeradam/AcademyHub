@@ -35,11 +35,11 @@ class ZkTecoController extends Controller
         Cache::put("tenant_{$tenantId}_k40_last_heartbeat", now()->toDateTimeString(), now()->addDays(7));
         if ($sn && $sn !== 'UNKNOWN') {
             Cache::put("k40_device_{$sn}_last_seen", now()->toDateTimeString(), now()->addDays(7));
+            Cache::put("tenant_{$tenantId}_k40_last_sn", $sn, now()->addDays(30));
         }
 
         Log::info("ZKTeco K40 ADMS Handshake received from SN: {$sn}");
 
-        // Multi-tenant check: if tenant resolved via domain/header, require active k40-biometrics plugin
         if (app()->bound('currentTenant')) {
             $tenant = app('currentTenant');
             if ($tenant && !$tenant->activeMarketplaceComponents()->where('slug', 'k40-biometrics')->exists()) {
@@ -48,12 +48,13 @@ class ZkTecoController extends Controller
             }
         }
 
-        // Return device configuration parameters expected by ZKTeco ADMS firmware
+        // Return device configuration parameters expected by ZKTeco ADMS firmware (TimeZone=1 for Nigeria WAT UTC+1)
         $response = "GET OPTION FROM: {$sn}\r\n" .
                     "Stamp=9999\r\n" .
                     "OpStamp=9999\r\n" .
-                    "ErrorDelay=60\r\n" .
+                    "ErrorDelay=30\r\n" .
                     "Delay=10\r\n" .
+                    "TimeZone=1\r\n" .
                     "TransTimes=00:00;23:59\r\n" .
                     "TransInterval=1\r\n" .
                     "TransFlag=1111111111\r\n" .
@@ -75,30 +76,79 @@ class ZkTecoController extends Controller
         return $this->handshake($request);
     }
 
+    /**
+     * ADMS Command Poll Endpoint (GET /iclock/getrequest)
+     * ZKTeco K40 polls this endpoint every ~10 seconds for remote commands (push user names, sync, reboot).
+     */
+    public function getRequest(Request $request)
+    {
+        $sn = $request->input('SN', $request->query('sn', $request->query('SN', 'UNKNOWN')));
+        $tenantId = app()->bound('currentTenant') && app('currentTenant') ? app('currentTenant')->id : 1;
+
+        Cache::put('k40_last_heartbeat', now()->toDateTimeString(), now()->addDays(7));
+        Cache::put("tenant_{$tenantId}_k40_last_heartbeat", now()->toDateTimeString(), now()->addDays(7));
+        if ($sn && $sn !== 'UNKNOWN') {
+            Cache::put("k40_device_{$sn}_last_seen", now()->toDateTimeString(), now()->addDays(7));
+            Cache::put("tenant_{$tenantId}_k40_last_sn", $sn, now()->addDays(30));
+        }
+
+        $queueKey = "tenant_{$tenantId}_k40_cmd_queue";
+        $queue = Cache::get($queueKey, []);
+        if (empty($queue)) {
+            return response("OK", 200)->header('Content-Type', 'text/plain');
+        }
+
+        $batch = array_splice($queue, 0, 25);
+        Cache::put($queueKey, $queue, now()->addDays(7));
+
+        $lines = [];
+        foreach ($batch as $item) {
+            $id = $item['id'] ?? rand(100, 9999);
+            $cmd = $item['cmd'] ?? '';
+            if ($cmd !== '') {
+                $lines[] = "C:{$id}:{$cmd}";
+            }
+        }
+
+        $payload = !empty($lines) ? implode("\r\n", $lines) . "\r\n" : "OK";
+
+        return response($payload, 200)->header('Content-Type', 'text/plain');
+    }
 
     /**
-     * ADMS Real-time Punch Log Receiver (POST /api/iclock/cdata)
-     * Device POSTs data immediately when a student scans finger or card.
-     *
-     * Multi-Tenancy: If the global TenantDiscovery middleware has already resolved
-     * a tenant (via domain or X-Tenant-Slug header), queries are automatically scoped.
-     * For single-tenant deployments where no tenant resolves (e.g. device hits a
-     * bare local IP), BelongsToTenant scope is transparently skipped and all records
-     * are visible — which is correct for single-tenant.
+     * ADMS Command Execution Feedback Endpoint (POST /iclock/devicecmd)
+     */
+    public function deviceCmd(Request $request)
+    {
+        $sn = $request->input('SN', $request->query('sn', $request->query('SN', 'UNKNOWN')));
+        $tenantId = app()->bound('currentTenant') && app('currentTenant') ? app('currentTenant')->id : 1;
+
+        Cache::put('k40_last_heartbeat', now()->toDateTimeString(), now()->addDays(7));
+        Cache::put("tenant_{$tenantId}_k40_last_heartbeat", now()->toDateTimeString(), now()->addDays(7));
+        if ($sn && $sn !== 'UNKNOWN') {
+            Cache::put("k40_device_{$sn}_last_seen", now()->toDateTimeString(), now()->addDays(7));
+            Cache::put("tenant_{$tenantId}_k40_last_sn", $sn, now()->addDays(30));
+        }
+
+        Cache::put("tenant_{$tenantId}_k40_last_cmd_ack", now()->toDateTimeString(), now()->addDays(7));
+
+        return response("OK", 200)->header('Content-Type', 'text/plain');
+    }
+
+    /**
+     * ADMS Real-time Punch Log Receiver (POST /iclock/cdata)
+     * Delegates to BiometricSyncService so ADMS push, USB upload, and LAN sync share identical rules.
      */
     public function receivePunch(Request $request)
     {
         $content = $request->getContent();
-
         if (empty($content)) {
             $content = $request->input('data', '');
         }
-
         if (empty($content)) {
             return response("OK", 200)->header('Content-Type', 'text/plain');
         }
 
-        // Multi-tenant check: if tenant resolved via domain/header, require active k40-biometrics plugin
         if (app()->bound('currentTenant')) {
             $tenant = app('currentTenant');
             if ($tenant && !$tenant->activeMarketplaceComponents()->where('slug', 'k40-biometrics')->exists()) {
@@ -113,379 +163,16 @@ class ZkTecoController extends Controller
         Cache::put("tenant_{$tenantId}_k40_last_heartbeat", now()->toDateTimeString(), now()->addDays(7));
         if ($sn && $sn !== 'UNKNOWN') {
             Cache::put("k40_device_{$sn}_last_seen", now()->toDateTimeString(), now()->addDays(7));
+            Cache::put("tenant_{$tenantId}_k40_last_sn", $sn, now()->addDays(30));
         }
 
-        Log::info("ZKTeco K40 ADMS Raw Punch Data Received from SN: {$sn}\n" . $content);
-
-        $lines = explode("\n", str_replace("\r", "", trim($content)));
-
-        $activeTerm = AcademicTerm::active();
-        $termNumber = $activeTerm?->term_number ?? 1;
-        $sessionName = AcademicSession::activeName() ?? date('Y') . '/' . (date('Y') + 1);
-        $startTime = config('academyhub.attendance_start_time', '07:00:00');
-        $endTime = config('academyhub.attendance_end_time', '17:00:00');
-        $lateThreshold = config('academyhub.late_threshold_time', '08:15:00');
-
-        // Find a valid system user for 'taken_by' (first admin user, or null-safe)
-        $systemUserId = Cache::remember('zkteco_system_user_id', 3600, function () {
-            return User::where('role', 'admin')->orderBy('id')->value('id') ?? User::orderBy('id')->value('id');
-        });
-
-        $processedCount = 0;
-
-        foreach ($lines as $line) {
-            try {
-                $line = trim($line);
-                if (empty($line) || str_starts_with($line, 'ATTLOG')) continue;
-
-                // Standard ZKTeco ADMS format: USERID \t TIMESTAMP \t STATUS \t VERIFYTYPE ...
-                // Example: 1001 \t 2026-08-20 07:45:12 \t 0 \t 1
-                $parts = preg_split('/\s+/', $line);
-                if (count($parts) < 2) continue;
-
-                $userId = trim($parts[0]);
-
-                // Reconstruct timestamp from space-separated parts
-                $datePart = $parts[1] ?? '';
-                $timePart = $parts[2] ?? '';
-
-                if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $datePart)) {
-                    continue;
-                }
-
-                $punchTime = Carbon::parse("{$datePart} {$timePart}");
-
-            $dateStr = $punchTime->format('Y-m-d');
-            $timeStr = $punchTime->format('H:i:s');
-            
-            // School Attendance Hours: 7:00 AM to 5:00 PM (Late after 8:15 AM)
-            // Punches after end-of-day are ignored (out of hours) rather than marked Present.
-            if ($timeStr > $endTime) {
-                continue; // Out-of-hours punch — skip entirely for student records
-            }
-            $status = ($timeStr > $lateThreshold) ? 'Late' : 'Present';
-
-            // ── Try matching as a Teacher/Staff first ──────────────────────────
-            // Match strictly by explicit hardware K40 UID (k40_uid column or custom_fields->k40_uid)
-            // NEVER fall back to database auto-increment ID to prevent cross-teacher attendance cross-signing.
-            $teacher = User::withoutGlobalScopes()
-                ->whereIn('role', ['teacher', 'admin', 'bursar'])
-                ->where('is_active', true)
-                ->where(function ($q) use ($userId) {
-                    $q->where('k40_uid', (int) $userId)
-                      ->orWhere('custom_fields->k40_uid', (int) $userId)
-                      ->orWhere('custom_fields->k40_uid', (string) $userId);
-                })
-                ->orderByRaw("CASE WHEN role = 'teacher' THEN 0 ELSE 1 END")
-                ->first();
-
-            if ($teacher) {
-                $targetTenant = $teacher->tenant ?? Tenant::find($teacher->tenant_id ?? 1);
-                if ($targetTenant && !$targetTenant->activeMarketplaceComponents()->where('slug', 'k40-biometrics')->exists()) {
-                    Log::info("ZKTeco: Skipped punch for staff {$teacher->name} because Tenant '{$targetTenant->name}' does not have k40-biometrics active.");
-                    continue;
-                }
-
-                $staffTenantId = $teacher->tenant_id ?? ($targetTenant?->id ?? 1);
-                $shift = $teacher->getShift(); // 'Islamic' or 'Western'
-                $calculatedStatus = \App\Support\AttendanceShiftConfig::evaluateStatus($timeStr, $shift, $staffTenantId);
-
-                $staffSheet = TeacherAttendanceSheet::withoutGlobalScopes()->firstOrCreate(
-                    [
-                        'date'       => $dateStr,
-                        'term'       => $termNumber,
-                        'session'    => $sessionName,
-                    ],
-                    [
-                        'tenant_id'  => $staffTenantId,
-                        'taken_by'   => $systemUserId,
-                    ]
-                );
-                if (!$staffSheet->tenant_id && $staffTenantId) {
-                    $staffSheet->update(['tenant_id' => $staffTenantId]);
-                }
-
-                $existingMark = TeacherAttendanceMark::withoutGlobalScopes()
-                    ->where('sheet_id', $staffSheet->id)
-                    ->where('teacher_id', $teacher->id)
-                    ->first();
-
-                $isStaffSignout = false;
-                if ($existingMark && !empty($existingMark->punch_in_time)) {
-                    if (\App\Support\AttendanceShiftConfig::isDeparturePunch($punchTime, $existingMark->punch_in_time, $shift, $staffTenantId)) {
-                        // ── SIGN-OUT (genuine afternoon sign-out) ──────────────────────────
-                        // Status: never downgrade a Present to Late on sign-out.
-                        $isStaffSignout = true;
-                        $finalStatus = ($existingMark->status === 'Present') ? 'Present' : $calculatedStatus;
-
-                        $inDisplay  = Carbon::parse($existingMark->punch_in_time)->format('g:i A');
-                        $outDisplay = $punchTime->format('g:i A');
-
-                        $existingMark->update([
-                            'status'         => $finalStatus,
-                            'punch_out_time' => $punchTime->format('H:i:s'),
-                            'note'           => "In: {$inDisplay} | Out: {$outDisplay}",
-                        ]);
-                    } else {
-                        // Morning re-scan / duplicate: ignore fast repeat scans within 15 minutes
-                        if (\App\Support\AttendanceShiftConfig::isDuplicateArrival($punchTime, $existingMark->punch_in_time)) {
-                            continue;
-                        }
-                    }
-                } elseif ($existingMark) {
-                    $existingMark->update([
-                        'status'         => $calculatedStatus,
-                        'punch_in_time'  => $punchTime->format('H:i:s'),
-                        'punch_out_time' => null,
-                        'note'           => 'In: ' . $punchTime->format('g:i A') . " ({$calculatedStatus})",
-                    ]);
-                } else {
-                    // ── SIGN-IN (first punch of the day) ────────────────────
-                    try {
-                        TeacherAttendanceMark::create([
-                            'tenant_id'     => $staffTenantId,
-                            'sheet_id'      => $staffSheet->id,
-                            'teacher_id'    => $teacher->id,
-                            'status'        => $calculatedStatus,
-                            'punch_in_time' => $punchTime->format('H:i:s'),
-                            'punch_out_time'=> null,
-                            'note'          => 'In: ' . $punchTime->format('g:i A') . " ({$calculatedStatus})",
-                        ]);
-                    } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
-                        $existingMark = TeacherAttendanceMark::withoutGlobalScopes()
-                            ->where('sheet_id', $staffSheet->id)
-                            ->where('teacher_id', $teacher->id)
-                            ->first();
-                        if ($existingMark && !empty($existingMark->punch_in_time) && \App\Support\AttendanceShiftConfig::isDeparturePunch($punchTime, $existingMark->punch_in_time, $shift, $staffTenantId)) {
-                            $isStaffSignout = true;
-                            $finalStatus = ($existingMark->status === 'Present') ? 'Present' : $calculatedStatus;
-                            $inDisplay  = Carbon::parse($existingMark->punch_in_time)->format('g:i A');
-                            $outDisplay = $punchTime->format('g:i A');
-                            $existingMark->update([
-                                'status'         => $finalStatus,
-                                'punch_out_time' => $punchTime->format('H:i:s'),
-                                'note'           => "In: {$inDisplay} | Out: {$outDisplay}",
-                            ]);
-                        }
-                    }
-                }
-
-                // ── Real-time biometric popup via Laravel Reverb WebSocket ──
-                $resolvedStatus = $existingMark ? ($existingMark->status === 'Present' ? 'Present' : $calculatedStatus) : $calculatedStatus;
-                $scanPayload = [
-                    'scan_id'    => \Illuminate\Support\Str::uuid()->toString(),
-                    'type'       => 'staff',
-                    'user_id'    => $teacher->id,
-                    'name'       => $teacher->name,
-                    'email'      => $teacher->email,
-                    'photo_url'  => $teacher->profile_photo_url,
-                    'role'       => $teacher->role,
-                    'section'    => $teacher->getShiftLabel(),
-                    'status'     => $resolvedStatus,
-                    'time'       => $punchTime->format('g:i A'),
-                    'date'       => $dateStr,
-                    'scanned_at'        => now()->toISOString(),
-                    'scanned_timestamp' => now()->timestamp,
-                    'tenant_id'         => $teacher->tenant_id ?? 1,
-                ];
-
-                Cache::put('latest_biometric_scan_tenant_' . ($teacher->tenant_id ?? 1), $scanPayload, 120);
-                Cache::put('latest_biometric_scan_global', $scanPayload, 120);
-
-                event(new BiometricScanDetected($scanPayload));
-
-                $processedCount++;
-                Log::info("ZKTeco: Staff {$teacher->name} ({$teacher->getShiftLabel()}) marked {$resolvedStatus} at {$punchTime->format('g:i A')}");
-                continue;
-            }
-
-            // ── Try matching as a Student ────────────────────────────────────────
-            // Match priority: hardware k40_uid column → admission_number → database id.
-            // Staff UIDs already handled above via custom_fields->k40_uid.
-            $student = Student::with(['schoolClass', 'section'])
-                ->where(function ($q) use ($userId) {
-                    $q->where('k40_uid', (int) $userId)          // primary: exact hardware UID
-                      ->orWhere('admission_number', $userId);    // secondary: admission number string
-                    if (is_numeric($userId) && (int) $userId >= 200) {
-                        $q->orWhere('id', (int) $userId);        // fallback: only for non-staff range
-                    }
-                })
-                ->first();
-
-            if (!$student) {
-                Log::warning("ZKTeco ADMS Sync: Unregistered hardware punch from K40 User ID: {$userId}");
-
-                // Store unmapped punch so administrator can link or auto-assign it in the Biometrics Hub
-                $unmapped = Cache::get("tenant_{$tenantId}_unmapped_k40_punches", []);
-                $unmapped[$userId] = [
-                    'k40_uid'    => (string) $userId,
-                    'time'       => $timeStr,
-                    'date'       => $dateStr,
-                    'last_seen'  => now()->toISOString(),
-                    'device_sn'  => $sn,
-                ];
-                if (count($unmapped) > 25) {
-                    $unmapped = array_slice($unmapped, -25, 25, true);
-                }
-                Cache::put("tenant_{$tenantId}_unmapped_k40_punches", $unmapped, now()->addDays(7));
-
-                continue;
-            }
-
-            $targetTenant = $student->tenant ?? Tenant::find($student->tenant_id);
-            if ($targetTenant && !$targetTenant->activeMarketplaceComponents()->where('slug', 'k40-biometrics')->exists()) {
-                Log::info("ZKTeco: Skipped punch for student {$student->full_name} because Tenant '{$targetTenant->name}' does not have k40-biometrics active.");
-                continue;
-            }
-
-            $studentShift = $student->getShift();
-            $studentStatus = \App\Support\AttendanceShiftConfig::evaluateStatus($timeStr, $studentShift, $student->tenant_id);
-
-            // 1. Create or retrieve daily attendance sheet for student's class
-            $sheet = AttendanceSheet::withoutGlobalScopes()->firstOrCreate(
-                [
-                    'class_id'   => $student->class_id,
-                    'section_id' => $student->section_id,
-                    'date'       => $dateStr,
-                    'term'       => $termNumber,
-                    'session'    => $sessionName,
-                ],
-                [
-                    'tenant_id'  => $student->tenant_id ?? 1,
-                    'taken_by'   => $systemUserId,
-                ]
-            );
-            if (!$sheet->tenant_id && $student->tenant_id) {
-                $sheet->update(['tenant_id' => $student->tenant_id]);
-            }
-
-            // 2. Record or update Attendance Mark
-            $existingStudentMark = AttendanceMark::withoutGlobalScopes()->where([
-                'sheet_id'   => $sheet->id,
-                'student_id' => $student->id,
-            ])->first();
-
-            $isDeparture = false;
-
-            if ($existingStudentMark && !empty($existingStudentMark->arrived_at)) {
-                // Verify whether this punch qualifies as a genuine afternoon departure
-                if (\App\Support\AttendanceShiftConfig::isDeparturePunch($punchTime, $existingStudentMark->arrived_at, $studentShift, $student->tenant_id)) {
-                    // ── DEPARTURE (genuine afternoon closing punch) ───────────
-                    // Never downgrade Present → Late on departure scan.
-                    $isDeparture = true;
-                    $finalStatus = ($existingStudentMark->status === 'Present') ? 'Present' : $studentStatus;
-
-                    $inDisplay  = Carbon::parse($existingStudentMark->arrived_at)->format('g:i A');
-                    $outDisplay = $punchTime->format('g:i A');
-
-                    $existingStudentMark->update([
-                        'status'      => $finalStatus,
-                        'departed_at' => $punchTime->format('H:i:s'),
-                        'note'        => "Arrived: {$inDisplay} | Departed: {$outDisplay}",
-                    ]);
-
-                    $status = $finalStatus;
-                } else {
-                    // ── ARRIVAL RE-SCAN / DUPLICATE (morning punch) ───────────
-                    // Student scanned in the morning. Keep marked Present/Late; never set departed_at in the morning.
-                    $status = ($existingStudentMark->status === 'Present') ? 'Present' : $studentStatus;
-                    if (\App\Support\AttendanceShiftConfig::isDuplicateArrival($punchTime, $existingStudentMark->arrived_at)) {
-                        // Rapid repeat scan within 15 mins: ignore duplicate to avoid spamming alerts
-                        continue;
-                    }
-                }
-            } elseif ($existingStudentMark) {
-                // ── ARRIVAL (first biometric punch of the day on pre-existing mark) ──
-                $existingStudentMark->update([
-                    'status'      => $studentStatus,
-                    'arrived_at'  => $punchTime->format('H:i:s'),
-                    'departed_at' => null,
-                    'note'        => 'Arrived: ' . $punchTime->format('g:i A') . " ({$studentStatus})",
-                ]);
-                $status = $studentStatus;
-            } else {
-                // ── ARRIVAL (first punch, new record) ──────────────────────
-                try {
-                    AttendanceMark::create([
-                        'tenant_id'   => $student->tenant_id ?? 1,
-                        'sheet_id'    => $sheet->id,
-                        'student_id'  => $student->id,
-                        'status'      => $studentStatus,
-                        'arrived_at'  => $punchTime->format('H:i:s'),
-                        'departed_at' => null,
-                        'note'        => 'Arrived: ' . $punchTime->format('g:i A') . " ({$studentStatus})",
-                    ]);
-                    $status = $studentStatus;
-                } catch (\Illuminate\Database\UniqueConstraintViolationException $e) {
-                    $existingStudentMark = AttendanceMark::withoutGlobalScopes()->where([
-                        'sheet_id'   => $sheet->id,
-                        'student_id' => $student->id,
-                    ])->first();
-                    if ($existingStudentMark) {
-                        if (!empty($existingStudentMark->arrived_at) && \App\Support\AttendanceShiftConfig::isDeparturePunch($punchTime, $existingStudentMark->arrived_at, $studentShift, $student->tenant_id)) {
-                            $isDeparture = true;
-                            $finalStatus = ($existingStudentMark->status === 'Present') ? 'Present' : $studentStatus;
-                            $inDisplay  = Carbon::parse($existingStudentMark->arrived_at)->format('g:i A');
-                            $outDisplay = $punchTime->format('g:i A');
-                            $existingStudentMark->update([
-                                'status'      => $finalStatus,
-                                'departed_at' => $punchTime->format('H:i:s'),
-                                'note'        => "Arrived: {$inDisplay} | Departed: {$outDisplay}",
-                            ]);
-                            $status = $finalStatus;
-                        } else {
-                            $status = $existingStudentMark->status ?? $studentStatus;
-                        }
-                    } else {
-                        $status = $studentStatus;
-                    }
-                }
-            }
-
-            $processedCount++;
-
-            // 4. Real-time biometric popup — broadcast to admin via Reverb WebSocket & Cache
-            $scanPayload = [
-                'scan_id'          => \Illuminate\Support\Str::uuid()->toString(),
-                'type'             => 'student',
-                'user_id'          => $student->id,
-                'name'             => $student->full_name,
-                'email'            => $student->admission_number,   // shown as sub-label
-                'photo_url'        => $student->passport_photo_url,
-                'role'             => 'student',
-                'class_name'       => $student->schoolClass?->name ?? '',
-                'section_name'     => $student->section?->name ?? '',
-                'admission_number' => $student->admission_number,
-                'status'           => $status,
-                'action'           => $isDeparture ? 'checkout' : 'checkin',
-                'time'             => $punchTime->format('g:i A'),
-                'date'             => $dateStr,
-                'scanned_at'        => now()->toISOString(),
-                'scanned_timestamp' => now()->timestamp,
-                'tenant_id'         => $student->tenant_id ?? 1,
-            ];
-
-            Cache::put('latest_biometric_scan_tenant_' . ($student->tenant_id ?? 1), $scanPayload, 120);
-            Cache::put('latest_biometric_scan_global', $scanPayload, 120);
-
-            event(new BiometricScanDetected($scanPayload));
-
-            // 3. Send WhatsApp notification via queued job — with duplicate prevention per action (checkin / checkout)
-            if (!empty($student->guardian_phone)) {
-                $actionType = $isDeparture ? 'checkout' : 'checkin';
-                $alertCacheKey = "zk_wa_alert_{$actionType}_{$student->id}_{$dateStr}";
-                if (!Cache::has($alertCacheKey)) {
-                    Cache::put($alertCacheKey, true, now()->endOfDay());
-                    SendWhatsAppAttendanceAlert::dispatch($student, $punchTime->toISOString(), $status, $actionType);
-                }
-            }
-        } catch (\Throwable $e) {
-            Log::error("ZKTeco ADMS punch error on line '{$line}': " . $e->getMessage());
-            continue;
-        }
+        $table = strtoupper((string) $request->query('table', 'ATTLOG'));
+        if ($table !== '' && $table !== 'ATTLOG') {
+            return response("OK", 200)->header('Content-Type', 'text/plain');
         }
 
-        Log::info("ZKTeco ADMS Sync: Successfully processed {$processedCount} attendance records.");
+        $result = \App\Support\BiometricSyncService::processRawLogText($content, $tenantId, (string) $sn);
+        Log::info("ZKTeco ADMS Sync (SN: {$sn}): processed={$result['processed']} (students={$result['students']}, staff={$result['staff']}, skipped={$result['skipped']})");
 
         return response("OK", 200)->header('Content-Type', 'text/plain');
     }
@@ -1110,15 +797,6 @@ class ZkTecoController extends Controller
 
         Cache::put('latest_biometric_scan_tenant_' . ($student->tenant_id ?? $tenantId), $scanPayload, 120);
         Cache::put('latest_biometric_scan_global', $scanPayload, 120);
-
-        // WhatsApp notification if enabled
-        if ($sendWa && !empty($student->guardian_phone)) {
-            try {
-                SendWhatsAppAttendanceAlert::dispatch($student, $now->toISOString(), $action === 'checkout' ? 'Departed' : $status);
-            } catch (\Throwable $e) {
-                Log::warning("WhatsApp override dispatch error: " . $e->getMessage());
-            }
-        }
 
         return response()->json([
             'status'  => 'ok',

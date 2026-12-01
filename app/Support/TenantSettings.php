@@ -193,6 +193,8 @@ class TenantSettings
                 'islamic_late_threshold',
                 'islamic_end_time',
                 'allow_weekend_attendance',
+                'k40_ingestion_enabled',
+                'k40_popup_mode',
             ];
 
             return \Illuminate\Support\Arr::only($data, $allowed);
@@ -211,7 +213,7 @@ class TenantSettings
                 'rc_show_psychomotor', 'rc_show_school_fees', 'rc_show_signatures',
                 'rc_show_class_highest_lowest', 'rc_show_subject_teacher_remarks',
                 'rc_show_qr_code', 'rc_show_cumulative_summary', 'rc_show_color_badges',
-                'rc_block_debtors', 'allow_weekend_attendance',
+                'rc_block_debtors', 'allow_weekend_attendance', 'k40_ingestion_enabled',
             ], true)) {
                 $value = (bool) $value;
             }

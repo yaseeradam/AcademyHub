@@ -699,7 +699,12 @@ $activeShadow = "shadow-{$accent}-200";
      Alpine.js state is isolated in this component's x-data scope.
 ================================================================ --}}
 @auth
-@if(auth()->user()?->tenant?->activeMarketplaceComponents()->where('slug', 'k40-biometrics')->exists())
+@php
+    $k40PopupMode = (string) \App\Support\TenantSettings::get('k40_popup_mode', 'k40_only');
+    $k40PopupAllowed = auth()->user()?->tenant?->activeMarketplaceComponents()->where('slug', 'k40-biometrics')->exists()
+        && ($k40PopupMode === 'everywhere' || ($k40PopupMode === 'k40_only' && request()->routeIs('biometrics.*')));
+@endphp
+@if($k40PopupAllowed)
 <div
     id="biometric-popup-root"
     x-data="{

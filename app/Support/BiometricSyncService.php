@@ -23,7 +23,7 @@ class BiometricSyncService
      * Process a single biometric punch for either a Student or Staff member.
      * Returns array with result details or null if skipped.
      */
-    public static function processPunch(string|int $userId, Carbon $punchTime, ?int $tenantId = null): ?array
+    public static function processPunch(string|int $userId, Carbon $punchTime, ?int $tenantId = null, string $deviceSn = 'ADMS'): ?array
     {
         $userId = trim((string) $userId);
         if (empty($userId)) {
@@ -32,38 +32,50 @@ class BiometricSyncService
 
         $tenantId = $tenantId ?: (app()->bound('currentTenant') && app('currentTenant') ? app('currentTenant')->id : 1);
 
-        // Discard absurd clock timestamps (hardware RTC glitches: > 1 day future or > 1 year past)
-        if ($punchTime->isAfter(now()->addDay()) || $punchTime->isBefore(now()->subYear())) {
+        // Master K40 Recording Pause/Enable Switch
+        $ingestionEnabled = filter_var(TenantSettings::getForTenant('k40_ingestion_enabled', $tenantId, true), FILTER_VALIDATE_BOOLEAN);
+        if (! $ingestionEnabled) {
+            return null;
+        }
+
+        // Discard absurd clock timestamps (hardware RTC glitches such as 2020-01-01 or future dates)
+        if ($punchTime->year < 2024 || $punchTime->isAfter(now()->addDay()) || $punchTime->isBefore(now()->subYear())) {
             Log::warning("BiometricSyncService: Discarded invalid hardware clock punch {$punchTime->toDateTimeString()} for UID {$userId}.");
+            Cache::put("tenant_{$tenantId}_k40_clock_warning", [
+                'raw_timestamp' => $punchTime->toDateTimeString(),
+                'uid'           => $userId,
+                'device_sn'     => $deviceSn,
+                'detected_at'   => now()->toDateTimeString(),
+            ], now()->addHours(24));
             return null;
         }
 
         // Guard against weekend punches creating academic attendance sheets unless explicitly allowed
-        if ($punchTime->isWeekend() && !config('academyhub.allow_weekend_attendance', false)) {
+        $allowWeekends = filter_var(TenantSettings::getForTenant('allow_weekend_attendance', $tenantId, false), FILTER_VALIDATE_BOOLEAN);
+        if ($punchTime->isWeekend() && ! $allowWeekends) {
             Log::debug("BiometricSyncService: Skipped punch for user {$userId} on weekend ({$punchTime->format('Y-m-d')}).");
             return null;
         }
 
         $dateStr = $punchTime->format('Y-m-d');
         $timeStr = $punchTime->format('H:i:s');
+        $isToday = ($dateStr === now()->toDateString());
+        $popupMode = (string) TenantSettings::getForTenant('k40_popup_mode', $tenantId, 'k40_only');
 
         $activeTerm = AcademicTerm::active();
         $termNumber = $activeTerm?->term_number ?? 1;
         $sessionName = AcademicSession::activeName() ?? date('Y') . '/' . (date('Y') + 1);
 
-        $endTime = config('academyhub.attendance_end_time', '18:00:00');
-        $lateThreshold = config('academyhub.late_threshold_time', '08:15:00');
-
-        $systemUserId = Cache::remember('zkteco_system_user_id', 3600, function () use ($tenantId) {
-            return User::where('role', 'admin')->where('tenant_id', $tenantId)->value('id')
-                ?? User::where('role', 'admin')->value('id')
+        $systemUserId = Cache::remember("zkteco_system_user_id_{$tenantId}", 3600, function () use ($tenantId) {
+            return User::withoutGlobalScopes()->where('role', 'admin')->where('tenant_id', $tenantId)->value('id')
+                ?? User::withoutGlobalScopes()->where('role', 'admin')->value('id')
                 ?? 1;
         });
 
         // ── 1. Check if punch belongs to a Teacher/Staff ──────────────────
         // Match strictly by explicit hardware K40 UID (k40_uid column or custom_fields->k40_uid)
-        // NEVER fall back to database auto-increment ID to prevent cross-teacher attendance cross-signing.
         $teacher = User::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
             ->whereIn('role', ['teacher', 'admin', 'bursar'])
             ->where('is_active', true)
             ->where(function ($q) use ($userId) {
@@ -101,7 +113,6 @@ class BiometricSyncService
             if ($existingMark && !empty($existingMark->punch_in_time)) {
                 if (AttendanceShiftConfig::isDeparturePunch($punchTime, $existingMark->punch_in_time, $shift, $staffTenantId)) {
                     $isDeparture = true;
-                    // Departure / sign-out: never downgrade Present to Late
                     $finalStatus = ($existingMark->status === 'Present') ? 'Present' : $calculatedStatus;
                     $inDisplay = Carbon::parse($existingMark->punch_in_time)->format('g:i A');
                     $outDisplay = $punchTime->format('g:i A');
@@ -112,7 +123,6 @@ class BiometricSyncService
                         'note'           => "In: {$inDisplay} | Out: {$outDisplay}",
                     ]);
                 } else {
-                    // Morning re-scan / duplicate: ignore if within 15 minutes
                     if (AttendanceShiftConfig::isDuplicateArrival($punchTime, $existingMark->punch_in_time)) {
                         return null;
                     }
@@ -139,30 +149,31 @@ class BiometricSyncService
                 ]);
             }
 
-            // Real-time broadcast
-            $scanPayload = [
-                'scan_id'           => Str::uuid()->toString(),
-                'type'              => 'staff',
-                'user_id'           => $teacher->id,
-                'name'              => $teacher->name,
-                'email'             => $teacher->email,
-                'photo_url'         => $teacher->profile_photo_url,
-                'role'              => $teacher->role,
-                'section'           => method_exists($teacher, 'getShiftLabel') ? $teacher->getShiftLabel() : $shift,
-                'status'            => $finalStatus,
-                'time'              => $punchTime->format('g:i A'),
-                'date'              => $dateStr,
-                'scanned_at'        => now()->toISOString(),
-                'scanned_timestamp' => now()->timestamp,
-                'tenant_id'         => $staffTenantId,
-            ];
+            if ($isToday && $popupMode !== 'off') {
+                $scanPayload = [
+                    'scan_id'           => Str::uuid()->toString(),
+                    'type'              => 'staff',
+                    'user_id'           => $teacher->id,
+                    'name'              => $teacher->name,
+                    'email'             => $teacher->email,
+                    'photo_url'         => $teacher->profile_photo_url,
+                    'role'              => $teacher->role,
+                    'section'           => method_exists($teacher, 'getShiftLabel') ? $teacher->getShiftLabel() : $shift,
+                    'status'            => $isDeparture ? 'Departed' : $finalStatus,
+                    'time'              => $punchTime->format('g:i A'),
+                    'date'              => $dateStr,
+                    'scanned_at'        => now()->toISOString(),
+                    'scanned_timestamp' => now()->timestamp,
+                    'tenant_id'         => $staffTenantId,
+                ];
 
-            Cache::put('latest_biometric_scan_tenant_' . $staffTenantId, $scanPayload, 120);
-            Cache::put('latest_biometric_scan_global', $scanPayload, 120);
+                Cache::put('latest_biometric_scan_tenant_' . $staffTenantId, $scanPayload, 120);
+                Cache::put('latest_biometric_scan_global', $scanPayload, 120);
 
-            try {
-                event(new BiometricScanDetected($scanPayload));
-            } catch (\Throwable $e) {}
+                try {
+                    event(new BiometricScanDetected($scanPayload));
+                } catch (\Throwable $e) {}
+            }
 
             return [
                 'type'   => 'staff',
@@ -174,14 +185,26 @@ class BiometricSyncService
         }
 
         // ── 2. Check if punch belongs to a Student ────────────────────────
-        $student = Student::with(['schoolClass', 'section'])
-            ->where(function ($q) use ($userId) {
-                $q->where('k40_uid', (int) $userId)
-                  ->orWhere('admission_number', $userId);
-                if (is_numeric($userId) && (int) $userId >= 200) {
-                    $q->orWhere('id', (int) $userId);
+        // Strict priority: exact k40_uid match first, then admission_number, then fallback ID >= 200 (only if unassigned)
+        $numericUid = is_numeric($userId) ? (int) $userId : -1;
+        $student = Student::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->with(['schoolClass', 'section'])
+            ->where(function ($q) use ($userId, $numericUid) {
+                if ($numericUid > 0) {
+                    $q->where('k40_uid', $numericUid);
+                }
+                $q->orWhere('admission_number', $userId);
+                if ($numericUid >= 200) {
+                    $q->orWhere(function ($sq) use ($numericUid) {
+                        $sq->whereNull('k40_uid')->where('id', $numericUid);
+                    });
                 }
             })
+            ->orderByRaw(
+                "CASE WHEN k40_uid = ? THEN 0 WHEN admission_number = ? THEN 1 ELSE 2 END",
+                [$numericUid, $userId]
+            )
             ->first();
 
         if (!$student) {
@@ -189,13 +212,13 @@ class BiometricSyncService
             $unmapped = Cache::get("tenant_{$effectiveTenant}_unmapped_k40_punches", []);
             $unmapped[$userId] = [
                 'k40_uid'    => (string) $userId,
-                'time'       => $timeStr,
+                'time'       => $punchTime->format('g:i A'),
                 'date'       => $dateStr,
                 'last_seen'  => now()->toISOString(),
-                'device_sn'  => 'LAN-SYNC',
+                'device_sn'  => $deviceSn,
             ];
-            if (count($unmapped) > 25) {
-                $unmapped = array_slice($unmapped, -25, 25, true);
+            if (count($unmapped) > 30) {
+                $unmapped = array_slice($unmapped, -30, 30, true);
             }
             Cache::put("tenant_{$effectiveTenant}_unmapped_k40_punches", $unmapped, now()->addDays(7));
 
@@ -229,7 +252,6 @@ class BiometricSyncService
 
         if ($existingStudentMark && !empty($existingStudentMark->arrived_at)) {
             if (AttendanceShiftConfig::isDeparturePunch($punchTime, $existingStudentMark->arrived_at, $studentShift, $studentTenantId)) {
-                // Second scan during afternoon closing hours = departure
                 $isDeparture = true;
                 $finalStatus = ($existingStudentMark->status === 'Present') ? 'Present' : $studentStatus;
                 $inDisplay = Carbon::parse($existingStudentMark->arrived_at)->format('g:i A');
@@ -242,15 +264,13 @@ class BiometricSyncService
                 ]);
                 $studentStatus = $finalStatus;
             } else {
-                // Morning re-scan / duplicate: keep Present/Late, do not set departed_at
                 $studentStatus = ($existingStudentMark->status === 'Present') ? 'Present' : $studentStatus;
                 if (AttendanceShiftConfig::isDuplicateArrival($punchTime, $existingStudentMark->arrived_at)) {
                     return null;
                 }
             }
         } else {
-            // First scan = arrival
-            AttendanceMark::updateOrCreate(
+            AttendanceMark::withoutGlobalScopes()->updateOrCreate(
                 [
                     'sheet_id'   => $sheet->id,
                     'student_id' => $student->id,
@@ -265,39 +285,35 @@ class BiometricSyncService
             );
         }
 
-        // Automated WhatsApp attendance alerts disabled to prevent WhatsApp number bans.
+        if ($isToday && $popupMode !== 'off') {
+            $scanPayload = [
+                'scan_id'           => Str::uuid()->toString(),
+                'type'              => 'student',
+                'user_id'           => $student->id,
+                'name'              => $student->full_name,
+                'email'             => $student->admission_number,
+                'admission_number'  => $student->admission_number,
+                'photo_url'         => $student->passport_photo_url,
+                'role'              => 'student',
+                'class_name'        => $student->schoolClass?->name ?? 'Unassigned',
+                'section_name'      => $student->section?->name ?? 'A',
+                'section'           => method_exists($student, 'getShiftLabel') ? $student->getShiftLabel() : $studentShift,
+                'status'            => $isDeparture ? 'Departed' : $studentStatus,
+                'time'              => $punchTime->format('g:i A'),
+                'date'              => $dateStr,
+                'is_departure'      => $isDeparture,
+                'scanned_at'        => now()->toISOString(),
+                'scanned_timestamp' => now()->timestamp,
+                'tenant_id'         => $studentTenantId,
+            ];
 
-        // Real-time broadcast
-        $photoUrl = null;
-        if (!empty($student->passport_photo)) {
-            $photoUrl = asset('uploads/passports/' . $student->passport_photo);
+            Cache::put('latest_biometric_scan_tenant_' . $studentTenantId, $scanPayload, 120);
+            Cache::put('latest_biometric_scan_global', $scanPayload, 120);
+
+            try {
+                event(new BiometricScanDetected($scanPayload));
+            } catch (\Throwable $e) {}
         }
-
-        $scanPayload = [
-            'scan_id'           => Str::uuid()->toString(),
-            'type'              => 'student',
-            'user_id'           => $student->id,
-            'name'              => $student->full_name,
-            'admission_number'  => $student->admission_number,
-            'photo_url'         => $photoUrl,
-            'class_name'        => $student->schoolClass?->name ?? 'Unassigned',
-            'section_name'      => $student->section?->name ?? 'A',
-            'section'           => method_exists($student, 'getShiftLabel') ? $student->getShiftLabel() : $studentShift,
-            'status'            => $studentStatus,
-            'time'              => $punchTime->format('g:i A'),
-            'date'              => $dateStr,
-            'is_departure'      => $isDeparture,
-            'scanned_at'        => now()->toISOString(),
-            'scanned_timestamp' => now()->timestamp,
-            'tenant_id'         => $studentTenantId,
-        ];
-
-        Cache::put('latest_biometric_scan_tenant_' . $studentTenantId, $scanPayload, 120);
-        Cache::put('latest_biometric_scan_global', $scanPayload, 120);
-
-        try {
-            event(new BiometricScanDetected($scanPayload));
-        } catch (\Throwable $e) {}
 
         return [
             'type'   => 'student',
@@ -311,7 +327,7 @@ class BiometricSyncService
     /**
      * Process multi-line raw log text (from USB attlog.dat, .txt, or ADMS push).
      */
-    public static function processRawLogText(string $rawContent, ?int $tenantId = null): array
+    public static function processRawLogText(string $rawContent, ?int $tenantId = null, string $deviceSn = 'ADMS'): array
     {
         $lines = explode("\n", str_replace("\r", "", trim($rawContent)));
         $processed = 0;
@@ -321,11 +337,10 @@ class BiometricSyncService
 
         foreach ($lines as $line) {
             $line = trim($line);
-            if (empty($line) || str_starts_with($line, 'ATTLOG')) {
+            if (empty($line) || str_starts_with($line, 'ATTLOG') || str_starts_with($line, 'OPLOG') || str_starts_with($line, 'USER')) {
                 continue;
             }
 
-            // Standard ZKTeco format: USERID \t TIMESTAMP \t STATUS ...
             $parts = preg_split('/\s+/', $line);
             if (count($parts) < 2) {
                 continue;
@@ -342,7 +357,7 @@ class BiometricSyncService
 
             try {
                 $punchTime = Carbon::parse("{$datePart} {$timePart}");
-                $res = self::processPunch($userId, $punchTime, $tenantId);
+                $res = self::processPunch($userId, $punchTime, $tenantId, $deviceSn);
                 if ($res) {
                     $processed++;
                     if ($res['type'] === 'student') {
@@ -365,6 +380,93 @@ class BiometricSyncService
             'staff'       => $staffCount,
             'skipped'     => $skipped,
         ];
+    }
+
+    /**
+     * Queue remote ADMS command(s) to be picked up by the K40 on its next /iclock/getrequest poll.
+     */
+    public static function queueDeviceCommands(int $tenantId, array $rawCommands): int
+    {
+        if (empty($rawCommands)) {
+            return 0;
+        }
+
+        $queueKey = "tenant_{$tenantId}_k40_cmd_queue";
+        $queue = Cache::get($queueKey, []);
+        $seq = (int) Cache::get("tenant_{$tenantId}_k40_cmd_seq", 100);
+
+        foreach ($rawCommands as $cmd) {
+            $seq = ($seq >= 99000) ? 101 : ($seq + 1);
+            $queue[] = [
+                'id'        => $seq,
+                'cmd'       => $cmd,
+                'queued_at' => now()->toDateTimeString(),
+            ];
+        }
+
+        // Cap queue size to avoid unbounded memory growth
+        if (count($queue) > 1500) {
+            $queue = array_slice($queue, -1500);
+        }
+
+        Cache::put("tenant_{$tenantId}_k40_cmd_seq", $seq, now()->addDays(30));
+        Cache::put($queueKey, $queue, now()->addDays(7));
+
+        return count($rawCommands);
+    }
+
+    /**
+     * Queue ADMS USERINFO updates to push Staff and/or Student names & K40 IDs to the K40 terminal screen.
+     */
+    public static function queuePushUsersToDevice(int $tenantId, string $scope = 'all'): int
+    {
+        $commands = [];
+        $seenUids = [];
+
+        $sanitizeName = function (string $raw): string {
+            $clean = preg_replace('/(?i)\bmuh[,\']?d\b/', 'Muhammad', $raw);
+            $clean = trim(preg_replace('/[^A-Za-z0-9\s]/', ' ', (string) $clean));
+            $clean = preg_replace('/\s+/', ' ', $clean);
+            return substr($clean, 0, 22);
+        };
+
+        if (in_array($scope, ['all', 'staff'], true)) {
+            $staffUsers = User::withoutGlobalScopes()
+                ->where('tenant_id', $tenantId)
+                ->whereIn('role', ['teacher', 'admin', 'bursar'])
+                ->where('is_active', true)
+                ->get();
+
+            foreach ($staffUsers as $u) {
+                $uid = $u->getK40Uid();
+                if (!$uid || in_array($uid, $seenUids, true)) {
+                    continue;
+                }
+                $seenUids[] = $uid;
+                $name = $sanitizeName($u->name);
+                $commands[] = "DATA UPDATE USERINFO PIN={$uid}\tName={$name}\tPri=0\tPasswd=\tCard=\tGrp=1";
+            }
+        }
+
+        if (in_array($scope, ['all', 'students'], true)) {
+            $students = Student::withoutGlobalScopes()
+                ->where('tenant_id', $tenantId)
+                ->whereRaw(" (status IS NULL OR LOWER(status) = 'active') ")
+                ->whereNotNull('k40_uid')
+                ->get();
+
+            foreach ($students as $s) {
+                $uid = (int) $s->k40_uid;
+                if ($uid <= 0 || in_array($uid, $seenUids, true)) {
+                    continue;
+                }
+                $seenUids[] = $uid;
+                $name = $sanitizeName(trim($s->first_name . ' ' . $s->last_name));
+                $commands[] = "DATA UPDATE USERINFO PIN={$uid}\tName={$name}\tPri=0\tPasswd=\tCard=\tGrp=1";
+            }
+        }
+
+        return self::queueDeviceCommands($tenantId, $commands);
     }
 
     /**

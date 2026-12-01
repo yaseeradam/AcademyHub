@@ -89,6 +89,8 @@ class RouteServiceProvider extends ServiceProvider
             Route::middleware('api')
                 ->group(function () {
                     Route::match(['get', 'post'], '/iclock/cdata', [\App\Http\Controllers\Api\ZkTecoController::class, 'handleAdms']);
+                    Route::get('/iclock/getrequest', [\App\Http\Controllers\Api\ZkTecoController::class, 'getRequest']);
+                    Route::post('/iclock/devicecmd', [\App\Http\Controllers\Api\ZkTecoController::class, 'deviceCmd']);
                     Route::get('/iclock/users', [\App\Http\Controllers\Api\ZkTecoController::class, 'getDeviceUsers']);
                     Route::get('/api/zkteco/users', [\App\Http\Controllers\Api\ZkTecoController::class, 'getDeviceUsers']);
                     Route::get('/api/zkteco/latest-scan', [\App\Http\Controllers\Api\ZkTecoController::class, 'latestScan']);

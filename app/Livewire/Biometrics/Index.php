@@ -2,71 +2,627 @@
 
 namespace App\Livewire\Biometrics;
 
-use App\Jobs\SendWhatsAppAttendanceAlert;
+use App\Http\Controllers\K40StudentsPdfController;
 use App\Models\AcademicSession;
 use App\Models\AcademicTerm;
 use App\Models\AttendanceMark;
 use App\Models\AttendanceSheet;
+use App\Models\SchoolClass;
+use App\Models\Section;
 use App\Models\Student;
 use App\Models\TeacherAttendanceMark;
 use App\Models\TeacherAttendanceSheet;
 use App\Models\User;
+use App\Support\AttendanceShiftConfig;
 use App\Support\BiometricSyncService;
+use App\Support\TenantSettings;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithFileUploads;
+use Livewire\WithPagination;
 
 #[Layout('layouts.app')]
-#[Title('ZKTeco K40 Biometrics & Hardware Gate Monitor')]
+#[Title('K40 Biometric Control Center')]
 class Index extends Component
 {
     use WithFileUploads;
+    use WithPagination;
 
-    public string $todayDate;
+    #[Url(as: 'tab')]
+    public string $activeTab = 'feed'; // 'feed', 'students', 'staff', 'rules', 'device'
+
+    // Master Controls & Rules
+    public bool $ingestionEnabled = true;
+    public string $popupMode = 'k40_only'; // 'k40_only', 'everywhere', 'off'
+    public bool $allowWeekends = false;
+
+    public string $westernStartTime = '07:00';
+    public string $westernLateThreshold = '08:15';
+    public string $westernEndTime = '12:30';
+    public string $islamicStartTime = '12:00';
+    public string $islamicLateThreshold = '12:45';
+    public string $islamicEndTime = '17:00';
+    public array $sectionShifts = [];
+
+    // Tab 1: Live Gate Feed & Manual Security Desk
+    public string $selectedDate = '';
+    public string $punchTypeFilter = 'all'; // 'all', 'students', 'staff'
+    public string $logSearch = '';
+
+    public string $deskTargetType = 'student'; // 'student', 'staff'
+    public string $deskSearch = '';
+    public ?int $deskSelectedId = null;
+    public string $deskAction = 'checkin'; // 'checkin', 'checkout'
+
+    // Tab 2: Students K40 Directory & Inline Editor
+    public string $studentSearch = '';
+    public string $studentClassFilter = 'all';
+    public string $studentSectionFilter = 'all';
+    public string $studentUidFilter = 'all'; // 'all', 'unassigned', 'assigned'
+    public ?int $editingStudentId = null;
+    public ?int $editingStudentK40Uid = null;
+
+    // Tab 3: Staff K40 Directory & Inline Editor
+    public string $staffSearch = '';
+    public string $staffShiftFilter = 'all'; // 'all', 'Western', 'Islamic'
+    public ?int $editingStaffId = null;
+    public ?int $editingStaffK40Uid = null;
+
+    // Tab 5: Device Sync, ADMS & USB Import
+    public $attlogFile = null;
     public array $terminals = [];
     public ?string $lastPingAt = null;
-    public string $punchTypeFilter = 'all'; // 'all', 'students', 'staff'
-
-    // USB AttLog File Upload
-    public $attlogFile = null;
-    public bool $showUploadModal = false;
-    public ?string $lastSyncMessage = null;
-
-    // WhatsApp Configuration & Test
-    public bool $showWhatsAppModal = false;
-    public bool $whatsappEnabled = true;
-    public bool $notifyCheckin = true;
-    public bool $notifyCheckout = true;
-    public string $testPhoneNumber = '';
-    public ?string $testAlertStatus = null;
-
-    // Terminal Configuration
-    public bool $showTerminalModal = false;
+    public bool $showAddTerminalForm = false;
     public string $editingTerminalName = '';
     public string $editingTerminalIp = '';
     public int $editingTerminalPort = 4370;
     public string $editingTerminalLocation = 'Main Gate';
 
-    // K40 Students PDF & Auto-Assignment Modal
-    public bool $showK40Modal = false;
-    public string $k40ClassFilter = 'all';
-    public string $k40ShiftFilter = 'all';
-    public string $k40StatusFilter = 'Active';
+    public function mount(): void
+    {
+        if (!in_array($this->activeTab, ['feed', 'students', 'staff', 'rules', 'device'], true)) {
+            $this->activeTab = 'feed';
+        }
 
-    // Staff K40 Hardware Management Modal & Inline Editing
-    public bool $showStaffK40Modal = false;
-    public ?int $editingStaffId = null;
-    public ?int $editingStaffK40Uid = null;
-    public string $staffSearch = '';
+        $this->selectedDate = Carbon::today()->format('Y-m-d');
+        $this->loadControlSettings();
+        $this->refreshGateStatus();
+    }
+
+    public function setTab(string $tab): void
+    {
+        if (in_array($tab, ['feed', 'students', 'staff', 'rules', 'device'], true)) {
+            $this->activeTab = $tab;
+            $this->resetPage('studentsPage');
+        }
+    }
+
+    public function updatedStudentSearch(): void
+    {
+        $this->resetPage('studentsPage');
+    }
+
+    public function updatedStudentClassFilter(): void
+    {
+        $this->studentSectionFilter = 'all';
+        $this->resetPage('studentsPage');
+    }
+
+    public function updatedStudentSectionFilter(): void
+    {
+        $this->resetPage('studentsPage');
+    }
+
+    public function updatedStudentUidFilter(): void
+    {
+        $this->resetPage('studentsPage');
+    }
+
+    private function tenantId(): int
+    {
+        return (int) (auth()->user()?->tenant_id ?? TenantSettings::tenantId() ?? 1);
+    }
+
+    private function loadRawSettings(): array
+    {
+        $path = TenantSettings::settingsPath();
+        if (File::exists($path)) {
+            $decoded = json_decode(File::get($path), true);
+            if (is_array($decoded)) {
+                return $decoded;
+            }
+        }
+        return [];
+    }
+
+    private function persistTenantSettingKeys(array $updates): void
+    {
+        $path = TenantSettings::settingsPath();
+        $settings = $this->loadRawSettings();
+        foreach ($updates as $k => $v) {
+            $settings[$k] = $v;
+        }
+        TenantSettings::persist($path, $settings);
+        TenantSettings::clearCache();
+        TenantSettings::loadToConfig();
+        try {
+            Artisan::call('config:clear');
+        } catch (\Throwable $e) {
+        }
+    }
+
+    private function loadControlSettings(): void
+    {
+        $tenantId = $this->tenantId();
+        $raw = $this->loadRawSettings();
+
+        $this->ingestionEnabled = array_key_exists('k40_ingestion_enabled', $raw)
+            ? (bool) $raw['k40_ingestion_enabled']
+            : (bool) TenantSettings::get('k40_ingestion_enabled', true);
+
+        $mode = (string) ($raw['k40_popup_mode'] ?? TenantSettings::get('k40_popup_mode', 'k40_only'));
+        $this->popupMode = in_array($mode, ['k40_only', 'everywhere', 'off'], true) ? $mode : 'k40_only';
+
+        $this->allowWeekends = array_key_exists('allow_weekend_attendance', $raw)
+            ? (bool) $raw['allow_weekend_attendance']
+            : (bool) TenantSettings::get('allow_weekend_attendance', false);
+
+        $western = AttendanceShiftConfig::getShiftConfig(AttendanceShiftConfig::SHIFT_WESTERN, $tenantId);
+        $islamic = AttendanceShiftConfig::getShiftConfig(AttendanceShiftConfig::SHIFT_ISLAMIC, $tenantId);
+
+        $this->westernStartTime     = substr($western['start_time'], 0, 5);
+        $this->westernLateThreshold = substr($western['late_threshold'], 0, 5);
+        $this->westernEndTime       = substr($western['end_time'], 0, 5);
+
+        $this->islamicStartTime     = substr($islamic['start_time'], 0, 5);
+        $this->islamicLateThreshold = substr($islamic['late_threshold'], 0, 5);
+        $this->islamicEndTime       = substr($islamic['end_time'], 0, 5);
+
+        $sections = Section::query()->get(['id', 'shift']);
+        $map = [];
+        foreach ($sections as $sec) {
+            $map[$sec->id] = $sec->getShift();
+        }
+        $this->sectionShifts = $map;
+
+        $defaultTerminals = [
+            [
+                'id'       => 1,
+                'name'     => 'Main Gate K40 Terminal',
+                'ip'       => '192.168.0.201',
+                'port'     => 4370,
+                'location' => 'Main Gate',
+                'device'   => 'ZKTeco K40 Fingerprint & RFID',
+            ],
+        ];
+
+        $terminals = Cache::get("tenant_{$tenantId}_k40_terminals", $defaultTerminals);
+        if (is_array($terminals) && count($terminals) === 2 && isset($terminals[1]['name']) && str_contains($terminals[1]['name'], 'K40 Terminal 2')) {
+            $terminals = array_slice($terminals, 0, 1);
+            Cache::put("tenant_{$tenantId}_k40_terminals", $terminals, now()->addDays(30));
+        }
+        $this->terminals = is_array($terminals) ? $terminals : $defaultTerminals;
+    }
+
+    // ── Master Toggle & Gate Settings ────────────────────────────────────────
+
+    public function toggleIngestion(): void
+    {
+        $this->ingestionEnabled = !$this->ingestionEnabled;
+        $this->persistTenantSettingKeys([
+            'k40_ingestion_enabled' => $this->ingestionEnabled,
+        ]);
+
+        $msg = $this->ingestionEnabled
+            ? 'K40 biometric recording is now ACTIVE. All valid gate scans will be recorded.'
+            : 'K40 biometric recording is now PAUSED. Hardware scans will be ignored until resumed.';
+
+        $this->dispatch('alert', message: $msg, type: $this->ingestionEnabled ? 'success' : 'warning');
+    }
+
+    public function saveRulesAndShifts(): void
+    {
+        $this->validate([
+            'westernStartTime'     => ['required', 'string'],
+            'westernLateThreshold' => ['required', 'string'],
+            'westernEndTime'       => ['required', 'string'],
+            'islamicStartTime'     => ['required', 'string'],
+            'islamicLateThreshold' => ['required', 'string'],
+            'islamicEndTime'       => ['required', 'string'],
+            'popupMode'            => ['required', 'in:k40_only,everywhere,off'],
+        ]);
+
+        $wStart = AttendanceShiftConfig::standardizeTime($this->westernStartTime, '07:00:00');
+        $wLate  = AttendanceShiftConfig::standardizeTime($this->westernLateThreshold, '08:15:00');
+        $wEnd   = AttendanceShiftConfig::standardizeTime($this->westernEndTime, '12:30:00');
+
+        $iStart = AttendanceShiftConfig::standardizeTime($this->islamicStartTime, '12:00:00');
+        $iLate  = AttendanceShiftConfig::standardizeTime($this->islamicLateThreshold, '12:45:00');
+        $iEnd   = AttendanceShiftConfig::standardizeTime($this->islamicEndTime, '17:00:00');
+
+        $this->persistTenantSettingKeys([
+            'western_start_time'       => $wStart,
+            'western_late_threshold'   => $wLate,
+            'western_end_time'         => $wEnd,
+            'islamic_start_time'       => $iStart,
+            'islamic_late_threshold'   => $iLate,
+            'islamic_end_time'         => $iEnd,
+            'attendance_start_time'    => $wStart,
+            'late_threshold_time'      => $wLate,
+            'attendance_end_time'      => $iEnd,
+            'allow_weekend_attendance' => (bool) $this->allowWeekends,
+            'k40_ingestion_enabled'    => (bool) $this->ingestionEnabled,
+            'k40_popup_mode'           => $this->popupMode,
+        ]);
+
+        foreach ($this->sectionShifts as $secId => $shift) {
+            if (in_array($shift, ['Western', 'Islamic'], true)) {
+                Section::where('id', (int) $secId)->update(['shift' => $shift]);
+            }
+        }
+
+        $this->dispatch('alert', message: 'K40 shift rules, popup behavior, and section shifts saved!', type: 'success');
+    }
+
+    // ── Live Feed, Status Corrections & Manual Desk Clock ───────────────────
+
+    public function setPunchFilter(string $filter): void
+    {
+        $this->punchTypeFilter = in_array($filter, ['all', 'students', 'staff'], true) ? $filter : 'all';
+    }
+
+    public function setTodayDate(): void
+    {
+        $this->selectedDate = Carbon::today()->format('Y-m-d');
+    }
+
+    public function togglePunchStatus(string $type, int $markId): void
+    {
+        if ($type === 'student') {
+            $mark = AttendanceMark::find($markId);
+            if (!$mark) {
+                return;
+            }
+            $next = $mark->status === 'Late' ? 'Present' : 'Late';
+            $mark->update(['status' => $next]);
+            $this->dispatch('alert', message: "Updated student status to {$next}.", type: 'success');
+        } elseif ($type === 'staff') {
+            $mark = TeacherAttendanceMark::find($markId);
+            if (!$mark) {
+                return;
+            }
+            $next = $mark->status === 'Late' ? 'Present' : 'Late';
+            $mark->update(['status' => $next]);
+            $this->dispatch('alert', message: "Updated staff status to {$next}.", type: 'success');
+        }
+    }
+
+    public function selectDeskPerson(int $id): void
+    {
+        $this->deskSelectedId = $id;
+    }
+
+    public function recordDeskClock(): void
+    {
+        if (!$this->deskSelectedId) {
+            $this->dispatch('alert', message: 'Select a student or staff member first.', type: 'error');
+            return;
+        }
+
+        $tenantId = $this->tenantId();
+        $now = now();
+        $dateStr = $now->format('Y-m-d');
+        $timeStr = $now->format('H:i:s');
+        $displayTime = $now->format('g:i A');
+        $activeTerm = AcademicTerm::active()?->term_number ?? 1;
+        $activeSession = AcademicSession::activeName() ?? date('Y') . '/' . (date('Y') + 1);
+        $actorId = auth()->id() ?? 1;
+
+        if ($this->deskTargetType === 'staff') {
+            $staff = User::withoutGlobalScopes()->where('tenant_id', $tenantId)->find($this->deskSelectedId);
+            if (!$staff) {
+                $this->dispatch('alert', message: 'Staff member not found.', type: 'error');
+                return;
+            }
+
+            $shift = $staff->getShift();
+            $calcStatus = AttendanceShiftConfig::evaluateStatus($timeStr, $shift, $tenantId);
+
+            $sheet = TeacherAttendanceSheet::withoutGlobalScopes()->firstOrCreate(
+                [
+                    'date'    => $dateStr,
+                    'term'    => $activeTerm,
+                    'session' => $activeSession,
+                ],
+                [
+                    'tenant_id' => $tenantId,
+                    'taken_by'  => $actorId,
+                ]
+            );
+
+            $mark = TeacherAttendanceMark::withoutGlobalScopes()
+                ->where('sheet_id', $sheet->id)
+                ->where('teacher_id', $staff->id)
+                ->first();
+
+            if ($this->deskAction === 'checkout') {
+                if ($mark) {
+                    $inDisp = $mark->punch_in_time ? Carbon::parse($mark->punch_in_time)->format('g:i A') : '—';
+                    $mark->update([
+                        'punch_out_time' => $timeStr,
+                        'note'           => "In: {$inDisp} | Out: {$displayTime} [Desk]",
+                    ]);
+                } else {
+                    TeacherAttendanceMark::create([
+                        'tenant_id'      => $tenantId,
+                        'sheet_id'       => $sheet->id,
+                        'teacher_id'     => $staff->id,
+                        'status'         => 'Present',
+                        'punch_in_time'  => null,
+                        'punch_out_time' => $timeStr,
+                        'note'           => "Out: {$displayTime} [Desk]",
+                    ]);
+                }
+                $this->dispatch('alert', message: "Signed out {$staff->name} at {$displayTime}.", type: 'success');
+            } else {
+                TeacherAttendanceMark::withoutGlobalScopes()->updateOrCreate(
+                    [
+                        'sheet_id'   => $sheet->id,
+                        'teacher_id' => $staff->id,
+                    ],
+                    [
+                        'tenant_id'     => $tenantId,
+                        'status'        => $calcStatus,
+                        'punch_in_time' => $timeStr,
+                        'note'          => "In: {$displayTime} ({$calcStatus}) [Desk]",
+                    ]
+                );
+                $this->dispatch('alert', message: "Clocked in {$staff->name} ({$calcStatus}) at {$displayTime}.", type: 'success');
+            }
+        } else {
+            $student = Student::where('tenant_id', $tenantId)->find($this->deskSelectedId);
+            if (!$student) {
+                $this->dispatch('alert', message: 'Student not found.', type: 'error');
+                return;
+            }
+
+            $shift = $student->getShift();
+            $calcStatus = AttendanceShiftConfig::evaluateStatus($timeStr, $shift, $tenantId);
+
+            $sheet = AttendanceSheet::withoutGlobalScopes()->firstOrCreate(
+                [
+                    'class_id'   => $student->class_id,
+                    'section_id' => $student->section_id,
+                    'date'       => $dateStr,
+                    'term'       => $activeTerm,
+                    'session'    => $activeSession,
+                ],
+                [
+                    'tenant_id' => $tenantId,
+                    'taken_by'  => $actorId,
+                ]
+            );
+
+            $mark = AttendanceMark::withoutGlobalScopes()
+                ->where('sheet_id', $sheet->id)
+                ->where('student_id', $student->id)
+                ->first();
+
+            if ($this->deskAction === 'checkout') {
+                if ($mark) {
+                    $inDisp = $mark->arrived_at ? Carbon::parse($mark->arrived_at)->format('g:i A') : '—';
+                    $mark->update([
+                        'departed_at' => $timeStr,
+                        'note'        => "Arrived: {$inDisp} | Departed: {$displayTime} [Desk]",
+                    ]);
+                } else {
+                    AttendanceMark::create([
+                        'tenant_id'   => $tenantId,
+                        'sheet_id'    => $sheet->id,
+                        'student_id'  => $student->id,
+                        'status'      => 'Present',
+                        'arrived_at'  => null,
+                        'departed_at' => $timeStr,
+                        'note'        => "Departed: {$displayTime} [Desk]",
+                    ]);
+                }
+                $this->dispatch('alert', message: "Checked out {$student->full_name} at {$displayTime}.", type: 'success');
+            } else {
+                AttendanceMark::withoutGlobalScopes()->updateOrCreate(
+                    [
+                        'sheet_id'   => $sheet->id,
+                        'student_id' => $student->id,
+                    ],
+                    [
+                        'tenant_id'  => $tenantId,
+                        'status'     => $calcStatus,
+                        'arrived_at' => $timeStr,
+                        'note'       => "Arrived: {$displayTime} ({$calcStatus}) [Desk]",
+                    ]
+                );
+                $this->dispatch('alert', message: "Checked in {$student->full_name} ({$calcStatus}) at {$displayTime}.", type: 'success');
+            }
+        }
+
+        $this->selectedDate = $dateStr;
+        $this->deskSelectedId = null;
+        $this->deskSearch = '';
+    }
+
+    // ── Unmapped Hardware UID Linker (Supports BOTH Staff & Students) ────────
+
+    private function findUidCollision(int $tenantId, int $uid, ?int $ignoreStaffId = null, ?int $ignoreStudentId = null): ?string
+    {
+        $staffHit = User::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->when($ignoreStaffId, fn ($q) => $q->where('id', '!=', $ignoreStaffId))
+            ->where(function ($q) use ($uid) {
+                $q->where('k40_uid', $uid)
+                  ->orWhere('custom_fields->k40_uid', $uid)
+                  ->orWhere('custom_fields->k40_uid', (string) $uid);
+            })
+            ->first();
+
+        if ($staffHit) {
+            return "Staff member {$staffHit->name}";
+        }
+
+        $studentHit = Student::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->when($ignoreStudentId, fn ($q) => $q->where('id', '!=', $ignoreStudentId))
+            ->where('k40_uid', $uid)
+            ->first();
+
+        if ($studentHit) {
+            return "Student {$studentHit->full_name} ({$studentHit->admission_number})";
+        }
+
+        return null;
+    }
+
+    public function linkUnmappedPunch(string $k40Uid, string $targetType, int $targetId): void
+    {
+        $uid = (int) $k40Uid;
+        if ($uid <= 0 || $targetId <= 0) {
+            return;
+        }
+
+        $tenantId = $this->tenantId();
+
+        if ($targetType === 'student') {
+            $student = Student::withoutGlobalScopes()->where('tenant_id', $tenantId)->find($targetId);
+            if (!$student) {
+                return;
+            }
+            $collision = $this->findUidCollision($tenantId, $uid, null, $student->id);
+            if ($collision) {
+                $this->dispatch('alert', message: "K40 ID #{$uid} is already assigned to {$collision}!", type: 'error');
+                return;
+            }
+
+            $student->k40_uid = $uid;
+            $student->save();
+            $linkedLabel = $student->full_name;
+        } else {
+            $user = User::withoutGlobalScopes()->where('tenant_id', $tenantId)->find($targetId);
+            if (!$user) {
+                return;
+            }
+            $collision = $this->findUidCollision($tenantId, $uid, $user->id, null);
+            if ($collision) {
+                $this->dispatch('alert', message: "K40 ID #{$uid} is already assigned to {$collision}!", type: 'error');
+                return;
+            }
+
+            $user->k40_uid = $uid;
+            $custom = $user->custom_fields ?? [];
+            $custom['k40_uid'] = $uid;
+            $user->custom_fields = $custom;
+            $user->save();
+            $linkedLabel = $user->name;
+        }
+
+        $unmapped = Cache::get("tenant_{$tenantId}_unmapped_k40_punches", []);
+        unset($unmapped[$k40Uid], $unmapped[$uid]);
+        Cache::put("tenant_{$tenantId}_unmapped_k40_punches", $unmapped, now()->addDays(7));
+
+        $this->dispatch('alert', message: "Linked K40 ID #{$uid} to {$linkedLabel}!", type: 'success');
+    }
+
+    public function dismissUnmappedPunch(string $k40Uid): void
+    {
+        $tenantId = $this->tenantId();
+        $unmapped = Cache::get("tenant_{$tenantId}_unmapped_k40_punches", []);
+        unset($unmapped[$k40Uid]);
+        Cache::put("tenant_{$tenantId}_unmapped_k40_punches", $unmapped, now()->addDays(7));
+        $this->dispatch('alert', message: "Dismissed unmapped K40 ID #{$k40Uid}.", type: 'info');
+    }
+
+    public function dismissClockWarning(): void
+    {
+        $tenantId = $this->tenantId();
+        Cache::forget("tenant_{$tenantId}_k40_clock_warning");
+    }
+
+    // ── Students K40 ID Management ──────────────────────────────────────────
+
+    public function editStudentK40(int $studentId): void
+    {
+        $this->editingStudentId = $studentId;
+        $student = Student::withoutGlobalScopes()->where('tenant_id', $this->tenantId())->find($studentId);
+        $this->editingStudentK40Uid = $student?->k40_uid ? (int) $student->k40_uid : null;
+    }
+
+    public function cancelEditStudentK40(): void
+    {
+        $this->editingStudentId = null;
+        $this->editingStudentK40Uid = null;
+    }
+
+    public function saveStudentK40(): void
+    {
+        if (!$this->editingStudentId) {
+            return;
+        }
+
+        $tenantId = $this->tenantId();
+        $student = Student::withoutGlobalScopes()->where('tenant_id', $tenantId)->find($this->editingStudentId);
+        if (!$student) {
+            return;
+        }
+
+        $val = ($this->editingStudentK40Uid !== null && $this->editingStudentK40Uid > 0)
+            ? (int) $this->editingStudentK40Uid
+            : null;
+
+        if ($val !== null) {
+            $collision = $this->findUidCollision($tenantId, $val, null, $student->id);
+            if ($collision) {
+                $this->dispatch('alert', message: "K40 ID #{$val} is already assigned to {$collision}!", type: 'error');
+                return;
+            }
+        }
+
+        $student->k40_uid = $val;
+        $student->save();
+
+        if ($val !== null) {
+            $unmapped = Cache::get("tenant_{$tenantId}_unmapped_k40_punches", []);
+            unset($unmapped[(string) $val], $unmapped[$val]);
+            Cache::put("tenant_{$tenantId}_unmapped_k40_punches", $unmapped, now()->addDays(7));
+        }
+
+        $this->editingStudentId = null;
+        $this->editingStudentK40Uid = null;
+        $this->dispatch('alert', message: "Saved K40 ID for {$student->full_name}: " . ($val ? "#{$val}" : 'Unassigned'), type: 'success');
+    }
+
+    public function autoAssignStudentK40Ids(): void
+    {
+        $tenantId = $this->tenantId();
+        $assigned = K40StudentsPdfController::performAutoAssignment($tenantId, $this->studentClassFilter);
+
+        if ($assigned > 0) {
+            $this->dispatch('alert', message: "Auto-assigned unique K40 IDs to {$assigned} student(s)!", type: 'success');
+        } else {
+            $this->dispatch('alert', message: 'All students in this filter already have K40 IDs assigned.', type: 'info');
+        }
+    }
+
+    // ── Staff & Teachers K40 ID + Shift Management ──────────────────────────
 
     public function editStaffK40(int $staffId): void
     {
         $this->editingStaffId = $staffId;
-        $user = User::withoutGlobalScopes()->find($staffId);
-        $this->editingStaffK40Uid = $user?->k40_uid ?? ($user?->custom_fields['k40_uid'] ?? null);
+        $user = User::withoutGlobalScopes()->where('tenant_id', $this->tenantId())->find($staffId);
+        $this->editingStaffK40Uid = $user?->getK40Uid();
     }
 
     public function cancelEditStaffK40(): void
@@ -77,24 +633,24 @@ class Index extends Component
 
     public function saveStaffK40(): void
     {
-        if (!$this->editingStaffId) return;
+        if (!$this->editingStaffId) {
+            return;
+        }
 
-        $tenantId = auth()->user()?->tenant_id ?? 1;
+        $tenantId = $this->tenantId();
         $user = User::withoutGlobalScopes()->where('tenant_id', $tenantId)->find($this->editingStaffId);
-        if (!$user) return;
+        if (!$user) {
+            return;
+        }
 
-        $val = $this->editingStaffK40Uid ? (int) $this->editingStaffK40Uid : null;
+        $val = ($this->editingStaffK40Uid !== null && $this->editingStaffK40Uid > 0)
+            ? (int) $this->editingStaffK40Uid
+            : null;
 
         if ($val !== null) {
-            // Check collision with other staff
-            $collision = User::withoutGlobalScopes()
-                ->where('tenant_id', $tenantId)
-                ->where('id', '!=', $user->id)
-                ->where('k40_uid', $val)
-                ->first();
-
+            $collision = $this->findUidCollision($tenantId, $val, $user->id, null);
             if ($collision) {
-                $this->dispatch('alert', message: "K40 Hardware ID #{$val} is already assigned to {$collision->name}!", type: 'error');
+                $this->dispatch('alert', message: "K40 ID #{$val} is already assigned to {$collision}!", type: 'error');
                 return;
             }
         }
@@ -107,28 +663,56 @@ class Index extends Component
 
         if ($val !== null) {
             $unmapped = Cache::get("tenant_{$tenantId}_unmapped_k40_punches", []);
-            unset($unmapped[$val]);
+            unset($unmapped[(string) $val], $unmapped[$val]);
             Cache::put("tenant_{$tenantId}_unmapped_k40_punches", $unmapped, now()->addDays(7));
         }
 
         $this->editingStaffId = null;
         $this->editingStaffK40Uid = null;
-        $this->dispatch('alert', message: "Updated K40 Biometric Hardware ID for {$user->name} to #" . ($val ?? 'UNASSIGNED') . "!", type: 'success');
+        $this->dispatch('alert', message: "Saved K40 ID for {$user->name}: " . ($val ? "#{$val}" : 'Unassigned'), type: 'success');
+    }
+
+    public function updateStaffShift(int $staffId, string $shift): void
+    {
+        if (!in_array($shift, ['Western', 'Islamic'], true)) {
+            return;
+        }
+
+        $user = User::withoutGlobalScopes()->where('tenant_id', $this->tenantId())->find($staffId);
+        if (!$user) {
+            return;
+        }
+
+        $custom = $user->custom_fields ?? [];
+        $custom['shift'] = $shift;
+        $user->custom_fields = $custom;
+        if (Schema::hasColumn('users', 'shift')) {
+            $user->shift = $shift;
+        }
+        $user->save();
+
+        $this->dispatch('alert', message: "{$user->name} assigned to {$shift} shift.", type: 'success');
     }
 
     public function autoAssignStaffK40Ids(): void
     {
-        $tenantId = auth()->user()?->tenant_id ?? 1;
+        $tenantId = $this->tenantId();
 
         $unassigned = User::withoutGlobalScopes()
             ->where('tenant_id', $tenantId)
             ->whereIn('role', ['teacher', 'admin', 'bursar'])
+            ->where('is_active', true)
             ->whereNull('k40_uid')
             ->orderBy('name')
             ->get();
 
         $count = 0;
         foreach ($unassigned as $staff) {
+            if ($staff->getK40Uid() !== null) {
+                $staff->k40_uid = $staff->getK40Uid();
+                $staff->save();
+                continue;
+            }
             $nextUid = User::getNextAvailableK40Uid($tenantId);
             $staff->k40_uid = $nextUid;
             $custom = $staff->custom_fields ?? [];
@@ -139,168 +723,156 @@ class Index extends Component
         }
 
         if ($count > 0) {
-            $this->dispatch('alert', message: "Successfully auto-assigned unique K40 IDs to {$count} staff member(s)!", type: 'success');
+            $this->dispatch('alert', message: "Auto-assigned unique K40 IDs (1–199) to {$count} staff member(s)!", type: 'success');
         } else {
-            $this->dispatch('alert', message: "All staff members already have unique K40 Hardware IDs assigned.", type: 'info');
+            $this->dispatch('alert', message: 'All active staff already have K40 IDs assigned.', type: 'info');
         }
     }
 
-    public function linkUnmappedPunchToStaff(string $k40Uid, int $staffId): void
+    // ── Remote ADMS Device Commands, USB Upload & LAN Sync ──────────────────
+
+    public function pushUsersToDevice(string $scope = 'all'): void
     {
-        $tenantId = auth()->user()?->tenant_id ?? 1;
-        $user = User::withoutGlobalScopes()->where('tenant_id', $tenantId)->find($staffId);
-        if (!$user) return;
+        $tenantId = $this->tenantId();
+        $queued = BiometricSyncService::queuePushUsersToDevice($tenantId, $scope);
 
-        $user->k40_uid = (int) $k40Uid;
-        $custom = $user->custom_fields ?? [];
-        $custom['k40_uid'] = (int) $k40Uid;
-        $user->custom_fields = $custom;
-        $user->save();
-
-        $unmapped = Cache::get("tenant_{$tenantId}_unmapped_k40_punches", []);
-        unset($unmapped[$k40Uid]);
-        Cache::put("tenant_{$tenantId}_unmapped_k40_punches", $unmapped, now()->addDays(7));
-
-        $this->dispatch('alert', message: "Successfully linked K40 ID #{$k40Uid} to {$user->name}!", type: 'success');
-    }
-
-    public function dismissUnmappedPunch(string $k40Uid): void
-    {
-        $tenantId = auth()->user()?->tenant_id ?? 1;
-        $unmapped = Cache::get("tenant_{$tenantId}_unmapped_k40_punches", []);
-        unset($unmapped[$k40Uid]);
-        Cache::put("tenant_{$tenantId}_unmapped_k40_punches", $unmapped, now()->addDays(7));
-        $this->dispatch('alert', message: "Dismissed punch from K40 ID #{$k40Uid}.", type: 'info');
-    }
-
-    public function autoAssignK40Ids(): void
-    {
-        $tenantId = auth()->user()?->tenant_id ?? 1;
-        $assigned = \App\Http\Controllers\K40StudentsPdfController::performAutoAssignment($tenantId, $this->k40ClassFilter);
-
-        if ($assigned > 0) {
-            $this->dispatch('alert', message: "Successfully auto-assigned K40 Biometric IDs to {$assigned} student(s)!", type: 'success');
+        if ($queued > 0) {
+            $label = match ($scope) {
+                'staff'    => 'staff',
+                'students' => 'student',
+                default    => 'staff & student',
+            };
+            $this->dispatch('alert', message: "Queued {$queued} {$label} profile(s) to push to your K40 screen automatically over ADMS!", type: 'success');
         } else {
-            $this->dispatch('alert', message: "All students in the selected scope already have assigned K40 Biometric IDs.", type: 'info');
+            $this->dispatch('alert', message: 'No assigned K40 IDs found in that scope to push.', type: 'warning');
         }
     }
 
-    public function mount(): void
+    public function queueSyncCheckCommand(): void
     {
-        $this->todayDate = Carbon::today()->format('Y-m-d');
-        $this->loadSettings();
-        $this->refreshGateStatus();
+        BiometricSyncService::queueDeviceCommands($this->tenantId(), ['CHECK']);
+        $this->dispatch('alert', message: 'Queued remote CHECK command — K40 will push any unread logs on its next 10s heartbeat.', type: 'success');
     }
 
-    private function loadSettings(): void
+    public function queueRebootCommand(): void
     {
-        $tenantId = auth()->user()?->tenant_id ?? 1;
+        BiometricSyncService::queueDeviceCommands($this->tenantId(), ['REBOOT']);
+        $this->dispatch('alert', message: 'Queued remote REBOOT command — K40 will restart on its next 10s heartbeat.', type: 'warning');
+    }
 
-        // Load WhatsApp settings
-        $wa = Cache::get("tenant_{$tenantId}_whatsapp_attendance_settings", [
-            'enabled'         => true,
-            'notify_checkin'  => true,
-            'notify_checkout' => true,
+    public function clearCommandQueue(): void
+    {
+        $tenantId = $this->tenantId();
+        Cache::forget("tenant_{$tenantId}_k40_cmd_queue");
+        $this->dispatch('alert', message: 'Cleared pending ADMS command queue.', type: 'info');
+    }
+
+    public function uploadAttlog(): void
+    {
+        $this->validate([
+            'attlogFile' => 'required|file|max:10240',
         ]);
-        $this->whatsappEnabled = (bool) ($wa['enabled'] ?? true);
-        $this->notifyCheckin = (bool) ($wa['notify_checkin'] ?? true);
-        $this->notifyCheckout = (bool) ($wa['notify_checkout'] ?? true);
 
-        // Load terminals list
-        $defaultTerminals = [
-            [
-                'id'       => 1,
-                'name'     => 'K40 Terminal (Main Gate)',
-                'ip'       => '192.168.0.201',
-                'port'     => 4370,
-                'location' => 'Main Gate',
-                'device'   => 'ZKTeco K40 Fingerprint & RFID',
-            ],
-        ];
+        $tenantId = $this->tenantId();
 
-        $terminals = Cache::get("tenant_{$tenantId}_k40_terminals", $defaultTerminals);
+        try {
+            $content = file_get_contents($this->attlogFile->getRealPath());
+            if (empty($content)) {
+                $this->dispatch('alert', message: 'The uploaded log file is empty.', type: 'error');
+                return;
+            }
 
-        // If the legacy 2-terminal default was stored in cache, keep only 1 terminal
-        if (is_array($terminals) && count($terminals) === 2 && isset($terminals[1]['name']) && (str_contains($terminals[1]['name'], 'K40 Terminal 2') || str_contains($terminals[1]['name'], 'Western Section'))) {
-            $terminals = array_slice($terminals, 0, 1);
-            Cache::put("tenant_{$tenantId}_k40_terminals", $terminals, now()->addDays(30));
+            $result = BiometricSyncService::processRawLogText($content, $tenantId, 'USB-UPLOAD');
+            $this->reset('attlogFile');
+            $this->refreshGateStatus();
+
+            $msg = "USB Log Processed: {$result['processed']} punch(es) saved ({$result['students']} students, {$result['staff']} staff; {$result['skipped']} skipped).";
+            $this->dispatch('alert', message: $msg, type: 'success');
+        } catch (\Throwable $e) {
+            $this->dispatch('alert', message: 'Failed to process USB file: ' . $e->getMessage(), type: 'error');
         }
-
-        $this->terminals = $terminals;
     }
 
     public function refreshGateStatus(): void
     {
-        $this->pingTerminals();
-        $this->lastPingAt = now()->format('g:i:s A');
-    }
+        $tenantId = $this->tenantId();
+        $lastHeartbeat = Cache::get("tenant_{$tenantId}_k40_last_heartbeat") ?? Cache::get('k40_last_heartbeat');
 
-    public function pingTerminals(): void
-    {
         $updated = [];
-        $tenantId = auth()->user()?->tenant_id ?? 1;
-
-        $lastHeartbeat = Cache::get("tenant_{$tenantId}_k40_last_heartbeat")
-            ?? Cache::get('k40_last_heartbeat');
-
-        if (!$lastHeartbeat) {
-            $recentMark = AttendanceMark::whereNotNull('arrived_at')
-                ->where('updated_at', '>=', now()->subHours(24))
-                ->latest('updated_at')
-                ->first();
-            if ($recentMark) {
-                $lastHeartbeat = $recentMark->updated_at?->toDateTimeString();
-            }
-        }
-
         foreach ($this->terminals as $term) {
-            $ip = $term['ip'];
+            $ip = $term['ip'] ?? '';
             $port = (int) ($term['port'] ?? 4370);
-            $sn = $term['sn'] ?? null;
+            $isPrivate = !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
 
-            $start = microtime(true);
-            $errno = 0;
-            $errstr = '';
-
-            // Fast TCP connection check (timeout 0.8s to avoid blocking UI)
-            $socket = @fsockopen($ip, $port, $errno, $errstr, 0.8);
-            $end = microtime(true);
-
-            if ($socket) {
-                fclose($socket);
-                $latency = round(($end - $start) * 1000);
-                $term['status'] = 'Online';
-                $term['latency'] = "{$latency}ms";
-                $term['error'] = null;
-            } else {
-                // When hosted on Cloud VPS, private LAN IPs cannot be socket-probed directly.
-                // Fall back to active cloud sync heartbeat / recent punches.
-                $deviceSeen = ($sn ? Cache::get("k40_device_{$sn}_last_seen") : null) ?: $lastHeartbeat;
-
-                if ($deviceSeen && Carbon::parse($deviceSeen)->diffInMinutes(now()) <= 30) {
+            if (!$isPrivate && !empty($ip)) {
+                $errno = 0;
+                $errstr = '';
+                $socket = @fsockopen($ip, $port, $errno, $errstr, 0.7);
+                if ($socket) {
+                    fclose($socket);
                     $term['status'] = 'Online';
-                    $term['latency'] = 'Cloud Sync Active (' . Carbon::parse($deviceSeen)->diffForHumans() . ')';
-                    $term['error'] = null;
-                } elseif ($deviceSeen && Carbon::parse($deviceSeen)->isToday()) {
-                    $term['status'] = 'Online';
-                    $term['latency'] = 'Synced today at ' . Carbon::parse($deviceSeen)->format('g:i A');
-                    $term['error'] = null;
+                    $term['latency'] = 'Direct TCP Ready';
                 } else {
-                    $isPrivate = !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
-                    $term['status'] = 'Offline';
-                    $term['latency'] = null;
-                    $term['error'] = $isPrivate
-                        ? 'LAN IP unreachable from cloud. Run zk-live-monitor.bat on your PC to sync'
-                        : ($errstr ?: 'Unreachable / Port closed');
+                    $term['status'] = 'Standby';
+                    $term['latency'] = 'ADMS Cloud Mode';
+                }
+            } else {
+                if ($lastHeartbeat && Carbon::parse($lastHeartbeat)->diffInMinutes(now()) <= 30) {
+                    $term['status'] = 'Online';
+                    $term['latency'] = 'Cloud Sync (' . Carbon::parse($lastHeartbeat)->diffForHumans() . ')';
+                } elseif ($lastHeartbeat && Carbon::parse($lastHeartbeat)->isToday()) {
+                    $term['status'] = 'Online';
+                    $term['latency'] = 'Synced today ' . Carbon::parse($lastHeartbeat)->format('g:i A');
+                } else {
+                    $term['status'] = 'Cloud ADMS';
+                    $term['latency'] = 'Waiting for K40 push';
                 }
             }
-
             $term['last_checked'] = now()->format('g:i A');
             $updated[] = $term;
         }
 
         $this->terminals = $updated;
+        $this->lastPingAt = now()->format('g:i:s A');
         Cache::put("tenant_{$tenantId}_k40_terminals", $this->terminals, now()->addDays(30));
+    }
+
+    public function syncLanDeviceNow(): void
+    {
+        $tenantId = $this->tenantId();
+        $totalSynced = 0;
+        $messages = [];
+        $hasSuccess = false;
+
+        foreach ($this->terminals as $term) {
+            $ip = $term['ip'] ?? '';
+            $port = (int) ($term['port'] ?? 4370);
+            if (empty($ip)) {
+                continue;
+            }
+            $isPrivate = !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE);
+            if ($isPrivate && !in_array(request()->getHost(), ['localhost', '127.0.0.1'], true) && !filter_var(request()->getHost(), FILTER_VALIDATE_IP)) {
+                $messages[] = "{$term['name']}: Private LAN IP ({$ip}) cannot be pulled directly from Cloud Server — use ADMS Cloud Push or USB upload instead.";
+                continue;
+            }
+
+            $result = BiometricSyncService::syncFromTerminal($ip, $port, 0, $tenantId);
+            if ($result['success']) {
+                $hasSuccess = true;
+                $totalSynced += (int) ($result['count'] ?? 0);
+                $messages[] = "{$term['name']}: {$result['message']}";
+            } else {
+                $messages[] = "{$term['name']}: {$result['message']}";
+            }
+        }
+
+        $this->refreshGateStatus();
+
+        if ($hasSuccess) {
+            $this->dispatch('alert', message: "LAN Sync complete: {$totalSynced} scan(s) imported.", type: 'success');
+        } else {
+            $this->dispatch('alert', message: implode(' ', $messages) ?: 'No reachable public terminal IP configured.', type: 'warning');
+        }
     }
 
     public function addTerminal(): void
@@ -319,18 +891,14 @@ class Index extends Component
             'port'     => (int) $this->editingTerminalPort,
             'location' => trim($this->editingTerminalLocation),
             'device'   => 'ZKTeco K40 Device',
-            'status'   => 'Pending',
+            'status'   => 'Cloud ADMS',
         ];
 
-        $tenantId = auth()->user()?->tenant_id ?? 1;
-        Cache::put("tenant_{$tenantId}_k40_terminals", $this->terminals, now()->addDays(30));
-
-        $this->reset(['editingTerminalName', 'editingTerminalIp', 'editingTerminalLocation']);
+        Cache::put('tenant_' . $this->tenantId() . '_k40_terminals', $this->terminals, now()->addDays(30));
+        $this->reset(['editingTerminalName', 'editingTerminalIp', 'editingTerminalLocation', 'showAddTerminalForm']);
         $this->editingTerminalPort = 4370;
-        $this->showTerminalModal = false;
-
         $this->refreshGateStatus();
-        $this->dispatch('alert', message: 'Hardware terminal added successfully!', type: 'success');
+        $this->dispatch('alert', message: 'Terminal saved.', type: 'success');
     }
 
     public function removeTerminal(int $index): void
@@ -338,489 +906,99 @@ class Index extends Component
         if (isset($this->terminals[$index])) {
             unset($this->terminals[$index]);
             $this->terminals = array_values($this->terminals);
-
-            $tenantId = auth()->user()?->tenant_id ?? 1;
-            Cache::put("tenant_{$tenantId}_k40_terminals", $this->terminals, now()->addDays(30));
-
-            $this->dispatch('alert', message: 'Hardware terminal removed.', type: 'info');
+            Cache::put('tenant_' . $this->tenantId() . '_k40_terminals', $this->terminals, now()->addDays(30));
+            $this->dispatch('alert', message: 'Terminal removed from list.', type: 'info');
         }
     }
 
-    public function saveWhatsAppSettings(): void
-    {
-        $tenantId = auth()->user()?->tenant_id ?? 1;
-        Cache::put("tenant_{$tenantId}_whatsapp_attendance_settings", [
-            'enabled'         => $this->whatsappEnabled,
-            'notify_checkin'  => $this->notifyCheckin,
-            'notify_checkout' => $this->notifyCheckout,
-        ], now()->addYears(1));
-
-        $this->showWhatsAppModal = false;
-        $this->dispatch('alert', message: 'WhatsApp notification settings saved successfully!', type: 'success');
-    }
-
-    public function sendTestAlert(): void
-    {
-        $this->validate([
-            'testPhoneNumber' => 'required|string|min:10',
-        ]);
-
-        $schoolName = config('academyhub.school_name', 'Greenwood School');
-        $msg = "✅ *TEST ATTENDANCE ALERT - {$schoolName}*\n\n" .
-               "Assalamu Alaikum! This is a test biometric gate scan notification sent from your AcademyHub ZKTeco K40 hardware monitor.\n\n" .
-               "🕒 *Time:* " . now()->format('g:i A') . "\n" .
-               "📌 *Gate:* Gate 1 Main Entrance\n\n" .
-               "_System status: Online & Ready._";
-
-        $res = SendWhatsAppAttendanceAlert::sendDirectMessage($this->testPhoneNumber, $msg);
-
-        if ($res['status'] === 'success' || $res['status'] === 'simulated') {
-            $this->testAlertStatus = $res['message'];
-            $this->dispatch('alert', message: $res['message'], type: 'success');
-        } else {
-            $this->testAlertStatus = 'Error: ' . $res['message'];
-            $this->dispatch('alert', message: $res['message'], type: 'error');
-        }
-    }
-
-    /**
-     * Trigger immediate synchronization from all configured hardware terminals.
-     */
-    public function syncDeviceNow(): void
-    {
-        $tenantId = auth()->user()?->tenant_id ?? 1;
-        $totalSynced = 0;
-        $messages = [];
-        $hasSuccess = false;
-
-        if (empty($this->terminals)) {
-            $this->dispatch('alert', message: 'No hardware terminals configured to sync.', type: 'error');
-            return;
-        }
-
-        foreach ($this->terminals as $term) {
-            $ip = $term['ip'] ?? '';
-            $port = (int) ($term['port'] ?? 4370);
-            if (empty($ip)) {
-                continue;
-            }
-
-            $result = BiometricSyncService::syncFromTerminal($ip, $port, 0, $tenantId);
-            if ($result['success']) {
-                $hasSuccess = true;
-                $totalSynced += (int) ($result['count'] ?? 0);
-                $messages[] = "{$term['name']}: " . $result['message'];
-            } else {
-                $messages[] = "{$term['name']}: " . $result['message'];
-            }
-        }
-
-        $this->refreshGateStatus();
-
-        if ($hasSuccess) {
-            $msg = $totalSynced > 0
-                ? "Biometrics synchronized! {$totalSynced} scan(s) recorded."
-                : "Terminal synced successfully. Device has no unread punches.";
-            $this->dispatch('alert', message: $msg, type: 'success');
-        } else {
-            $this->dispatch('alert', message: implode(' | ', $messages), type: 'error');
-        }
-    }
-
-    /**
-     * Ingest USB attendance log file (attlog.dat, .txt, .csv) exported from ZKTeco.
-     */
-    public function uploadAttlog(): void
-    {
-        $this->validate([
-            'attlogFile' => 'required|file|max:10240', // 10MB max
-        ]);
-
-        $tenantId = auth()->user()?->tenant_id ?? 1;
-
-        try {
-            $content = file_get_contents($this->attlogFile->getRealPath());
-            if (empty($content)) {
-                $this->dispatch('alert', message: 'The uploaded file is empty.', type: 'error');
-                return;
-            }
-
-            $result = BiometricSyncService::processRawLogText($content, $tenantId);
-
-            $this->reset('attlogFile');
-            $this->showUploadModal = false;
-            $this->refreshGateStatus();
-
-            $msg = "USB Attendance Log Processed! {$result['processed']} records updated ({$result['students']} students, {$result['staff']} staff).";
-            $this->dispatch('alert', message: $msg, type: 'success');
-        } catch (\Throwable $e) {
-            $this->dispatch('alert', message: 'Failed to process file: ' . $e->getMessage(), type: 'error');
-        }
-    }
-
-    public function setPunchFilter(string $filter): void
-    {
-        $this->punchTypeFilter = in_array($filter, ['all', 'students', 'staff']) ? $filter : 'all';
-    }
-
-    public function triggerTestPopup(): void
-    {
-        $tenantId = auth()->user()?->tenant_id ?? 1;
-        $student = Student::where('tenant_id', $tenantId)->with(['schoolClass', 'section'])->first()
-            ?? Student::with(['schoolClass', 'section'])->first();
-
-        if (!$student) {
-            $this->dispatch('alert', message: 'No student found to simulate scan.', type: 'error');
-            return;
-        }
-
-        $activeTerm = AcademicTerm::active();
-        $termNumber = $activeTerm?->term_number ?? 1;
-        $sessionName = AcademicSession::activeName() ?? date('Y') . '/' . (date('Y') + 1);
-        $systemUserId = auth()->id() ?? User::where('tenant_id', $tenantId)->where('role', 'admin')->value('id') ?? 1;
-        $dateStr = now()->format('Y-m-d');
-        $punchTime = now();
-        $timeStr = $punchTime->format('H:i:s');
-        $shift = $student->getShift();
-        $status = \App\Support\AttendanceShiftConfig::evaluateStatus($timeStr, $shift, $student->tenant_id ?? $tenantId);
-
-        // Ensure daily attendance sheet exists for student's class
-        $sheet = AttendanceSheet::withoutGlobalScopes()->firstOrCreate(
-            [
-                'class_id'   => $student->class_id ?? 1,
-                'section_id' => $student->section_id,
-                'date'       => $dateStr,
-                'term'       => $termNumber,
-                'session'    => $sessionName,
-            ],
-            [
-                'tenant_id'  => $student->tenant_id ?? $tenantId,
-                'taken_by'   => $systemUserId,
-            ]
-        );
-
-        // Record or update attendance mark
-        $existingMark = AttendanceMark::withoutGlobalScopes()->where([
-            'sheet_id'   => $sheet->id,
-            'student_id' => $student->id,
-        ])->first();
-
-        $inDisplay = $punchTime->format('g:i A');
-
-        if ($existingMark) {
-            $existingMark->update([
-                'status'      => $status,
-                'arrived_at'  => $timeStr,
-                'note'        => 'Arrived: ' . $inDisplay . " ({$status}) [Biometric]",
-            ]);
-        } else {
-            AttendanceMark::create([
-                'tenant_id'   => $student->tenant_id ?? $tenantId,
-                'sheet_id'    => $sheet->id,
-                'student_id'  => $student->id,
-                'status'      => $status,
-                'arrived_at'  => $timeStr,
-                'departed_at' => null,
-                'note'        => 'Arrived: ' . $inDisplay . " ({$status}) [Biometric]",
-            ]);
-        }
-
-        $scanPayload = [
-            'scan_id'           => \Illuminate\Support\Str::uuid()->toString(),
-            'type'              => 'student',
-            'user_id'           => $student->id,
-            'name'              => $student->full_name,
-            'email'             => $student->admission_number ?? 'ADM-2026-001',
-            'photo_url'         => $student->passport_photo_url ?? '/avatars/student_blue.png',
-            'role'              => 'student',
-            'class_name'        => $student->schoolClass?->name ?? 'Nursery 1 Gold',
-            'section_name'      => $student->section?->name ?? 'A',
-            'admission_number'  => $student->admission_number ?? 'ADM-2026-001',
-            'status'            => $status,
-            'time'              => $inDisplay,
-            'date'              => $dateStr,
-            'scanned_at'        => now()->toISOString(),
-            'scanned_timestamp' => now()->timestamp,
-            'tenant_id'         => $student->tenant_id ?? $tenantId,
-        ];
-
-        Cache::put('latest_biometric_scan_tenant_' . ($student->tenant_id ?? $tenantId), $scanPayload, 120);
-        Cache::put('latest_biometric_scan_global', $scanPayload, 120);
-
-        event(new \App\Events\BiometricScanDetected($scanPayload));
-
-        $this->dispatch('alert', message: "Student arrival punch recorded for {$student->full_name}! Modal popup dispatched.", type: 'success');
-    }
-
-    public function triggerDepartureTest(): void
-    {
-        $tenantId = auth()->user()?->tenant_id ?? 1;
-        $student = Student::where('tenant_id', $tenantId)->with(['schoolClass', 'section'])->first()
-            ?? Student::with(['schoolClass', 'section'])->first();
-
-        if (!$student) {
-            $this->dispatch('alert', message: 'No student found to simulate departure.', type: 'error');
-            return;
-        }
-
-        $activeTerm = AcademicTerm::active();
-        $termNumber = $activeTerm?->term_number ?? 1;
-        $sessionName = AcademicSession::activeName() ?? date('Y') . '/' . (date('Y') + 1);
-        $systemUserId = auth()->id() ?? User::where('tenant_id', $tenantId)->where('role', 'admin')->value('id') ?? 1;
-        $dateStr = now()->format('Y-m-d');
-        $punchTime = now();
-        $timeStr = $punchTime->format('H:i:s');
-        $outDisplay = $punchTime->format('g:i A');
-
-        $sheet = AttendanceSheet::withoutGlobalScopes()->firstOrCreate(
-            [
-                'class_id'   => $student->class_id ?? 1,
-                'section_id' => $student->section_id,
-                'date'       => $dateStr,
-                'term'       => $termNumber,
-                'session'    => $sessionName,
-            ],
-            [
-                'tenant_id'  => $student->tenant_id ?? $tenantId,
-                'taken_by'   => $systemUserId,
-            ]
-        );
-
-        $existingMark = AttendanceMark::withoutGlobalScopes()->where([
-            'sheet_id'   => $sheet->id,
-            'student_id' => $student->id,
-        ])->first();
-
-        if ($existingMark) {
-            $inDisplay = !empty($existingMark->arrived_at) ? Carbon::parse($existingMark->arrived_at)->format('g:i A') : '–';
-            $existingMark->update([
-                'departed_at' => $timeStr,
-                'note'        => "Arrived: {$inDisplay} | Departed: {$outDisplay} [Biometric]",
-            ]);
-        } else {
-            AttendanceMark::create([
-                'tenant_id'   => $student->tenant_id ?? $tenantId,
-                'sheet_id'    => $sheet->id,
-                'student_id'  => $student->id,
-                'status'      => 'Present',
-                'arrived_at'  => null,
-                'departed_at' => $timeStr,
-                'note'        => "Departed: {$outDisplay} [Biometric]",
-            ]);
-        }
-
-        $scanPayload = [
-            'scan_id'           => \Illuminate\Support\Str::uuid()->toString(),
-            'type'              => 'student',
-            'user_id'           => $student->id,
-            'name'              => $student->full_name,
-            'email'             => $student->admission_number ?? 'ADM-2026-001',
-            'photo_url'         => $student->passport_photo_url ?? '/avatars/student_blue.png',
-            'role'              => 'student',
-            'class_name'        => $student->schoolClass?->name ?? 'Nursery 1 Gold',
-            'section_name'      => $student->section?->name ?? 'A',
-            'admission_number'  => $student->admission_number ?? 'ADM-2026-001',
-            'status'            => 'Departed',
-            'time'              => $outDisplay,
-            'date'              => $dateStr,
-            'scanned_at'        => now()->toISOString(),
-            'scanned_timestamp' => now()->timestamp,
-            'tenant_id'         => $student->tenant_id ?? $tenantId,
-        ];
-
-        Cache::put('latest_biometric_scan_tenant_' . ($student->tenant_id ?? $tenantId), $scanPayload, 120);
-        Cache::put('latest_biometric_scan_global', $scanPayload, 120);
-
-        event(new \App\Events\BiometricScanDetected($scanPayload));
-
-        $this->dispatch('alert', message: "Student departure recorded for {$student->full_name}.", type: 'success');
-    }
-
-    public function triggerStaffScanTest(): void
-    {
-        $tenantId = auth()->user()?->tenant_id ?? 1;
-        $teacher = User::withoutGlobalScopes()
-            ->where('tenant_id', $tenantId)
-            ->where('role', 'teacher')
-            ->where('is_active', true)
-            ->first()
-            ?? User::withoutGlobalScopes()
-            ->where('tenant_id', $tenantId)
-            ->whereIn('role', ['teacher', 'admin', 'bursar'])
-            ->where('is_active', true)
-            ->first();
-
-        if (!$teacher) {
-            $this->dispatch('alert', message: 'No staff member found to simulate scan.', type: 'error');
-            return;
-        }
-
-        $activeTerm = AcademicTerm::active();
-        $termNumber = $activeTerm?->term_number ?? 1;
-        $sessionName = AcademicSession::activeName() ?? date('Y') . '/' . (date('Y') + 1);
-        $systemUserId = auth()->id() ?? User::where('tenant_id', $tenantId)->where('role', 'admin')->value('id') ?? 1;
-        $dateStr = now()->format('Y-m-d');
-        $punchTime = now();
-        $timeStr = $punchTime->format('H:i:s');
-        $shift = $teacher->getShift();
-        $calculatedStatus = \App\Support\AttendanceShiftConfig::evaluateStatus($timeStr, $shift, $teacher->tenant_id ?? $tenantId);
-
-        $staffSheet = TeacherAttendanceSheet::withoutGlobalScopes()->firstOrCreate(
-            [
-                'date'      => $dateStr,
-                'term'      => $termNumber,
-                'session'   => $sessionName,
-            ],
-            [
-                'tenant_id' => $teacher->tenant_id ?? $tenantId,
-                'taken_by'  => $systemUserId,
-            ]
-        );
-
-        $existingMark = TeacherAttendanceMark::withoutGlobalScopes()
-            ->where('sheet_id', $staffSheet->id)
-            ->where('teacher_id', $teacher->id)
-            ->first();
-
-        if ($existingMark && !empty($existingMark->punch_in_time) && empty($existingMark->punch_out_time)) {
-            // Staff Sign-Out
-            $finalStatus = ($existingMark->status === 'Present') ? 'Present' : $calculatedStatus;
-            $inDisplay = Carbon::parse($existingMark->punch_in_time)->format('g:i A');
-            $outDisplay = $punchTime->format('g:i A');
-
-            $existingMark->update([
-                'status'         => $finalStatus,
-                'punch_out_time' => $timeStr,
-                'note'           => "In: {$inDisplay} | Out: {$outDisplay}",
-            ]);
-
-            $action = 'Sign-Out';
-            $resolvedStatus = 'Departed';
-            $displayTime = $outDisplay;
-        } else {
-            // Staff Sign-In
-            $inDisplay = $punchTime->format('g:i A');
-            if ($existingMark) {
-                $existingMark->update([
-                    'status'         => $calculatedStatus,
-                    'punch_in_time'  => $timeStr,
-                    'punch_out_time' => null,
-                    'note'           => "In: {$inDisplay} ({$calculatedStatus})",
-                ]);
-            } else {
-                TeacherAttendanceMark::create([
-                    'tenant_id'      => $teacher->tenant_id ?? $tenantId,
-                    'sheet_id'       => $staffSheet->id,
-                    'teacher_id'     => $teacher->id,
-                    'status'         => $calculatedStatus,
-                    'punch_in_time'  => $timeStr,
-                    'punch_out_time' => null,
-                    'note'           => "In: {$inDisplay} ({$calculatedStatus})",
-                ]);
-            }
-
-            $action = 'Sign-In';
-            $resolvedStatus = $calculatedStatus;
-            $displayTime = $inDisplay;
-        }
-
-        $scanPayload = [
-            'scan_id'           => \Illuminate\Support\Str::uuid()->toString(),
-            'type'              => 'staff',
-            'user_id'           => $teacher->id,
-            'name'              => $teacher->name,
-            'email'             => $teacher->email,
-            'photo_url'         => $teacher->profile_photo_url,
-            'role'              => $teacher->role,
-            'section'           => $teacher->getShiftLabel(),
-            'status'            => $resolvedStatus,
-            'time'              => $displayTime,
-            'date'              => $dateStr,
-            'scanned_at'        => now()->toISOString(),
-            'scanned_timestamp' => now()->timestamp,
-            'tenant_id'         => $teacher->tenant_id ?? $tenantId,
-        ];
-
-        Cache::put('latest_biometric_scan_tenant_' . ($teacher->tenant_id ?? $tenantId), $scanPayload, 120);
-        Cache::put('latest_biometric_scan_global', $scanPayload, 120);
-
-        event(new \App\Events\BiometricScanDetected($scanPayload));
-
-        $this->dispatch('alert', message: "Staff {$action} recorded for {$teacher->name}! Gate scan broadcast dispatched.", type: 'success');
-    }
+    // ── Render ───────────────────────────────────────────────────────────────
 
     public function render()
     {
-        $tenantId = auth()->user()?->tenant_id ?? 1;
-        $today = Carbon::today()->format('Y-m-d');
+        $tenantId = $this->tenantId();
+        $targetDate = $this->selectedDate ?: Carbon::today()->format('Y-m-d');
 
-        // Total registered students & staff
-        $totalStudents = Student::where('tenant_id', $tenantId)
-            ->where(function($q) {
-                $q->whereNull('status')->orWhere('status', 'Active')->orWhere('status', 'active');
-            })->count();
+        // Heartbeat & Hardware Metadata
+        $lastHeartbeat = Cache::get("tenant_{$tenantId}_k40_last_heartbeat") ?? Cache::get('k40_last_heartbeat');
+        $lastDeviceSn = Cache::get("tenant_{$tenantId}_k40_last_sn", 'K40-MAIN');
+        $lastCmdAck = Cache::get("tenant_{$tenantId}_k40_last_cmd_ack");
+        $pendingCmds = Cache::get("tenant_{$tenantId}_k40_cmd_queue", []);
+        $pendingCmdCount = is_array($pendingCmds) ? count($pendingCmds) : 0;
+        $clockWarning = Cache::get("tenant_{$tenantId}_k40_clock_warning");
+        $unmappedPunches = Cache::get("tenant_{$tenantId}_unmapped_k40_punches", []);
 
-        $totalStaff = User::withoutGlobalScopes()
+        $isCloudConnected = $lastHeartbeat && Carbon::parse($lastHeartbeat)->diffInMinutes(now()) <= 30;
+        $lastSeenLabel = $lastHeartbeat ? Carbon::parse($lastHeartbeat)->diffForHumans() : 'No recent heartbeat';
+
+        // Overall Student & Staff K40 Counts
+        $activeStudentsBase = Student::where('tenant_id', $tenantId)
+            ->whereRaw("(status IS NULL OR LOWER(status) = 'active')");
+        $totalStudents = (clone $activeStudentsBase)->count();
+        $assignedStudentsCount = (clone $activeStudentsBase)->whereNotNull('k40_uid')->count();
+        $unassignedStudentsCount = max(0, $totalStudents - $assignedStudentsCount);
+
+        $activeStaffBase = User::withoutGlobalScopes()
             ->where('tenant_id', $tenantId)
             ->whereIn('role', ['teacher', 'admin', 'bursar'])
-            ->where('is_active', true)
-            ->count();
+            ->where('is_active', true);
+        $totalStaff = (clone $activeStaffBase)->count();
+        $allStaffForCount = (clone $activeStaffBase)->get(['id', 'name', 'role', 'k40_uid', 'custom_fields']);
+        $assignedStaffCount = $allStaffForCount->filter(fn ($u) => $u->getK40Uid() !== null)->count();
+        $unassignedStaffCount = max(0, $totalStaff - $assignedStaffCount);
 
-        // Today's student biometric marks
-        $studentSheets = AttendanceSheet::where('tenant_id', $tenantId)
-            ->whereDate('date', $today)
+        // Gate Punch Logs for Selected Date
+        $studentSheetIds = AttendanceSheet::where('tenant_id', $tenantId)
+            ->whereDate('date', $targetDate)
             ->pluck('id');
 
-        $studentMarks = AttendanceMark::whereIn('sheet_id', $studentSheets)
-            ->where(function ($q) {
-                $q->whereNotNull('arrived_at')
-                  ->orWhereNotNull('departed_at')
-                  ->orWhere('note', 'like', '%Arrived%')
-                  ->orWhere('note', 'like', '%Departed%')
-                  ->orWhere('note', 'like', '%Biometric%');
-            })
-            ->with(['student.schoolClass', 'student.section'])
-            ->latest('updated_at')
-            ->take(50)
-            ->get();
+        $studentMarks = $studentSheetIds->isNotEmpty()
+            ? AttendanceMark::whereIn('sheet_id', $studentSheetIds)
+                ->where(function ($q) {
+                    $q->whereNotNull('arrived_at')
+                      ->orWhereNotNull('departed_at')
+                      ->orWhere('note', 'like', '%Biometric%')
+                      ->orWhere('note', 'like', '%Desk%')
+                      ->orWhere('note', 'like', '%Arrived%');
+                })
+                ->with(['student.schoolClass', 'student.section'])
+                ->latest('updated_at')
+                ->limit(250)
+                ->get()
+            : collect();
 
-        // Today's staff biometric marks
-        $staffSheets = TeacherAttendanceSheet::where('tenant_id', $tenantId)
-            ->whereDate('date', $today)
+        $staffSheetIds = TeacherAttendanceSheet::where('tenant_id', $tenantId)
+            ->whereDate('date', $targetDate)
             ->pluck('id');
 
-        $staffMarks = TeacherAttendanceMark::whereIn('sheet_id', $staffSheets)
-            ->where(function ($q) {
-                $q->whereNotNull('punch_in_time')
-                  ->orWhereNotNull('punch_out_time')
-                  ->orWhere('note', 'like', '%In:%')
-                  ->orWhere('note', 'like', '%Out:%')
-                  ->orWhere('note', 'like', '%Biometric%');
-            })
-            ->with(['teacher'])
-            ->latest('updated_at')
-            ->take(50)
-            ->get();
+        $staffMarks = $staffSheetIds->isNotEmpty()
+            ? TeacherAttendanceMark::whereIn('sheet_id', $staffSheetIds)
+                ->where(function ($q) {
+                    $q->whereNotNull('punch_in_time')
+                      ->orWhereNotNull('punch_out_time')
+                      ->orWhere('note', 'like', '%In:%')
+                      ->orWhere('note', 'like', '%Out:%')
+                      ->orWhere('note', 'like', '%Desk%');
+                })
+                ->with(['teacher'])
+                ->latest('updated_at')
+                ->limit(150)
+                ->get()
+            : collect();
 
-        // Transform into unified log records
         $studentLogs = $studentMarks->map(function ($mark) {
             $inTime = $mark->arrived_at ? Carbon::parse($mark->arrived_at)->format('g:i A') : null;
             $outTime = $mark->departed_at ? Carbon::parse($mark->departed_at)->format('g:i A') : null;
-            $displayTime = $outTime ?? $inTime ?? $mark->updated_at->format('g:i A');
-            $action = $mark->departed_at ? 'Departure' : 'Arrival';
-            $status = $mark->departed_at && !$mark->arrived_at ? 'Departed' : ($mark->status ?? 'Present');
-
+            $st = $mark->student;
             return (object) [
-                'id'          => 'student_' . $mark->id,
+                'mark_id'     => $mark->id,
                 'type'        => 'student',
                 'type_label'  => 'Student',
-                'name'        => $mark->student?->full_name ?? 'Unknown Student',
-                'subtext'     => ($mark->student?->schoolClass?->name ?? 'Class') . ($mark->student?->section ? ' (' . $mark->student->section->name . ')' : '') . ' • ' . ($mark->student?->admission_number ?? ''),
-                'photo_url'   => $mark->student?->passport_photo_url,
-                'avatar_text' => substr($mark->student?->full_name ?? 'S', 0, 1),
-                'status'      => $status,
-                'action'      => $action,
-                'time'        => $displayTime,
+                'k40_uid'     => $st?->k40_uid,
+                'name'        => $st?->full_name ?? 'Unknown Student',
+                'subtext'     => ($st?->schoolClass?->name ?? 'Class') . ($st?->section ? ' (' . $st->section->name . ')' : '') . ' • ' . ($st?->admission_number ?? '—'),
+                'photo_url'   => $st?->passport_photo_url,
+                'avatar_text' => strtoupper(substr($st?->first_name ?? 'S', 0, 1)),
+                'status'      => $mark->status ?? 'Present',
                 'arrived_at'  => $inTime,
                 'departed_at' => $outTime,
                 'note'        => $mark->note,
@@ -831,21 +1009,17 @@ class Index extends Component
         $staffLogs = $staffMarks->map(function ($mark) {
             $inTime = $mark->punch_in_time ? Carbon::parse($mark->punch_in_time)->format('g:i A') : null;
             $outTime = $mark->punch_out_time ? Carbon::parse($mark->punch_out_time)->format('g:i A') : null;
-            $displayTime = $outTime ?? $inTime ?? $mark->updated_at->format('g:i A');
-            $action = $mark->punch_out_time ? 'Sign-Out' : 'Sign-In';
-            $status = $mark->punch_out_time && !$mark->punch_in_time ? 'Departed' : ($mark->status ?? 'Present');
-
+            $t = $mark->teacher;
             return (object) [
-                'id'          => 'staff_' . $mark->id,
+                'mark_id'     => $mark->id,
                 'type'        => 'staff',
-                'type_label'  => ucfirst($mark->teacher?->role ?? 'Staff'),
-                'name'        => $mark->teacher?->name ?? 'Unknown Staff',
-                'subtext'     => ucfirst($mark->teacher?->role ?? 'Staff') . ' • ' . ($mark->teacher?->email ?? ''),
-                'photo_url'   => $mark->teacher?->profile_photo_url,
-                'avatar_text' => substr($mark->teacher?->name ?? 'T', 0, 1),
-                'status'      => $status,
-                'action'      => $action,
-                'time'        => $displayTime,
+                'type_label'  => ucfirst($t?->role ?? 'Staff'),
+                'k40_uid'     => $t?->getK40Uid(),
+                'name'        => $t?->name ?? 'Unknown Staff',
+                'subtext'     => ($t ? $t->getShiftLabel() : 'Staff') . ' • ' . ($t?->email ?? ''),
+                'photo_url'   => $t?->profile_photo_url,
+                'avatar_text' => strtoupper(substr($t?->name ?? 'T', 0, 1)),
+                'status'      => $mark->status ?? 'Present',
                 'arrived_at'  => $inTime,
                 'departed_at' => $outTime,
                 'note'        => $mark->note,
@@ -854,65 +1028,156 @@ class Index extends Component
         });
 
         $allLogs = $studentLogs->concat($staffLogs)->sortByDesc('timestamp')->values();
-
         $filteredLogs = match ($this->punchTypeFilter) {
             'students' => $studentLogs->sortByDesc('timestamp')->values(),
             'staff'    => $staffLogs->sortByDesc('timestamp')->values(),
             default    => $allLogs,
         };
 
-        $totalPunchesToday = $allLogs->count();
+        if (trim($this->logSearch) !== '') {
+            $q = mb_strtolower(trim($this->logSearch));
+            $filteredLogs = $filteredLogs->filter(function ($log) use ($q) {
+                return str_contains(mb_strtolower($log->name), $q)
+                    || str_contains(mb_strtolower($log->subtext), $q)
+                    || str_contains((string) ($log->k40_uid ?? ''), $q);
+            })->values();
+        }
 
-        $unassignedStudentsCount = Student::where('tenant_id', $tenantId)
-            ->where(function($q) {
-                $q->whereNull('status')->orWhere('status', 'Active')->orWhere('status', 'active');
-            })
-            ->whereNull('k40_uid')
-            ->count();
+        // Desk Manual Check-In Search Results
+        $deskCandidates = collect();
+        if (trim($this->deskSearch) !== '') {
+            $dq = trim($this->deskSearch);
+            if ($this->deskTargetType === 'staff') {
+                $deskCandidates = User::withoutGlobalScopes()
+                    ->where('tenant_id', $tenantId)
+                    ->whereIn('role', ['teacher', 'admin', 'bursar'])
+                    ->where('is_active', true)
+                    ->where(function ($q) use ($dq) {
+                        $q->where('name', 'like', "%{$dq}%")
+                          ->orWhere('email', 'like', "%{$dq}%")
+                          ->orWhere('k40_uid', 'like', "%{$dq}%");
+                    })
+                    ->limit(8)
+                    ->get()
+                    ->map(fn ($u) => (object) [
+                        'id'    => $u->id,
+                        'label' => $u->name . ' (' . ucfirst($u->role) . ($u->getK40Uid() ? ' • K40 #' . $u->getK40Uid() : '') . ')',
+                    ]);
+            } else {
+                $deskCandidates = Student::where('tenant_id', $tenantId)
+                    ->whereRaw("(status IS NULL OR LOWER(status) = 'active')")
+                    ->where(function ($q) use ($dq) {
+                        $q->where('first_name', 'like', "%{$dq}%")
+                          ->orWhere('last_name', 'like', "%{$dq}%")
+                          ->orWhere('admission_number', 'like', "%{$dq}%")
+                          ->orWhere('k40_uid', 'like', "%{$dq}%");
+                    })
+                    ->with(['schoolClass:id,name', 'section:id,name'])
+                    ->limit(8)
+                    ->get()
+                    ->map(fn ($s) => (object) [
+                        'id'    => $s->id,
+                        'label' => $s->full_name . ' — ' . ($s->schoolClass?->name ?? '') . ($s->section ? ' ' . $s->section->name : '') . ' (' . ($s->admission_number ?? 'No ADM') . ')',
+                    ]);
+            }
+        }
 
-        $classes = \App\Models\SchoolClass::where('tenant_id', $tenantId)->orderBy('level')->get();
+        // Classes & Sections for Filters and Rules Matrix
+        $classes = SchoolClass::where('tenant_id', $tenantId)
+            ->with(['sections' => fn ($q) => $q->orderBy('name')])
+            ->orderBy('level')
+            ->orderBy('name')
+            ->get();
 
-        $staffMembersQuery = User::withoutGlobalScopes()
+        $filterSections = $this->studentClassFilter !== 'all'
+            ? Section::where('class_id', (int) $this->studentClassFilter)->orderBy('name')->get()
+            : collect();
+
+        // Tab 2: Paginated Students Directory (only heavy-queried when on students tab)
+        $studentsPaginator = null;
+        if ($this->activeTab === 'students') {
+            $sq = Student::where('tenant_id', $tenantId)
+                ->whereRaw("(status IS NULL OR LOWER(status) = 'active')")
+                ->with(['schoolClass:id,name', 'section:id,name,shift']);
+
+            if ($this->studentClassFilter !== 'all') {
+                $sq->where('class_id', (int) $this->studentClassFilter);
+            }
+            if ($this->studentSectionFilter !== 'all') {
+                $sq->where('section_id', (int) $this->studentSectionFilter);
+            }
+            if ($this->studentUidFilter === 'unassigned') {
+                $sq->whereNull('k40_uid');
+            } elseif ($this->studentUidFilter === 'assigned') {
+                $sq->whereNotNull('k40_uid');
+            }
+            if (trim($this->studentSearch) !== '') {
+                $term = trim($this->studentSearch);
+                $sq->where(function ($q) use ($term) {
+                    $q->where('first_name', 'like', "%{$term}%")
+                      ->orWhere('last_name', 'like', "%{$term}%")
+                      ->orWhere('admission_number', 'like', "%{$term}%")
+                      ->orWhere('k40_uid', 'like', "%{$term}%");
+                });
+            }
+
+            $studentsPaginator = $sq->orderByRaw('k40_uid IS NULL DESC, class_id ASC, last_name ASC')
+                ->paginate(30, ['*'], 'studentsPage');
+        }
+
+        // Tab 3 & Unmapped Linker: Staff Roster & Quick Student List
+        $staffQuery = User::withoutGlobalScopes()
             ->where('tenant_id', $tenantId)
-            ->whereIn('role', ['teacher', 'admin', 'bursar']);
+            ->whereIn('role', ['teacher', 'admin', 'bursar'])
+            ->where('is_active', true);
 
-        if (!empty($this->staffSearch)) {
-            $s = $this->staffSearch;
-            $staffMembersQuery->where(function($q) use ($s) {
-                $q->where('name', 'like', "%{$s}%")
-                  ->orWhere('email', 'like', "%{$s}%")
-                  ->orWhere('k40_uid', 'like', "%{$s}%");
+        if (trim($this->staffSearch) !== '') {
+            $sterm = trim($this->staffSearch);
+            $staffQuery->where(function ($q) use ($sterm) {
+                $q->where('name', 'like', "%{$sterm}%")
+                  ->orWhere('email', 'like', "%{$sterm}%")
+                  ->orWhere('k40_uid', 'like', "%{$sterm}%");
             });
         }
 
-        $staffMembers = $staffMembersQuery->orderByRaw("k40_uid IS NULL, k40_uid ASC, name ASC")->get();
+        $staffMembers = $staffQuery->orderByRaw('k40_uid IS NULL DESC, k40_uid ASC, name ASC')->get();
+        if ($this->staffShiftFilter !== 'all') {
+            $staffMembers = $staffMembers->filter(fn ($u) => $u->getShift() === $this->staffShiftFilter)->values();
+        }
 
-        $unassignedStaffCount = User::withoutGlobalScopes()
-            ->where('tenant_id', $tenantId)
-            ->whereIn('role', ['teacher', 'admin', 'bursar'])
-            ->whereNull('k40_uid')
-            ->count();
-
-        $unmappedPunches = Cache::get("tenant_{$tenantId}_unmapped_k40_punches", []);
-        $deviceInventory = Cache::get("tenant_{$tenantId}_k40_device_inventory", null);
+        $unmappedLinkerStudents = !empty($unmappedPunches)
+            ? Student::where('tenant_id', $tenantId)
+                ->whereRaw("(status IS NULL OR LOWER(status) = 'active')")
+                ->with('schoolClass:id,name')
+                ->orderBy('first_name')
+                ->limit(300)
+                ->get(['id', 'first_name', 'last_name', 'class_id', 'admission_number', 'k40_uid'])
+            : collect();
 
         return view('livewire.biometrics.index', [
+            'isCloudConnected'        => $isCloudConnected,
+            'lastSeenLabel'           => $lastSeenLabel,
+            'lastDeviceSn'            => $lastDeviceSn,
+            'lastCmdAck'              => $lastCmdAck,
+            'pendingCmdCount'         => $pendingCmdCount,
+            'clockWarning'            => $clockWarning,
+            'unmappedPunches'         => $unmappedPunches,
+            'unmappedLinkerStudents'  => $unmappedLinkerStudents,
             'totalStudents'           => $totalStudents,
+            'assignedStudentsCount'   => $assignedStudentsCount,
+            'unassignedStudentsCount' => $unassignedStudentsCount,
             'totalStaff'              => $totalStaff,
-            'totalPunchesToday'       => $totalPunchesToday,
-            'studentMarks'            => $studentMarks,
-            'staffMarks'              => $staffMarks,
-            'terminals'               => $this->terminals,
+            'assignedStaffCount'      => $assignedStaffCount,
+            'unassignedStaffCount'    => $unassignedStaffCount,
             'punchLogs'               => $filteredLogs,
             'totalStudentLogs'        => $studentLogs->count(),
             'totalStaffLogs'          => $staffLogs->count(),
             'totalAllLogs'            => $allLogs->count(),
-            'unassignedStudentsCount' => $unassignedStudentsCount,
+            'deskCandidates'          => $deskCandidates,
             'classes'                 => $classes,
+            'filterSections'          => $filterSections,
+            'studentsPaginator'       => $studentsPaginator,
             'staffMembers'            => $staffMembers,
-            'unassignedStaffCount'    => $unassignedStaffCount,
-            'unmappedPunches'         => $unmappedPunches,
-            'deviceInventory'         => $deviceInventory,
         ]);
     }
 }

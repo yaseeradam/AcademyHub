@@ -230,6 +230,8 @@ Route::prefix('whatsapp')
 // Public ZKTeco K40 ADMS Push Endpoints (No Auth middleware so hardware can post directly)
 Route::get('/iclock/cdata', [\App\Http\Controllers\Api\ZkTecoController::class, 'handshake']);
 Route::post('/iclock/cdata', [\App\Http\Controllers\Api\ZkTecoController::class, 'receivePunch']);
+Route::get('/iclock/getrequest', [\App\Http\Controllers\Api\ZkTecoController::class, 'getRequest']);
+Route::post('/iclock/devicecmd', [\App\Http\Controllers\Api\ZkTecoController::class, 'deviceCmd']);
 Route::get('/zkteco/iclock', [\App\Http\Controllers\Api\ZkTecoController::class, 'handshake']);
 Route::post('/zkteco/punch', [\App\Http\Controllers\Api\ZkTecoController::class, 'receivePunch']);
 
