@@ -393,9 +393,10 @@ class WhatsAppController extends Controller
             ],
             'school' => [
                 'name' => config('academyhub.school_name'),
+                'address' => config('academyhub.school_address'),
                 'phone' => config('academyhub.school_phone'),
                 'email' => config('academyhub.school_email'),
-                'portal_url' => url('/login'),
+                'portal_url' => $this->resolveTenantPortalUrl($tenant),
                 'bank_details' => array_filter([
                     'bank_name' => config('academyhub.rc_school_fees_bank_name'),
                     'account_number' => config('academyhub.rc_school_fees_account_number'),
@@ -923,9 +924,10 @@ class WhatsAppController extends Controller
             'recent_announcements' => $announcements,
             'school' => [
                 'name' => config('academyhub.school_name'),
+                'address' => config('academyhub.school_address'),
                 'phone' => config('academyhub.school_phone'),
                 'email' => config('academyhub.school_email'),
-                'portal_url' => url('/login'),
+                'portal_url' => $this->resolveTenantPortalUrl($user->tenant),
                 'bank_details' => array_filter([
                     'bank_name' => config('academyhub.rc_school_fees_bank_name'),
                     'account_number' => config('academyhub.rc_school_fees_account_number'),
@@ -1653,7 +1655,7 @@ class WhatsAppController extends Controller
                 $apiKey = $keys[array_rand($keys)];
 
                 $messages = [
-                    ['role' => 'system', 'content' => 'You are HubGenie, a warm, empathetic, human school coordinator assistant. Use ONLY the verified real-time school records provided in the prompt. Match the user\'s language naturally: if they write in Hausa, reply warmly in Hausa; if in English or Pidgin, reply in warm natural English (or light friendly Pidgin if appropriate). Keep replies concise, helpful, and easy to scan on a phone. NEVER use robotic terms (AI, bot, database, context, system, model). Format bold text with single asterisks (*bold*) and lists with literal bullets (•). NEVER use double asterisks (**) or markdown headings.'],
+                    ['role' => 'system', 'content' => 'You are a warm, attentive, real-life school front-desk coordinator chatting with parents, students, and staff on WhatsApp. Rely strictly on the verified school records provided in the prompt — never invent figures, dates, emails, or grades. Sound genuinely human, natural, and personal: NEVER use generic AI filler ("Great question!", "Certainly!", "I\'d be happy to help!", "Sure thing!", "How else may I assist you today?", "Feel free to reach out!", "I hope this helps!"), NEVER call yourself HubGenie, a bot, an AI, or a virtual assistant, and NEVER mention prompts, JSON, context, databases, systems, or models. Match the person\'s language naturally: if they write in Hausa, reply in natural, respectful Hausa; if in English or Pidgin, reply in warm natural English (or friendly Pidgin when they use Pidgin). Match the length to the question: reply in 1–3 natural conversational sentences for simple questions or chats, and use clean vertical bullets (•) only when presenting multi-item records like subject scores, fees, or schedules. Format bold text with single asterisks (*bold*) — NEVER use double asterisks (**) or markdown # headings.'],
                 ];
 
                 foreach ($recentHistory as $msg) {
@@ -1740,7 +1742,7 @@ class WhatsAppController extends Controller
                 ])->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=" . $apiKey, [
                     'contents' => $contents,
                     'systemInstruction' => [
-                        'parts' => [['text' => 'You are HubGenie, the official school coordinator assistant. You MUST strictly use the verified, real-time context provided in the user prompt to answer questions. Keep your responses highly focused and straight to the point (maximum 1-3 sentences). NEVER use robotic or AI terms (like AI, bot, database, context, system, model). Speak like a human administrator checking records. Format bold text with single asterisks (e.g., *bold*) and lists with literal bullets (•). NEVER use double asterisks (**) or markdown headings.']]
+                        'parts' => [['text' => 'You are a warm, attentive, real-life school coordinator chatting on WhatsApp. Strictly use the verified school records provided in the prompt. Sound genuinely human and conversational — never use AI filler ("Great question!", "Certainly!", "How else can I assist you?") and never call yourself HubGenie, an AI, or a bot. Match the user\'s language (English, Hausa, or Pidgin). Format bold text with single asterisks (*bold*) and lists with literal bullets (•). NEVER use double asterisks (**) or markdown headings.']]
                     ],
                     'generationConfig' => [
                         'temperature' => 0.7,
@@ -1776,7 +1778,7 @@ class WhatsAppController extends Controller
             }
 
             $messages = [
-                ['role' => 'system', 'content' => 'You are HubGenie, the official school coordinator assistant. You MUST strictly use the verified, real-time context provided in the user prompt to answer questions. Keep your responses highly focused and straight to the point (maximum 1-3 sentences). NEVER use robotic or AI terms (like AI, bot, database, context, system, model). Speak like a human administrator checking records. Format bold text with single asterisks (e.g., *bold*) and lists with literal bullets (•). NEVER use double asterisks (**) or markdown headings.'],
+                ['role' => 'system', 'content' => 'You are a warm, attentive, real-life school coordinator chatting on WhatsApp. Strictly use the verified school records provided in the prompt. Sound genuinely human and conversational — never use AI filler ("Great question!", "Certainly!", "How else can I assist you?") and never call yourself HubGenie, an AI, or a bot. Match the user\'s language (English, Hausa, or Pidgin). Format bold text with single asterisks (*bold*) and lists with literal bullets (•). NEVER use double asterisks (**) or markdown headings.'],
             ];
 
             foreach ($history as $msg) {
@@ -1847,7 +1849,7 @@ class WhatsAppController extends Controller
                     'Content-Type'  => 'application/json',
                 ])->post('https://api.cohere.com/v1/chat', [
                     'message' => $prompt,
-                    'preamble' => 'You are HubGenie, the official school coordinator assistant. You MUST strictly use the verified, real-time context provided in the user prompt to answer questions. Keep your responses highly focused and straight to the point (maximum 1-3 sentences). NEVER use robotic or AI terms (like AI, bot, database, context, system, model). Speak like a human administrator checking records. Format bold text with single asterisks (e.g., *bold*) and lists with literal bullets (•). NEVER use double asterisks (**) or markdown headings.',
+                    'preamble' => 'You are a warm, attentive, real-life school coordinator chatting on WhatsApp. Strictly use the verified school records provided in the prompt. Sound genuinely human and conversational — never use AI filler ("Great question!", "Certainly!", "How else can I assist you?") and never call yourself HubGenie, an AI, or a bot. Match the user\'s language (English, Hausa, or Pidgin). Format bold text with single asterisks (*bold*) and lists with literal bullets (•). NEVER use double asterisks (**) or markdown headings.',
                     'chat_history' => $chatHistory,
                 ]);
 
@@ -2261,6 +2263,336 @@ class WhatsAppController extends Controller
         }
     }
 
+    private function resolveTenantPortalUrl(?\App\Models\Tenant $tenant): string
+    {
+        if ($tenant && !empty($tenant->domain)) {
+            $domain = preg_replace('#^https?://#i', '', trim($tenant->domain, '/'));
+            return "https://{$domain}/login";
+        }
+
+        $appUrl = (string) config('app.url', '');
+        $parsedHost = parse_url($appUrl, PHP_URL_HOST) ?: '';
+        $scheme = parse_url($appUrl, PHP_URL_SCHEME) ?: 'https';
+
+        if ($tenant && !empty($tenant->slug) && !empty($parsedHost) && !in_array($parsedHost, ['localhost', '127.0.0.1', 'academyhub-app'], true)) {
+            if (!str_starts_with(strtolower($parsedHost), strtolower($tenant->slug) . '.')) {
+                return "{$scheme}://{$tenant->slug}.{$parsedHost}/login";
+            }
+            return "{$scheme}://{$parsedHost}/login";
+        }
+
+        if ($tenant && !empty($tenant->slug)) {
+            return "https://{$tenant->slug}.academyhub.com.ng/login";
+        }
+
+        return url('/login');
+    }
+
+    private function resolveGuestTenant(?string $preferredSlug = null): ?\App\Models\Tenant
+    {
+        if ($preferredSlug) {
+            $bySlug = \App\Models\Tenant::where('slug', $preferredSlug)->first();
+            if ($bySlug) {
+                app()->instance('currentTenant', $bySlug);
+                $this->loadTenantSettings($bySlug);
+                return $bySlug;
+            }
+        }
+
+        if (app()->bound('currentTenant') && app('currentTenant')) {
+            $bound = app('currentTenant');
+            $this->loadTenantSettings($bound);
+            return $bound;
+        }
+
+        $activeTenants = \App\Models\Tenant::where('status', 'active')->limit(2)->get();
+        $tenant = $activeTenants->count() === 1
+            ? $activeTenants->first()
+            : (\App\Models\Tenant::count() === 1 ? \App\Models\Tenant::first() : null);
+
+        if ($tenant) {
+            app()->instance('currentTenant', $tenant);
+            $this->loadTenantSettings($tenant);
+        }
+
+        return $tenant;
+    }
+
+    private function findCallerAccountHint(array $phoneVariants, string $last10, string $messageText = ''): array
+    {
+        // 1. If message mentions a student admission number (e.g. AIAA-B26-016 or STU20240001)
+        if ($messageText !== '' && preg_match('/\b([A-Z]{2,6}[-\/][A-Z0-9]{1,6}[-\/]\d{2,6}|STU\d{4,12})\b/i', $messageText, $admMatch)) {
+            $adm = strtoupper(trim($admMatch[1]));
+            $st = \App\Models\Student::whereRaw('UPPER(admission_number) = ?', [$adm])->first();
+            if ($st) {
+                $parentUser = $st->parents()->where('is_active', true)->first();
+                if ($parentUser) {
+                    return [
+                        'name'         => $parentUser->name,
+                        'first_name'   => \Illuminate\Support\Str::before(trim($parentUser->name), ' '),
+                        'email'        => $parentUser->email,
+                        'student_name' => $st->full_name,
+                        'matched_via'  => 'admission_number',
+                    ];
+                }
+            }
+        }
+
+        // 2. Match active User by WhatsApp phone (even if not yet verified)
+        $candidate = \App\Models\User::where(function ($q) use ($phoneVariants, $last10) {
+            if (!empty($phoneVariants)) {
+                $q->whereIn('whatsapp_phone', $phoneVariants);
+            }
+            if (strlen($last10) >= 10) {
+                $q->orWhere('whatsapp_phone', 'LIKE', "%{$last10}");
+            }
+        })->where('is_active', true)->first();
+
+        if ($candidate) {
+            return [
+                'name'        => $candidate->name,
+                'first_name'  => \Illuminate\Support\Str::before(trim($candidate->name), ' '),
+                'email'       => $candidate->email,
+                'matched_via' => 'whatsapp_phone',
+            ];
+        }
+
+        // 3. Match active Student by guardian_phone -> linked active parent User
+        if (strlen($last10) >= 10) {
+            $studentByPhone = \App\Models\Student::where(function ($q) use ($phoneVariants, $last10) {
+                if (!empty($phoneVariants)) {
+                    $q->whereIn('guardian_phone', $phoneVariants);
+                }
+                $q->orWhere('guardian_phone', 'LIKE', "%{$last10}");
+            })->whereRaw("LOWER(status) = 'active'")->first();
+
+            if ($studentByPhone) {
+                $parentUser = $studentByPhone->parents()->where('is_active', true)->first();
+                if ($parentUser) {
+                    return [
+                        'name'         => $parentUser->name,
+                        'first_name'   => \Illuminate\Support\Str::before(trim($parentUser->name), ' '),
+                        'email'        => $parentUser->email,
+                        'student_name' => $studentByPhone->full_name,
+                        'matched_via'  => 'guardian_phone',
+                    ];
+                }
+            }
+        }
+
+        return [];
+    }
+
+    private function classifyLoginIdentifierInput(string $rawInput): string
+    {
+        $trimmed = trim($rawInput);
+        if ($trimmed === '' || preg_match('/\s/', $trimmed) || str_contains($trimmed, '?') || strlen($trimmed) > 80) {
+            return 'conversational';
+        }
+
+        if (filter_var($trimmed, FILTER_VALIDATE_EMAIL) !== false) {
+            return 'valid_email';
+        }
+
+        $existsAsStudent = \App\Models\Student::whereRaw('UPPER(admission_number) = ?', [strtoupper($trimmed)])
+            ->whereRaw("LOWER(status) = 'active'")
+            ->exists();
+        if ($existsAsStudent) {
+            return 'valid_student_admission';
+        }
+
+        $lower = strtolower($trimmed);
+        $looksLikeTypoedEmail = str_contains($trimmed, '@')
+            || preg_match('/\.(com|ng|org|net|edu|co|uk)$/i', $lower);
+        $looksLikeAdmissionCode = (bool) preg_match('/^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9\-\/]{4,25}$/', $trimmed);
+
+        if ($looksLikeTypoedEmail || $looksLikeAdmissionCode) {
+            return 'typoed_identifier';
+        }
+
+        return 'conversational';
+    }
+
+    private function isConversationalDuringPassword(string $rawInput): bool
+    {
+        $trimmed = trim($rawInput);
+        $lower = strtolower($trimmed);
+
+        $singleWordNonPasswords = [
+            'forgot', 'forget', 'reset', 'help', 'menu', 'start', 'hi', 'hello', 'hey',
+            'salam', 'sannu', 'barka', 'email', 'fees', 'okay', 'ok', 'thanks', 'nagode',
+        ];
+        if (in_array($lower, $singleWordNonPasswords, true)) {
+            return true;
+        }
+
+        if (in_array($lower, ['forgot password', 'reset password', 'i forgot', 'ina kwana', 'ina wuni', 'assalamu alaikum', 'ban sani ba', 'na manta'], true)) {
+            return true;
+        }
+
+        if (str_contains($trimmed, ' ')) {
+            if (str_contains($trimmed, '?') || str_word_count($trimmed) >= 3) {
+                return true;
+            }
+            if (preg_match('/\b(forgot|forget|password|manta|sani|know|remember|reset|help|how|what|why|when|where|which|who|fees|email|cant|can\'t|dont|don\'t|please|abeg|salam|sannu|sorry)\b/i', $trimmed)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function handlePreLoginConversation(
+        string $phone,
+        string $phoneDigits,
+        array $phoneVariants,
+        string $last10,
+        string $text,
+        ?string $flowContextNote = null,
+        ?string $preferredSchoolSlug = null
+    ): void {
+        $tenant = $this->resolveGuestTenant($preferredSchoolSlug);
+        if ($tenant) {
+            $tenantActive = ($tenant->status === 'active') && (!$tenant->expires_at || !$tenant->expires_at->isPast());
+            $botActive = $tenant->activeMarketplaceComponents()->where('slug', 'whatsapp-bot')->exists();
+            if (!$tenantActive || !$botActive) {
+                $reason = !$tenantActive ? 'temporarily unavailable' : 'currently turned off';
+                $this->sendMetaMessage($phone, "Hello! Our WhatsApp desk is {$reason} right now. Please reach out to the school office directly.");
+                return;
+            }
+        }
+
+        $schoolName = config('academyhub.school_name') ?: ($tenant?->name ?: 'our school');
+        $schoolPhone = config('academyhub.school_phone') ?: $tenant?->contact_phone;
+        $schoolEmail = config('academyhub.school_email') ?: $tenant?->contact_email;
+        $schoolAddress = config('academyhub.school_address');
+        $schoolMotto = config('academyhub.school_motto');
+        $portalUrl = $this->resolveTenantPortalUrl($tenant);
+
+        $activeTermNumber = \App\Models\AcademicTerm::activeTermNumber();
+        $activeTermName = \App\Models\AcademicTerm::active() ? \App\Models\AcademicTerm::active()->name : 'Current Term';
+        $activeSession = \App\Models\AcademicTerm::activeSessionName() ?: date('Y') . '/' . (date('Y') + 1);
+
+        $nextTermDate = null;
+        $rawNextTerm = config('academyhub.rc_next_term_date');
+        if (!empty($rawNextTerm)) {
+            try {
+                $parsedNext = \Carbon\Carbon::parse($rawNextTerm);
+                if (!$parsedNext->isPast()) {
+                    $nextTermDate = $parsedNext->format('l, F j, Y');
+                }
+            } catch (\Throwable) {
+                $nextTermDate = null;
+            }
+        }
+
+        $classNames = \App\Models\SchoolClass::orderBy('id')->pluck('name')->filter()->values()->all();
+        $currency = config('academyhub.currency_symbol', '₦');
+
+        $publicTuition = \App\Models\FeeStructure::with('schoolClass')
+            ->where('category', 'Tuition')
+            ->where('session', $activeSession)
+            ->where('term', $activeTermNumber)
+            ->get()
+            ->filter(fn ($f) => $f->schoolClass && (float) $f->amount_due > 0)
+            ->map(fn ($f) => $f->schoolClass->name . ': ' . $currency . number_format((float) $f->amount_due))
+            ->values()
+            ->all();
+
+        $events = \App\Models\SchoolEvent::where('starts_at', '>=', today())
+            ->orderBy('starts_at')
+            ->limit(2)
+            ->get(['title', 'starts_at', 'location'])
+            ->map(fn ($e) => array_filter([
+                'title'    => $e->title,
+                'date'     => $e->starts_at?->format('M j, Y'),
+                'location' => $e->location,
+            ]))->all();
+
+        $announcements = \App\Models\Announcement::whereIn('audience', ['parent', 'all'])
+            ->where('published_at', '<=', now())
+            ->latest()
+            ->limit(2)
+            ->get(['title', 'body', 'published_at'])
+            ->map(fn ($a) => [
+                'title' => $a->title,
+                'body'  => mb_substr(strip_tags((string) $a->body), 0, 140),
+                'date'  => $a->published_at?->format('M j, Y'),
+            ])->all();
+
+        $accountHint = $this->findCallerAccountHint($phoneVariants, $last10, $text);
+
+        $guestContext = array_filter([
+            'school' => array_filter([
+                'name'        => $schoolName,
+                'motto'       => $schoolMotto,
+                'address'     => $schoolAddress,
+                'phone'       => $schoolPhone,
+                'email'       => $schoolEmail,
+                'portal_url'  => $portalUrl,
+                'bank_details' => array_filter([
+                    'bank_name'      => config('academyhub.rc_school_fees_bank_name'),
+                    'account_number' => config('academyhub.rc_school_fees_account_number'),
+                    'account_name'   => config('academyhub.rc_school_fees_account_name'),
+                ]),
+            ]),
+            'academic_calendar' => array_filter([
+                'active_session'            => $activeSession,
+                'active_term'               => $activeTermName,
+                'today_date'                => today()->format('l, F j, Y'),
+                'next_term_resumption_date' => $nextTermDate,
+            ]),
+            'classes_offered'         => !empty($classNames) ? implode(', ', $classNames) : null,
+            'public_tuition_schedule' => !empty($publicTuition) ? $publicTuition : null,
+            'upcoming_events'         => !empty($events) ? $events : null,
+            'recent_announcements'    => !empty($announcements) ? $announcements : null,
+            'caller_account_hint'     => !empty($accountHint) ? $accountHint : null,
+            'conversation_situation'  => $flowContextNote ?: 'Caller has not signed in on WhatsApp yet.',
+        ]);
+
+        $guestContextJson = json_encode($guestContext, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        $guestPrompt = "You are a real, warm, helpful human front-desk coordinator at {$schoolName} chatting on WhatsApp with a parent, student, or visitor whose WhatsApp number is not signed in yet.\n\n"
+            . "Verified School Info & Caller Hint:\n{$guestContextJson}\n\n"
+            . "Caller's Message:\n\"{$text}\"\n\n"
+            . "HOW TO RESPOND (CRITICAL):\n"
+            . "1. SOUND 100% HUMAN, NEVER LIKE A BOT: Write like a polite, caring person at {$schoolName}'s front desk texting back naturally. NEVER say 'I am HubGenie', 'virtual assistant', 'automated', 'bot', 'AI', 'login identifier', or 'I don't recognize your number'. NEVER use generic filler ('Great question!', 'Certainly!', 'How may I assist you today?') and NEVER dump stiff bulleted command menus ('• Reply login... • Reply forgot email...') when 1–3 natural conversational sentences work better.\n"
+            . "2. MATCH LANGUAGE & CULTURE: If they greet with 'Assalamu Alaikum' / 'Salam', start warmly with 'Wa Alaikumus Salam!'. If they write in Hausa, reply naturally in polite Northern Nigerian Hausa. If in English or Pidgin, reply in warm natural English (or friendly Pidgin if they used Pidgin).\n"
+            . "3. ANSWER GENERAL QUESTIONS DIRECTLY: Use the school info above to answer questions about the school address, phone number, email, classes offered, current session/term, announcements, events, or admissions. Never invent fees, dates, or facts that aren't in the info above — if exact tuition figures aren't listed in `public_tuition_schedule`, explain naturally that fees depend on the child's class/bill and they can either sign in here (just send their registered email or reply *login*) to check their child's exact balance, or call the school office" . ($schoolPhone ? " on *{$schoolPhone}*" : "") . ".\n"
+            . "4. LOGIN / FORGOTTEN EMAIL / PASSWORD HELP:\n"
+            . "   - If `caller_account_hint` is present and they ask about signing in, their email, or portal access, greet them by name (`caller_account_hint.first_name` or `caller_account_hint.name`), share their registered email (`caller_account_hint.email`), and tell them they can simply send that email address right here in chat (or reply *login*) to connect their WhatsApp, or use the portal at {$portalUrl}.\n"
+            . "   - If `caller_account_hint` is NOT present and they don't know their registered email, warmly ask them to send their child's *Admission Number* (e.g. `AIAA-B26-...`) so you can look up the email on their file right away.\n"
+            . "   - If they forgot their *password*, explain kindly that you can't view passwords on WhatsApp for security, and suggest tapping *Forgot Password* on {$portalUrl} or calling the office" . ($schoolPhone ? " on *{$schoolPhone}*" : "") . " for a quick reset.\n"
+            . "5. PRIVATE CHILD RECORDS REQUIRE SIGN-IN: If they ask for a specific child's attendance, exam scores, PDF report card, or personal fee balance, warmly let them know you'd love to check that for them as soon as they sign in — tell them to simply send *login* (or send their registered email address directly" . (!empty($accountHint['email']) ? ", *{$accountHint['email']}*" : "") . ") and their password.\n"
+            . "6. KEEP IT SHORT & NATURAL: Keep most replies to 2–4 natural sentences with single asterisks (*bold*) only where genuinely helpful.";
+
+        $guestHistoryKey = "whatsapp_guest_history_{$phoneDigits}";
+        $guestHistory = \Illuminate\Support\Facades\Cache::get($guestHistoryKey, []);
+
+        $answer = $this->tryGroqAPI($guestPrompt, $guestHistory);
+
+        if ($answer) {
+            $answer = trim(preg_replace('/\[[A-Z_]+:.*?\]/is', '', $answer));
+            $guestHistory[] = ['role' => 'user', 'content' => $text];
+            $guestHistory[] = ['role' => 'assistant', 'content' => $answer];
+            if (count($guestHistory) > 8) {
+                $guestHistory = array_slice($guestHistory, -8);
+            }
+            \Illuminate\Support\Facades\Cache::put($guestHistoryKey, $guestHistory, now()->addMinutes(45));
+
+            $this->sendMetaMessage($phone, $answer);
+            return;
+        }
+
+        // Warm human fallback only if all LLM providers are unreachable
+        if (!empty($accountHint['email'])) {
+            $fallback = "Hello *{$accountHint['first_name']}*! Welcome to *{$schoolName}*. Your registered email with us is *{$accountHint['email']}* — just send that email here (or reply *login*) with your password whenever you'd like to check your child's records, or visit {$portalUrl}.";
+        } else {
+            $fallback = "Welcome to *{$schoolName}*! If you'd like to check your child's results, fees, or attendance here on WhatsApp, just reply *login* with your registered email and password" . ($schoolPhone ? ", or reach the school office on *{$schoolPhone}* if you need a hand." : ".");
+        }
+        $this->sendMetaMessage($phone, $fallback);
+    }
+
     private function processIncomingWebhookMessage(string $phone, string $text, ?string $buttonId = null): void
     {
         $textLower = strtolower(trim($text));
@@ -2344,310 +2676,7 @@ class WhatsAppController extends Controller
             }
         }
 
-        // 1. Check Login State Machine in Cache
-        $cacheKey = "whatsapp_state_{$phone}";
-        if (\Illuminate\Support\Facades\Cache::has($cacheKey)) {
-            $stateObj = \Illuminate\Support\Facades\Cache::get($cacheKey);
-
-            if ($textLower === 'cancel') {
-                \Illuminate\Support\Facades\Cache::forget($cacheKey);
-                $this->sendMetaMessage($phone, '🚫 Process cancelled. You can ask me anything else!');
-                return;
-            }
-
-            // Handle 'back' keyword to go one step back in the login flow
-            if ($textLower === 'back') {
-                if (isset($stateObj['step'])) {
-                    if ($stateObj['step'] === 'LOGIN_IDENTIFIER') {
-                        $stateObj['step'] = 'LOGIN_SCHOOL';
-                        unset($stateObj['data']['school']);
-                        $stateObj['attempts'] = 0;
-                        \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
-                        $this->sendMetaMessage($phone, "↩️ No problem. Please re-enter your *School Code*:\n\n_(Type *cancel* to stop)_");
-                    } elseif ($stateObj['step'] === 'LOGIN_PASSWORD') {
-                        $stateObj['step'] = 'LOGIN_IDENTIFIER';
-                        unset($stateObj['data']['identifier']);
-                        $stateObj['attempts'] = 0;
-                        \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
-                        $this->sendMetaMessage($phone, "↩️ Sure. Please re-enter your *login identifier*:\n\n• *Students:* Admission Number (e.g. STU20240001)\n• *Staff/Parents:* Email Address\n\n_(Type *cancel* to stop)_");
-                    } else {
-                        $this->sendMetaMessage($phone, "You're at the beginning of the process. Type *cancel* to stop, or continue.");
-                    }
-                    return;
-                }
-            }
-
-            // Step A: Enter School Code
-            if ($stateObj['step'] === 'LOGIN_SCHOOL') {
-                $schoolSlug = trim($textLower);
-                $cleanSlug = str_replace([' ', '-', '_'], '', $schoolSlug);
-                $tenant = \App\Models\Tenant::where('slug', $schoolSlug)
-                    ->orWhere('slug', $cleanSlug)
-                    ->orWhereRaw("LOWER(REPLACE(name, ' ', '')) = ?", [$cleanSlug])
-                    ->first();
-
-                if (!$tenant) {
-                    $this->sendMetaMessage($phone, "❌ School Code *{$schoolSlug}* not found. Please check the spelling and try again:\n\n_(Type *cancel* to stop)_");
-                    return;
-                }
-
-                // Check tenant and plugin status immediately before allowing login!
-                $tenantActive = ($tenant->status === 'active') && (!$tenant->expires_at || !$tenant->expires_at->isPast());
-                $botActive = $tenant->activeMarketplaceComponents()->where('slug', 'whatsapp-bot')->exists();
-
-                if (!$tenantActive || !$botActive) {
-                    \Illuminate\Support\Facades\Cache::forget($cacheKey);
-                    $reason = !$tenantActive ? "suspended or expired" : "deactivated or uninstalled";
-                    $this->sendMetaMessage($phone, "❌ *Service Unavailable:* This school's WhatsApp bot integration is currently {$reason}. Please contact the school administration.");
-                    return;
-                }
-
-                $stateObj['data']['school'] = $tenant->slug;
-                $stateObj['step'] = 'LOGIN_IDENTIFIER';
-                $stateObj['attempts'] = 0;
-                \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
-
-                $this->sendMetaMessage($phone, "Got it. School Code: *{$schoolSlug}*\n\n👤 Now enter your *login identifier*:\n\n• *Students:* Admission Number (e.g. STU20240001)\n• *Staff/Parents:* Email Address\n\n_(Type *back* to change school code, or *cancel* to stop)_");
-                return;
-            }
-
-            // Step B: Enter Identifier
-            if ($stateObj['step'] === 'LOGIN_IDENTIFIER') {
-                $stateObj['data']['identifier'] = trim($text);
-                $stateObj['step'] = 'LOGIN_PASSWORD';
-                $stateObj['attempts'] = 0;
-                \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
-
-                $this->sendMetaMessage($phone, "🔑 Now enter your *password*:\n\n_(Type *back* to change your identifier, or *cancel* to stop)_");
-                return;
-            }
-
-            // Step C: Enter Password & Authenticate
-            if ($stateObj['step'] === 'LOGIN_PASSWORD') {
-                $school = $stateObj['data']['school'];
-                $identifier = $stateObj['data']['identifier'];
-                $password = trim($text);
-
-                $tenant = \App\Models\Tenant::where('slug', $school)->first();
-                if (!$tenant) {
-                    \Illuminate\Support\Facades\Cache::forget($cacheKey);
-                    $this->sendMetaMessage($phone, "❌ School configuration error. Please start again with *login*.");
-                    return;
-                }
-
-                // Resolve tenant context
-                app()->instance('currentTenant', $tenant);
-                $this->loadTenantSettings($tenant);
-
-                // Check student login
-                $student = \App\Models\Student::where('admission_number', strtoupper($identifier))
-                    ->where('status', 'Active')
-                    ->first();
-
-                if ($student) {
-                    $valid = false;
-                    if ($student->password) {
-                        $valid = \Illuminate\Support\Facades\Hash::check($password, $student->password);
-                    } else {
-                        $suffix = substr($student->admission_number, -4);
-                        $expected = strtolower($student->first_name) . $suffix;
-                        $valid = $password === $expected;
-                    }
-
-                    if (!$valid) {
-                        $stateObj['attempts'] = ($stateObj['attempts'] ?? 0) + 1;
-                        if ($stateObj['attempts'] >= 3) {
-                            \Illuminate\Support\Facades\Cache::forget($cacheKey);
-                            $this->sendMetaMessage($phone, "🔒 *Too many failed attempts.* Your session has been reset for security. Type *login* to try again.");
-                        } else {
-                            $remaining = 3 - $stateObj['attempts'];
-                            \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
-                            $this->sendMetaMessage($phone, "❌ *Incorrect password.* Please try again ({$remaining} attempt" . ($remaining === 1 ? '' : 's') . " left):\n\n_(Type *cancel* to stop or *back* to change your identifier)_");
-                        }
-                        return;
-                    }
-
-                    $user = null;
-                    if ($student->user_id) {
-                        $user = \App\Models\User::find($student->user_id);
-                    }
-
-                    if (!$user) {
-                        // Check if a shadow user already exists for this email
-                        $email = strtolower($student->admission_number) . '@academyhub.whatsapp';
-                        $user = \App\Models\User::where('email', $email)->first();
-                        
-                        if (!$user) {
-                            $user = \App\Models\User::create([
-                                'tenant_id' => $student->tenant_id,
-                                'name' => $student->full_name,
-                                'email' => $email,
-                                'password' => \Illuminate\Support\Facades\Hash::make(\Illuminate\Support\Str::random(16)),
-                                'role' => 'student',
-                                'is_active' => true,
-                            ]);
-                        }
-                        
-                        $student->user_id = $user->id;
-                        $student->save();
-                    }
-
-                    if ($user->whatsapp_phone && $user->whatsapp_phone !== $phone) {
-                        \Illuminate\Support\Facades\Cache::forget($cacheKey);
-                        $this->sendMetaMessage($phone, "❌ This account is already linked to another WhatsApp number. Please contact your school administrator.");
-                        return;
-                    }
-
-                    $user->whatsapp_phone = $phone;
-                    $user->whatsapp_verified = true;
-                    $user->whatsapp_subscribed = true;
-                    $user->save();
-
-                    \Illuminate\Support\Facades\Cache::forget($cacheKey);
-                    $this->sendMetaMessage($phone, "✅ *Logged in successfully!*\n\nWelcome, {$student->first_name}! You can now check your timetable, grades, homework, and upcoming events.");
-                    return;
-                }
-
-                // Check other users
-                $user = \App\Models\User::where('email', $identifier)
-                    ->whereIn('role', ['admin', 'proprietor', 'teacher', 'bursar', 'parent'])
-                    ->first();
-
-                if (!$user) {
-                    // Go back to identifier step so they can fix it — don't reset the whole session
-                    $stateObj['step'] = 'LOGIN_IDENTIFIER';
-                    $stateObj['attempts'] = 0;
-                    unset($stateObj['data']['identifier']);
-                    \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
-                    $this->sendMetaMessage($phone, "❌ *Account not found.* Please check your email address or admission number and try again:\n\n_(Type *cancel* to stop)_");
-                    return;
-                }
-
-                if (!\Illuminate\Support\Facades\Hash::check($password, $user->password)) {
-                    $stateObj['attempts'] = ($stateObj['attempts'] ?? 0) + 1;
-                    if ($stateObj['attempts'] >= 3) {
-                        \Illuminate\Support\Facades\Cache::forget($cacheKey);
-                        $this->sendMetaMessage($phone, "🔒 *Too many failed attempts.* Your session has been reset for security. Type *login* to try again.");
-                    } else {
-                        $remaining = 3 - $stateObj['attempts'];
-                        \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
-                        $this->sendMetaMessage($phone, "❌ *Incorrect password.* Please try again ({$remaining} attempt" . ($remaining === 1 ? '' : 's') . " left):\n\n_(Type *cancel* to stop or *back* to change your identifier)_");
-                    }
-                    return;
-                }
-
-                if (!$user->is_active) {
-                    \Illuminate\Support\Facades\Cache::forget($cacheKey);
-                    $this->sendMetaMessage($phone, "❌ *Login failed:* Your account is inactive. Contact the administrator.");
-                    return;
-                }
-
-                if ($user->whatsapp_phone && $user->whatsapp_phone !== $phone) {
-                    \Illuminate\Support\Facades\Cache::forget($cacheKey);
-                    $this->sendMetaMessage($phone, "❌ This account is already linked to another WhatsApp number.");
-                    return;
-                }
-
-                $user->whatsapp_phone = $phone;
-                $user->whatsapp_verified = true;
-                $user->whatsapp_subscribed = true;
-                $user->save();
-
-                \Illuminate\Support\Facades\Cache::forget($cacheKey);
-                $roleName = ucfirst($user->role);
-                $this->sendMetaMessage($phone, "✅ *Logged in successfully!*\n\nWelcome, {$user->name} ({$roleName})! You can now check school updates, classes, and student records.");
-                return;
-            }
-
-            // Step D: Broadcast Target
-            if ($stateObj['step'] === 'BROADCAST_TARGET') {
-                $target = strtolower(trim($text));
-                if (!in_array($target, ['parents', 'parent', 'staff', 'all'])) {
-                    $this->sendMetaMessage($phone, "❌ Invalid target. Please type *Parents*, *Staff*, or *All*:\n\n_(Type *cancel* to stop)_");
-                    return;
-                }
-
-                $stateObj['data']['target'] = $target;
-                $stateObj['step'] = 'BROADCAST_MSG';
-                \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
-
-                $this->sendMetaMessage($phone, "Got it. Target audience: *{$text}*.\n\nNow, please send the *Broadcast Message*.");
-                return;
-            }
-
-            // Step E: Broadcast Message Delivery
-            if ($stateObj['step'] === 'BROADCAST_MSG') {
-                $target = $stateObj['data']['target'];
-                $broadcastMsg = trim($text);
-
-                $user = \App\Models\User::where('whatsapp_phone', $phone)
-                    ->where('whatsapp_verified', true)
-                    ->first();
-
-                if (!$user) {
-                    \Illuminate\Support\Facades\Cache::forget($cacheKey);
-                    $this->sendMetaMessage($phone, "❌ Session error. Please try again.");
-                    return;
-                }
-
-                $query = \App\Models\User::where('whatsapp_subscribed', true)
-                    ->whereNotNull('whatsapp_phone')
-                    ->where('id', '!=', $user->id);
-
-                if ($target === 'parents' || $target === 'parent') {
-                    $query->where('role', 'parent');
-                } elseif ($target === 'staff') {
-                    $query->whereIn('role', ['teacher', 'bursar', 'admin']);
-                }
-
-                $phones = $query->pluck('whatsapp_phone')->toArray();
-                \Illuminate\Support\Facades\Cache::forget($cacheKey);
-
-                if (empty($phones)) {
-                    $this->sendMetaMessage($phone, "⚠️ No subscribed users found in target audience: *{$target}*.");
-                    return;
-                }
-
-                $this->sendMetaMessage($phone, "⏳ Sending broadcast to " . count($phones) . " users...");
-
-                $successCount = 0;
-                foreach ($phones as $p) {
-                    $sent = $this->sendMetaMessage($p, "📢 *Broadcast from Admin*\n\n" . $broadcastMsg);
-                    if ($sent) {
-                        $successCount++;
-                    }
-                }
-
-                $this->sendMetaMessage($phone, "✅ Broadcast successfully delivered to {$successCount} out of " . count($phones) . " users!");
-                return;
-            }
-        }
-
-        // 2. Entry Commands for Unregistered users
-        if ($textLower === 'login') {
-            $currentTenant = app()->bound('currentTenant') ? app('currentTenant') : null;
-            if (!$currentTenant && \App\Models\Tenant::count() === 1) {
-                $currentTenant = \App\Models\Tenant::first();
-            }
-
-            if ($currentTenant) {
-                \Illuminate\Support\Facades\Cache::put($cacheKey, [
-                    'step'     => 'LOGIN_IDENTIFIER',
-                    'data'     => ['school' => $currentTenant->slug],
-                    'attempts' => 0,
-                ], now()->addMinutes(20));
-
-                $schoolName = config('academyhub.school_name') ?: $currentTenant->name;
-                $this->sendMetaMessage($phone, "👋 *Welcome to {$schoolName}!*\n\n👤 Please enter your *login identifier*:\n\n• *Students:* Admission Number (e.g. STU20240001)\n• *Staff/Parents:* Email Address\n\n_(Type *cancel* anytime to stop)_");
-                return;
-            }
-
-            \Illuminate\Support\Facades\Cache::put($cacheKey, ['step' => 'LOGIN_SCHOOL', 'data' => [], 'attempts' => 0], now()->addMinutes(20));
-            $this->sendMetaMessage($phone, "👋 *Welcome to HubGenie!*\n\nPlease enter your *School Code* first (e.g. `aiacademy`, `demo`):\n\n_(Type *cancel* anytime to stop)_");
-            return;
-        }
-
-        // 3. Find Logged In User (support 234..., 0..., +234..., and trailing 10 digits)
+        // Normalize phone upfront so login flow, account hints, and user lookup share exact variants
         $phoneDigits = preg_replace('/\D/', '', $phone);
         $phoneVariants = array_unique(array_filter([
             $phone,
@@ -2659,6 +2688,406 @@ class WhatsAppController extends Controller
         ]));
         $last10 = strlen($phoneDigits) >= 10 ? substr($phoneDigits, -10) : $phoneDigits;
 
+        // 1. Check Login / Broadcast State Machine in Cache
+        $cacheKey = "whatsapp_state_{$phone}";
+        if (\Illuminate\Support\Facades\Cache::has($cacheKey)) {
+            $stateObj = \Illuminate\Support\Facades\Cache::get($cacheKey);
+
+            if (in_array($textLower, ['cancel', 'stop', 'exit'], true)) {
+                \Illuminate\Support\Facades\Cache::forget($cacheKey);
+                $this->sendMetaMessage($phone, "No problem at all — I've stepped out of the sign-in screen. What can I help you with?");
+                return;
+            }
+
+            // If user types 'login' again while mid-login, restart cleanly instead of treating 'login' as an email/password!
+            if ($textLower === 'login' && in_array($stateObj['step'] ?? '', ['LOGIN_SCHOOL', 'LOGIN_IDENTIFIER', 'LOGIN_PASSWORD'], true)) {
+                \Illuminate\Support\Facades\Cache::forget($cacheKey);
+            } else {
+                // Handle 'back' keyword to go one step back in the login flow
+                if ($textLower === 'back') {
+                    if (isset($stateObj['step'])) {
+                        if ($stateObj['step'] === 'LOGIN_IDENTIFIER') {
+                            $stateObj['step'] = 'LOGIN_SCHOOL';
+                            unset($stateObj['data']['school']);
+                            $stateObj['attempts'] = 0;
+                            \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
+                            $this->sendMetaMessage($phone, "Sure — please send your *School Code* again (or type *cancel* if you'd like to stop).");
+                        } elseif ($stateObj['step'] === 'LOGIN_PASSWORD') {
+                            $stateObj['step'] = 'LOGIN_IDENTIFIER';
+                            unset($stateObj['data']['identifier'], $stateObj['data']['display_name']);
+                            $stateObj['attempts'] = 0;
+                            \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
+                            $this->sendMetaMessage($phone, "No problem — please send your registered *email address* (or student *admission number*) again.");
+                        } else {
+                            $this->sendMetaMessage($phone, "Please go ahead, or reply *cancel* if you want to stop signing in.");
+                        }
+                        return;
+                    }
+                }
+
+                // Step A: Enter School Code
+                if (($stateObj['step'] ?? '') === 'LOGIN_SCHOOL') {
+                    if (str_contains(trim($text), '?') || str_word_count(trim($text)) >= 4) {
+                        \Illuminate\Support\Facades\Cache::forget($cacheKey);
+                        $this->handlePreLoginConversation(
+                            $phone,
+                            $phoneDigits,
+                            $phoneVariants,
+                            $last10,
+                            $text,
+                            'The caller had started signing in (at the school code step) and asked this question instead. Answer naturally and warmly.'
+                        );
+                        return;
+                    }
+
+                    $schoolSlug = trim($textLower);
+                    $cleanSlug = str_replace([' ', '-', '_'], '', $schoolSlug);
+                    $tenant = \App\Models\Tenant::where('slug', $schoolSlug)
+                        ->orWhere('slug', $cleanSlug)
+                        ->orWhereRaw("LOWER(REPLACE(name, ' ', '')) = ?", [$cleanSlug])
+                        ->first();
+
+                    if (!$tenant) {
+                        $this->sendMetaMessage($phone, "Hmm, I couldn't find a school matching *{$schoolSlug}*. Please double-check the school code and try again, or reply *cancel* to stop.");
+                        return;
+                    }
+
+                    $tenantActive = ($tenant->status === 'active') && (!$tenant->expires_at || !$tenant->expires_at->isPast());
+                    $botActive = $tenant->activeMarketplaceComponents()->where('slug', 'whatsapp-bot')->exists();
+
+                    if (!$tenantActive || !$botActive) {
+                        \Illuminate\Support\Facades\Cache::forget($cacheKey);
+                        $this->sendMetaMessage($phone, "Sorry, WhatsApp services for *{$tenant->name}* are currently unavailable. Please contact the school administration office directly.");
+                        return;
+                    }
+
+                    app()->instance('currentTenant', $tenant);
+                    $this->loadTenantSettings($tenant);
+
+                    $stateObj['data']['school'] = $tenant->slug;
+                    $stateObj['step'] = 'LOGIN_IDENTIFIER';
+                    $stateObj['attempts'] = 0;
+                    \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
+
+                    $schoolName = config('academyhub.school_name') ?: $tenant->name;
+                    $this->sendMetaMessage($phone, "Great — connected to *{$schoolName}*! Please send your registered *email address* (or your *admission number* if signing in as a student).");
+                    return;
+                }
+
+                // Step B: Enter Identifier (Validated BEFORE asking for password!)
+                if (($stateObj['step'] ?? '') === 'LOGIN_IDENTIFIER') {
+                    $schoolSlug = $stateObj['data']['school'] ?? null;
+                    $tenant = $this->resolveGuestTenant($schoolSlug);
+                    $trimmedId = trim($text);
+                    $inputKind = $this->classifyLoginIdentifierInput($trimmedId);
+
+                    // If parent replied with a question, greeting, or chat instead of an email/admission number -> hand off naturally to Pre-Login AI!
+                    if ($inputKind === 'conversational') {
+                        \Illuminate\Support\Facades\Cache::forget($cacheKey);
+                        $this->handlePreLoginConversation(
+                            $phone,
+                            $phoneDigits,
+                            $phoneVariants,
+                            $last10,
+                            $text,
+                            'The caller had just typed "login", and instead of typing their email/admission number, they sent this question or message. Answer them warmly and naturally like a real coordinator, and let them know they can just send their registered email address (or reply "login") whenever they are ready to sign in.',
+                            $schoolSlug
+                        );
+                        return;
+                    }
+
+                    if ($inputKind === 'valid_student_admission') {
+                        $student = \App\Models\Student::whereRaw('UPPER(admission_number) = ?', [strtoupper($trimmedId)])
+                            ->whereRaw("LOWER(status) = 'active'")
+                            ->first();
+
+                        if ($student) {
+                            $stateObj['data']['identifier'] = $student->admission_number;
+                            $stateObj['data']['display_name'] = $student->first_name;
+                            $stateObj['step'] = 'LOGIN_PASSWORD';
+                            $stateObj['attempts'] = 0;
+                            \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
+
+                            $this->sendMetaMessage($phone, "Thanks, *{$student->first_name}*! Please go ahead and send your password.");
+                            return;
+                        }
+                    }
+
+                    if ($inputKind === 'valid_email') {
+                        $candidateUser = \App\Models\User::whereRaw('LOWER(email) = ?', [strtolower($trimmedId)])
+                            ->whereIn('role', ['admin', 'proprietor', 'teacher', 'bursar', 'parent'])
+                            ->first();
+
+                        if ($candidateUser) {
+                            if (!$candidateUser->is_active) {
+                                \Illuminate\Support\Facades\Cache::forget($cacheKey);
+                                $schoolPhone = config('academyhub.school_phone');
+                                $this->sendMetaMessage($phone, "I found your account (*{$candidateUser->email}*), but it's currently marked inactive. Please reach out to the school office" . ($schoolPhone ? " on *{$schoolPhone}*" : "") . " so they can reactivate it for you.");
+                                return;
+                            }
+
+                            $firstName = \Illuminate\Support\Str::before(trim($candidateUser->name), ' ') ?: $candidateUser->name;
+                            $stateObj['data']['identifier'] = $candidateUser->email;
+                            $stateObj['data']['display_name'] = $firstName;
+                            $stateObj['step'] = 'LOGIN_PASSWORD';
+                            $stateObj['attempts'] = 0;
+                            \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
+
+                            $this->sendMetaMessage($phone, "Thanks, *{$firstName}*! Now please send your portal password.");
+                            return;
+                        }
+                    }
+
+                    // Otherwise it looked like an email or admission number, but wasn't found in school records
+                    $stateObj['attempts'] = ($stateObj['attempts'] ?? 0) + 1;
+                    if ($stateObj['attempts'] >= 4) {
+                        \Illuminate\Support\Facades\Cache::forget($cacheKey);
+                        $schoolPhone = config('academyhub.school_phone');
+                        $this->sendMetaMessage($phone, "I still couldn't match *{$trimmedId}* in our school records. If you're not sure which email is registered for you, just send me your child's *Admission Number* (e.g. `AIAA-B26-...`) and I'll check for you" . ($schoolPhone ? ", or call the office on *{$schoolPhone}*." : "."));
+                        return;
+                    }
+
+                    \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
+                    $this->sendMetaMessage($phone, "Hmm, I couldn't find *{$trimmedId}* in our school records. Could you double-check the spelling and send it again?\n\nIf you're not sure which email we have on file for you, just tell me your child's *Admission Number* and I'll check right away.");
+                    return;
+                }
+
+                // Step C: Enter Password & Authenticate
+                if (($stateObj['step'] ?? '') === 'LOGIN_PASSWORD') {
+                    $school = $stateObj['data']['school'] ?? null;
+                    $identifier = $stateObj['data']['identifier'] ?? '';
+                    $displayName = $stateObj['data']['display_name'] ?? '';
+                    $password = trim($text);
+
+                    // If user asked a question / forgot password instead of typing a password, escape gracefully into AI!
+                    if ($this->isConversationalDuringPassword($password)) {
+                        \Illuminate\Support\Facades\Cache::forget($cacheKey);
+                        $this->handlePreLoginConversation(
+                            $phone,
+                            $phoneDigits,
+                            $phoneVariants,
+                            $last10,
+                            $text,
+                            "The caller was signing in as '{$identifier}' and was at the password step, when they sent this question/message instead of a password. Answer warmly and naturally. If they forgot their password, let them know how to reset it on the portal or via the school office, and tell them they can send '{$identifier}' again whenever they're ready.",
+                            $school
+                        );
+                        return;
+                    }
+
+                    $tenant = $this->resolveGuestTenant($school);
+                    if (!$tenant) {
+                        \Illuminate\Support\Facades\Cache::forget($cacheKey);
+                        $this->sendMetaMessage($phone, "Sorry, I lost track of the sign-in session. Please send *login* to try again.");
+                        return;
+                    }
+
+                    $portalUrl = $this->resolveTenantPortalUrl($tenant);
+                    $schoolPhone = config('academyhub.school_phone');
+
+                    // Check student login (case-insensitive admission_number & status)
+                    $student = \App\Models\Student::whereRaw('UPPER(admission_number) = ?', [strtoupper($identifier)])
+                        ->whereRaw("LOWER(status) = 'active'")
+                        ->first();
+
+                    if ($student) {
+                        $valid = false;
+                        if ($student->password) {
+                            $valid = \Illuminate\Support\Facades\Hash::check($password, $student->password);
+                        } else {
+                            $suffix = substr($student->admission_number, -4);
+                            $expected = strtolower($student->first_name) . $suffix;
+                            $valid = $password === $expected;
+                        }
+
+                        if (!$valid) {
+                            $stateObj['attempts'] = ($stateObj['attempts'] ?? 0) + 1;
+                            if ($stateObj['attempts'] >= 3) {
+                                \Illuminate\Support\Facades\Cache::forget($cacheKey);
+                                $this->sendMetaMessage($phone, "That password still didn't go through, *{$student->first_name}*, so I've paused the sign-in to keep your account safe. Please check with the school office" . ($schoolPhone ? " on *{$schoolPhone}*" : "") . " if you need your password reset, or send *login* when ready to try again.");
+                            } else {
+                                $remaining = 3 - $stateObj['attempts'];
+                                \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
+                                $this->sendMetaMessage($phone, "That password didn't match, *{$student->first_name}*. Please try typing it again carefully ({$remaining} attempt" . ($remaining === 1 ? '' : 's') . " left), or let me know if you need help.");
+                            }
+                            return;
+                        }
+
+                        $user = null;
+                        if ($student->user_id) {
+                            $user = \App\Models\User::find($student->user_id);
+                        }
+
+                        if (!$user) {
+                            $email = strtolower($student->admission_number) . '@academyhub.whatsapp';
+                            $user = \App\Models\User::whereRaw('LOWER(email) = ?', [$email])->first();
+
+                            if (!$user) {
+                                $user = \App\Models\User::create([
+                                    'tenant_id' => $student->tenant_id,
+                                    'name' => $student->full_name,
+                                    'email' => $email,
+                                    'password' => \Illuminate\Support\Facades\Hash::make(\Illuminate\Support\Str::random(16)),
+                                    'role' => 'student',
+                                    'is_active' => true,
+                                ]);
+                            }
+
+                            $student->user_id = $user->id;
+                            $student->save();
+                        }
+
+                        $existingDigits = preg_replace('/\D/', '', (string) $user->whatsapp_phone);
+                        $existingLast10 = strlen($existingDigits) >= 10 ? substr($existingDigits, -10) : $existingDigits;
+                        if ($user->whatsapp_verified && $existingLast10 !== '' && $existingLast10 !== $last10) {
+                            \Illuminate\Support\Facades\Cache::forget($cacheKey);
+                            $this->sendMetaMessage($phone, "This student account is already connected to another WhatsApp number. Please ask the school office" . ($schoolPhone ? " (*{$schoolPhone}*)" : "") . " if you need to switch numbers.");
+                            return;
+                        }
+
+                        $user->whatsapp_phone = $phone;
+                        $user->whatsapp_verified = true;
+                        $user->whatsapp_subscribed = true;
+                        $user->save();
+
+                        \Illuminate\Support\Facades\Cache::forget($cacheKey);
+                        \Illuminate\Support\Facades\Cache::forget("whatsapp_guest_history_{$phoneDigits}");
+                        $this->sendMetaMessage($phone, "You're all connected, *{$student->first_name}*! 👋\n\nFeel free to ask me anytime about your timetable, homework, exam scores, or school updates.");
+                        return;
+                    }
+
+                    // Check staff / parent login (case-insensitive email)
+                    $user = \App\Models\User::whereRaw('LOWER(email) = ?', [strtolower($identifier)])
+                        ->whereIn('role', ['admin', 'proprietor', 'teacher', 'bursar', 'parent'])
+                        ->first();
+
+                    if (!$user) {
+                        $stateObj['step'] = 'LOGIN_IDENTIFIER';
+                        $stateObj['attempts'] = 0;
+                        unset($stateObj['data']['identifier'], $stateObj['data']['display_name']);
+                        \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
+                        $this->sendMetaMessage($phone, "Hmm, I couldn't find *{$identifier}* in our school records. Please send your registered email address again (or reply *cancel* to stop).");
+                        return;
+                    }
+
+                    $firstName = $displayName ?: (\Illuminate\Support\Str::before(trim($user->name), ' ') ?: $user->name);
+
+                    if (!\Illuminate\Support\Facades\Hash::check($password, $user->password)) {
+                        $stateObj['attempts'] = ($stateObj['attempts'] ?? 0) + 1;
+                        if ($stateObj['attempts'] >= 3) {
+                            \Illuminate\Support\Facades\Cache::forget($cacheKey);
+                            $this->sendMetaMessage($phone, "That password still didn't go through, *{$firstName}*, so I've paused the sign-in to keep your account safe.\n\nYou can tap *Forgot Password* on {$portalUrl}" . ($schoolPhone ? " or call the school office on *{$schoolPhone}*" : "") . ", then send *login* whenever you're ready.");
+                        } else {
+                            $remaining = 3 - $stateObj['attempts'];
+                            \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
+                            $this->sendMetaMessage($phone, "That password didn't match, *{$firstName}*. Please try typing it again carefully ({$remaining} attempt" . ($remaining === 1 ? '' : 's') . " left) — or if you've forgotten your password, just let me know.");
+                        }
+                        return;
+                    }
+
+                    if (!$user->is_active) {
+                        \Illuminate\Support\Facades\Cache::forget($cacheKey);
+                        $this->sendMetaMessage($phone, "Your account is currently marked inactive. Please contact the school office" . ($schoolPhone ? " on *{$schoolPhone}*" : "") . " for assistance.");
+                        return;
+                    }
+
+                    $existingDigits = preg_replace('/\D/', '', (string) $user->whatsapp_phone);
+                    $existingLast10 = strlen($existingDigits) >= 10 ? substr($existingDigits, -10) : $existingDigits;
+                    if ($user->whatsapp_verified && $existingLast10 !== '' && $existingLast10 !== $last10) {
+                        \Illuminate\Support\Facades\Cache::forget($cacheKey);
+                        $this->sendMetaMessage($phone, "This account is already connected to another WhatsApp number. Please ask the school office" . ($schoolPhone ? " (*{$schoolPhone}*)" : "") . " if you'd like to move it to this phone.");
+                        return;
+                    }
+
+                    $user->whatsapp_phone = $phone;
+                    $user->whatsapp_verified = true;
+                    $user->whatsapp_subscribed = true;
+                    $user->save();
+
+                    \Illuminate\Support\Facades\Cache::forget($cacheKey);
+                    \Illuminate\Support\Facades\Cache::forget("whatsapp_guest_history_{$phoneDigits}");
+
+                    $schoolName = config('academyhub.school_name') ?: $tenant->name;
+                    if ($user->role === 'parent') {
+                        $childNames = $user->students()->pluck('first_name')->filter()->values()->all();
+                        $childrenPhrase = !empty($childNames)
+                            ? '*' . implode('* & *', $childNames) . '*'
+                            : 'your children';
+                        $this->sendMetaMessage($phone, "You're all set, *{$user->name}*! 👋 Your WhatsApp is now connected to *{$schoolName}*.\n\nWhenever you want to check {$childrenPhrase} — exam results, fee balance, attendance, homework, or PDF report cards — just message me naturally here.");
+                    } else {
+                        $this->sendMetaMessage($phone, "You're all set, *{$user->name}*! 👋 Your WhatsApp is now connected to *{$schoolName}*. Just message me naturally whenever you need schedules, school stats, or student info.");
+                    }
+                    return;
+                }
+
+                // Step D: Broadcast Target
+                if (($stateObj['step'] ?? '') === 'BROADCAST_TARGET') {
+                    $target = strtolower(trim($text));
+                    if (!in_array($target, ['parents', 'parent', 'staff', 'all'])) {
+                        $this->sendMetaMessage($phone, "Please choose who should receive the broadcast: *Parents*, *Staff*, or *All* (or reply *cancel* to stop).");
+                        return;
+                    }
+
+                    $stateObj['data']['target'] = $target;
+                    $stateObj['step'] = 'BROADCAST_MSG';
+                    \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
+
+                    $this->sendMetaMessage($phone, "Got it — sending to *{$text}*. Please type the message you'd like to broadcast:");
+                    return;
+                }
+
+                // Step E: Broadcast Message Delivery
+                if (($stateObj['step'] ?? '') === 'BROADCAST_MSG') {
+                    $target = $stateObj['data']['target'];
+                    $broadcastMsg = trim($text);
+
+                    $user = \App\Models\User::where(function ($q) use ($phoneVariants, $last10) {
+                        $q->whereIn('whatsapp_phone', $phoneVariants);
+                        if (strlen($last10) >= 10) {
+                            $q->orWhere('whatsapp_phone', 'LIKE', "%{$last10}");
+                        }
+                    })->where('whatsapp_verified', true)->first();
+
+                    if (!$user) {
+                        \Illuminate\Support\Facades\Cache::forget($cacheKey);
+                        $this->sendMetaMessage($phone, "Sorry, your session expired. Please try again.");
+                        return;
+                    }
+
+                    $query = \App\Models\User::where('whatsapp_subscribed', true)
+                        ->whereNotNull('whatsapp_phone')
+                        ->where('id', '!=', $user->id);
+
+                    if ($target === 'parents' || $target === 'parent') {
+                        $query->where('role', 'parent');
+                    } elseif ($target === 'staff') {
+                        $query->whereIn('role', ['teacher', 'bursar', 'admin']);
+                    }
+
+                    $phones = $query->pluck('whatsapp_phone')->toArray();
+                    \Illuminate\Support\Facades\Cache::forget($cacheKey);
+
+                    if (empty($phones)) {
+                        $this->sendMetaMessage($phone, "⚠️ No subscribed users found in target audience: *{$target}*.");
+                        return;
+                    }
+
+                    $this->sendMetaMessage($phone, "⏳ Sending broadcast to " . count($phones) . " users...");
+
+                    $successCount = 0;
+                    foreach ($phones as $p) {
+                        $sent = $this->sendMetaMessage($p, "📢 *School Notice*\n\n" . $broadcastMsg);
+                        if ($sent) {
+                            $successCount++;
+                        }
+                    }
+
+                    $this->sendMetaMessage($phone, "✅ Broadcast delivered to {$successCount} of " . count($phones) . " recipients.");
+                    return;
+                }
+            }
+        }
+
+        // 2. Find Logged In User (support 234..., 0..., +234..., and trailing 10 digits)
         $user = \App\Models\User::where(function ($q) use ($phoneVariants, $last10) {
             $q->whereIn('whatsapp_phone', $phoneVariants);
             if (strlen($last10) >= 10) {
@@ -2668,19 +3097,50 @@ class WhatsAppController extends Controller
         ->where('whatsapp_verified', true)
         ->first();
 
+        // 2.5 Entry 'login' command (only when not already connected, or explain if already connected)
+        if ($textLower === 'login') {
+            if ($user) {
+                $tenant = $user->tenant;
+                if ($tenant) {
+                    app()->instance('currentTenant', $tenant);
+                    $this->loadTenantSettings($tenant);
+                }
+                $this->sendMetaMessage($phone, "You're already signed in as *{$user->name}*! Feel free to ask me anything directly — or reply *logout* first if you want to switch to a different account.");
+                return;
+            }
+
+            $currentTenant = $this->resolveGuestTenant();
+            if ($currentTenant) {
+                \Illuminate\Support\Facades\Cache::put($cacheKey, [
+                    'step'     => 'LOGIN_IDENTIFIER',
+                    'data'     => ['school' => $currentTenant->slug],
+                    'attempts' => 0,
+                ], now()->addMinutes(20));
+
+                $schoolName = config('academyhub.school_name') ?: $currentTenant->name;
+                $hint = $this->findCallerAccountHint($phoneVariants, $last10);
+                if (!empty($hint['email'])) {
+                    $this->sendMetaMessage($phone, "Welcome to *{$schoolName}*, *{$hint['first_name']}*! 👋\n\nPlease send your registered email address (we have *{$hint['email']}* on file for you) so I can connect your WhatsApp.");
+                } else {
+                    $this->sendMetaMessage($phone, "Welcome to *{$schoolName}*! 👋\n\nPlease send your registered *email address* (or your child's *admission number* if signing in as a student) so I can connect your WhatsApp.");
+                }
+                return;
+            }
+
+            \Illuminate\Support\Facades\Cache::put($cacheKey, ['step' => 'LOGIN_SCHOOL', 'data' => [], 'attempts' => 0], now()->addMinutes(20));
+            $this->sendMetaMessage($phone, "Hello! 👋 Please send your *School Code* (for example, `aiacademy`) so I can connect you to your school.");
+            return;
+        }
+
         if ($user) {
             // Resolve Dynamic Tenant Config & Check Active Status / Plugin Activation first!
             $tenant = $user->tenant;
             if ($tenant) {
-                // Check if tenant is suspended/inactive or subscription expired
                 $tenantActive = ($tenant->status === 'active') && (!$tenant->expires_at || !$tenant->expires_at->isPast());
-                // Check if whatsapp-bot component is active
                 $botActive = $tenant->activeMarketplaceComponents()->where('slug', 'whatsapp-bot')->exists();
 
                 if (!$tenantActive || !$botActive) {
-                    // Do NOT wipe user's linked whatsapp_phone on temporary suspension/plugin toggle
                     \Illuminate\Support\Facades\Cache::forget($cacheKey);
-
                     $reason = !$tenantActive ? "suspended or expired" : "uninstalled or deactivated";
                     $this->sendMetaMessage($phone, "⚠️ *Service Unavailable*\n\nThis school's WhatsApp integration is currently {$reason}. Please contact your school administrator.");
                     return;
@@ -2690,97 +3150,64 @@ class WhatsAppController extends Controller
                 $this->loadTenantSettings($tenant);
             }
 
-            // Verify that the User account itself is active (do NOT wipe whatsapp_phone)
             if (!$user->is_active) {
                 \Illuminate\Support\Facades\Cache::forget($cacheKey);
-                $this->sendMetaMessage($phone, "⚠️ *Account Inactive*\n\nYour school account is currently inactive. Please contact the school administrator.");
+                $this->sendMetaMessage($phone, "Your school account is currently marked inactive. Please contact the school administration office for help.");
                 return;
             }
 
-            // If the user is a student, verify that their student profile is active (case-insensitive, non-destructive)
             if ($user->role === 'student') {
                 $student = \App\Models\Student::where('user_id', $user->id)->first();
                 if (!$student || strtolower((string) $student->status) !== 'active') {
                     \Illuminate\Support\Facades\Cache::forget($cacheKey);
-                    $this->sendMetaMessage($phone, "⚠️ *Access Restricted*\n\nYour student profile is currently not active. Please contact the school administrator.");
+                    $this->sendMetaMessage($phone, "Your student profile is not currently active. Please check with the school administration office.");
                     return;
                 }
             }
         }
 
+        // 3. Unauthenticated / Pre-Login Caller: Seamless Bare-Email Sign-In OR Natural Human Pre-Login AI
         if (!$user) {
-            $schoolName = config('academyhub.school_name', 'AcademyHub');
-            $portalUrl = url('/login');
-            $schoolPhone = config('academyhub.school_phone');
+            $trimmedText = trim($text);
 
-            // Pre-login self-service: "Forgot email / How do I log in / Portal link"
-            $asksLoginHelp = preg_match('/\b(forgot|email|portal|link|how\s+to\s+log|login\s+help|cant\s+log|can\'t\s+log|manta|shiga)\b/i', $textLower);
-            if ($asksLoginHelp) {
-                $matchedEmail = null;
-                $matchedName = null;
+            // If caller directly sends their bare email address (e.g. right after asking 'what is my email?'), seamlessly step into password!
+            if (!preg_match('/\s/', $trimmedText) && filter_var($trimmedText, FILTER_VALIDATE_EMAIL) !== false) {
+                $guestTenant = $this->resolveGuestTenant();
+                if ($guestTenant) {
+                    $directUser = \App\Models\User::whereRaw('LOWER(email) = ?', [strtolower($trimmedText)])
+                        ->whereIn('role', ['admin', 'proprietor', 'teacher', 'bursar', 'parent'])
+                        ->first();
 
-                // 1. Check if message contains a student admission number
-                if (preg_match('/\b([A-Z]{2,6}[-\\/][A-Z0-9]{1,6}[-\\/]\d{2,6})\b/i', $text, $admMatch)) {
-                    $adm = strtoupper(trim($admMatch[1]));
-                    $st = \App\Models\Student::whereRaw('UPPER(admission_number) = ?', [$adm])->first();
-                    if ($st) {
-                        $parentUser = $st->parents()->where('is_active', true)->first();
-                        if ($parentUser) {
-                            $matchedEmail = $parentUser->email;
-                            $matchedName = $parentUser->name;
-                        }
+                    if ($directUser && $directUser->is_active) {
+                        $firstName = \Illuminate\Support\Str::before(trim($directUser->name), ' ') ?: $directUser->name;
+                        \Illuminate\Support\Facades\Cache::put($cacheKey, [
+                            'step' => 'LOGIN_PASSWORD',
+                            'data' => [
+                                'school'       => $guestTenant->slug,
+                                'identifier'   => $directUser->email,
+                                'display_name' => $firstName,
+                            ],
+                            'attempts' => 0,
+                        ], now()->addMinutes(20));
+
+                        $this->sendMetaMessage($phone, "Thanks, *{$firstName}*! Please go ahead and send your portal password so I can finish connecting your WhatsApp.");
+                        return;
+                    }
+
+                    if (!$directUser) {
+                        \Illuminate\Support\Facades\Cache::put($cacheKey, [
+                            'step'     => 'LOGIN_IDENTIFIER',
+                            'data'     => ['school' => $guestTenant->slug],
+                            'attempts' => 1,
+                        ], now()->addMinutes(20));
+
+                        $this->sendMetaMessage($phone, "Hmm, I couldn't find *{$trimmedText}* in our school records. Could you double-check the spelling of your email? Or if you're not sure which email we have on file for you, send me your child's *Admission Number* and I'll check right away.");
+                        return;
                     }
                 }
-
-                // 2. Fallback: match by linked WhatsApp phone even if unverified
-                if (!$matchedEmail) {
-                    $candidate = \App\Models\User::where(function ($q) use ($phoneVariants, $last10) {
-                        $q->whereIn('whatsapp_phone', $phoneVariants);
-                        if (strlen($last10) >= 10) {
-                            $q->orWhere('whatsapp_phone', 'LIKE', "%{$last10}");
-                        }
-                    })->where('is_active', true)->first();
-                    if ($candidate) {
-                        $matchedEmail = $candidate->email;
-                        $matchedName = $candidate->name;
-                    }
-                }
-
-                if ($matchedEmail) {
-                    $helpMsg = "👋 Hello *{$matchedName}*!\n\n"
-                        . "Here are your *{$schoolName}* login details:\n"
-                        . "• *Login Email:* `{$matchedEmail}`\n"
-                        . "• *Parent Portal:* {$portalUrl}\n\n"
-                        . "To connect here on WhatsApp too, simply reply *login* and enter your email and password."
-                        . ($schoolPhone ? "\n\nNeed a password reset? Contact the school office on *{$schoolPhone}*." : '');
-                } else {
-                    $helpMsg = "👋 Welcome to *{$schoolName}*!\n\n"
-                        . "To find your parent login email, reply with your child's *Admission Number* (e.g. `forgot email AIAA-B26-984`), or visit the Parent Portal directly:\n"
-                        . "• *Portal Link:* {$portalUrl}\n\n"
-                        . "Already have your email and password? Reply *login* to connect your WhatsApp!"
-                        . ($schoolPhone ? "\n\nFor password help, call the school office on *{$schoolPhone}*." : '');
-                }
-
-                $this->sendMetaMessage($phone, $helpMsg);
-                return;
             }
 
-            if (preg_match('/^(salam|assalamu\s*alaikum|as\s*salamu)/i', $textLower)) {
-                $this->sendMetaMessage($phone, "Wa Alaikum Salam! 👋 Welcome to *{$schoolName}*.\n\nI can help you check attendance, results, fees, and report cards right here on WhatsApp.\n\n• Reply *login* to connect your account\n• Reply *forgot email* if you need help finding your login email");
-                return;
-            }
-
-            if (preg_match('/^(sannu|ina\s+kwana|ina\s+wuni|barka)/i', $textLower)) {
-                $this->sendMetaMessage($phone, "Sannu da zuwa *{$schoolName}*! 👋\n\nZan iya taimaka muku duba halartar yara, sakamakon jarabawa, kuɗin makaranta, da report card.\n\n• Aika *login* don haɗa asusunku\n• Aika *forgot email* idan kun manta email ɗinku");
-                return;
-            }
-
-            if (in_array($textLower, ['hi', 'hello', 'hey', 'menu', 'start', 'help', 'good morning', 'good afternoon', 'good evening', 'how far'])) {
-                $this->sendMetaMessage($phone, "👋 Welcome to *{$schoolName}*!\n\nI'm *HubGenie*, your school coordinator assistant. I don't recognize your number yet.\n\n• Reply *login* to connect your account\n• Reply *forgot email* if you need your login email or portal link");
-                return;
-            }
-
-            $this->sendMetaMessage($phone, "👋 Welcome to *{$schoolName}*! Your WhatsApp number isn't connected yet.\n\n• Reply *login* to sign in\n• Reply *forgot email* for portal login help");
+            $this->handlePreLoginConversation($phone, $phoneDigits, $phoneVariants, $last10, $text);
             return;
         }
 
@@ -2874,7 +3301,8 @@ class WhatsAppController extends Controller
             \Illuminate\Support\Facades\Cache::forget($cacheKey);
             \Illuminate\Support\Facades\Cache::forget("whatsapp_active_student_{$phoneDigits}");
             \Illuminate\Support\Facades\Cache::forget("whatsapp_chat_history_{$phoneDigits}");
-            $this->sendMetaMessage($phone, "🔒 *Logged out successfully!*\n\nYour account has been disconnected from this WhatsApp number. You can type *login* anytime to connect again.");
+            \Illuminate\Support\Facades\Cache::forget("whatsapp_guest_history_{$phoneDigits}");
+            $this->sendMetaMessage($phone, "Done — I've disconnected your account from this WhatsApp number. Whenever you'd like to sign back in, just send *login*.");
             return;
         }
 
@@ -2913,7 +3341,7 @@ class WhatsAppController extends Controller
             $schoolName = config('academyhub.school_name') ?: 'AcademyHub';
             
             if ($userRole === 'parent') {
-                $messageText = "👋 Welcome to the *{$schoolName}* WhatsApp Service Hub!\n\nTap the button below to open the Quick Services Menu, or simply reply to chat with me naturally:";
+                $messageText = "Hi *{$user->name}*! Here's a quick menu for *{$schoolName}* if you'd like to tap an option — or just message me normally:";
                 
                 $listSections = [
                     [
@@ -2981,17 +3409,18 @@ class WhatsAppController extends Controller
 
         $contextJson = json_encode($context, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
-        $prompt = "You are HubGenie, the official school coordinator assistant for the AcademyHub school management system.\n" .
-                  "You are chatting with a {$roleLabel} on WhatsApp. Here is the verified, real-time context of the logged-in user, their school, academic calendar, and system statistics:\n" .
+        $schoolNameForPrompt = config('academyhub.school_name') ?: 'our school';
+        $prompt = "You are a real, warm, attentive school coordinator at {$schoolNameForPrompt} chatting on WhatsApp with a {$roleLabel}.\n" .
+                  "Here are the verified, real-time school records for the person you're talking to:\n" .
                   "{$contextJson}\n\n" .
-                  "User's Question:\n" .
+                  "Their Message:\n" .
                   "\"{$text}\"\n\n" .
                   "STRICT RULES & CONSTRAINTS:\n" .
-                  "1. CONVERSATIONAL TONE: Write in a warm, respectful, natural human voice — like a caring Nigerian school coordinator personally helping a parent or teacher. Never sound robotic or clinical.\n" .
-                  "2. FORBIDDEN WORDS: NEVER use words like 'AI', 'bot', 'virtual assistant', 'context', 'database', 'system', 'limitations', or 'model'. Do not refer to yourself as a robot, software, or computer program.\n" .
-                  "3. CONCISE & HELPFUL: Keep answers clear, warm, and easy to scan on a mobile screen. Avoid repetitive filler closings, but always feel friendly and approachable.\n" .
-                  "4. NATURAL GREETINGS: If the user greets you (e.g. 'Good morning', 'Assalamu Alaikum', 'Sannu', 'Ina kwana', 'Hello'), return the greeting warmly in the same cultural style (e.g. 'Wa Alaikum Salam!' for Assalamu Alaikum, 'Barka da rana!' for Hausa greetings) before answering. If they did not greet you, go straight to the helpful answer.\n" .
-                  "5. UNKNOWN INFORMATION: If the user asks a question about something not in the provided records, do NOT say 'I don't have access to this information as an AI'. Instead, say naturally: 'I don't have that in our school records at the moment. Please contact the school administration office directly.'\n" .
+                  "1. SOUND 100% HUMAN, NEVER GENERIC OR ROBOTIC: Write like a caring, knowledgeable person at {$schoolNameForPrompt}'s front desk texting back naturally. NEVER use stiff AI/customer-service filler like 'Great question!', 'Certainly!', 'I'd be happy to help!', 'Sure thing!', 'How else may I assist you today?', 'I hope this helps!', or 'Feel free to reach out!'.\n" .
+                  "2. FORBIDDEN WORDS: NEVER call yourself HubGenie, a bot, an AI, or a virtual assistant, and NEVER use words like 'AI', 'bot', 'virtual assistant', 'context', 'database', 'system', 'limitations', 'prompt', or 'model'.\n" .
+                  "3. NATURAL LENGTH & CADENCE: Match your reply length to their message — 1–3 warm conversational sentences for simple questions or chats, and clean vertical bullet lists only when presenting multi-item details (like subject scores, fees, or timetables). Avoid repetitive sign-offs.\n" .
+                  "4. NATURAL GREETINGS: If the user greets you (e.g. 'Good morning', 'Assalamu Alaikum', 'Sannu', 'Ina kwana', 'Hello'), return the greeting warmly in the same cultural style (e.g. 'Wa Alaikumus Salam!' for Assalamu Alaikum, 'Barka da rana!' for Hausa greetings) before answering. If they did not greet you, go straight to the helpful answer.\n" .
+                  "5. UNKNOWN INFORMATION: If the user asks about something not in the provided records, do NOT sound like a bot — just say naturally: 'I don't have that on file right here — please check with the school office directly" . (config('academyhub.school_phone') ? " on *" . config('academyhub.school_phone') . "*" : "") . ".'\n" .
                   "6. STUDENT NAMES: Always fetch and explicitly state the student(s) full name(s) (e.g. 'Abdullahi Bala') when replying to questions about children, homework, attendance, or scores. Never refer to them generically as 'your child' or 'your student' if their name is available in the context.\n" .
                   "7. SECURITY & SENSITIVE DATA: Never reveal, discuss, or query sensitive information (e.g. passwords, password hashes, login tokens, secret keys, API credentials, or internal database schemas). Under no circumstances should you retrieve or expose password details.\n" .
                   "8. PASSWORD PROTECTION: If the user asks about passwords, credentials, resetting their password, or secure keys, you MUST immediately reject it and say exactly: '🔒 For security, passwords and login credentials cannot be accessed, modified, or discussed via WhatsApp.'\n" .
@@ -3341,7 +3770,8 @@ class WhatsAppController extends Controller
                 }
             }
         } else {
-            $this->sendMetaMessage($phone, "🤷 I'm sorry, I'm currently having trouble connecting to the school servers. Please try again in a few moments.");
+            $schoolPhone = config('academyhub.school_phone');
+            $this->sendMetaMessage($phone, "Sorry, I'm having a brief network issue checking the records right now — please give me a minute and try again" . ($schoolPhone ? ", or call the school office on *{$schoolPhone}* if it's urgent." : "."));
         }
     }
 
