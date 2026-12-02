@@ -260,6 +260,8 @@ class WhatsAppController extends Controller
     /**
      * Format student scores strictly exposing only published/released components
      * for the student's class & section so HubGenie never leaks draft scores.
+     * Automatically detects CA-only terms (when all exams are still 0) so students
+     * are never graded out of 100 as E/F before exams are taken.
      */
     private function formatVisibleScoresForStudent(\App\Models\Student $student, $scores): array
     {
@@ -267,6 +269,23 @@ class WhatsAppController extends Controller
         $ca1Max  = max(0, (int) config('academyhub.results_ca1_max', 20));
         $ca2Max  = max(0, (int) config('academyhub.results_ca2_max', 20));
         $examMax = max(0, (int) config('academyhub.results_exam_max', 60));
+
+        // Detect per (term|session) whether ANY subject has a non-zero exam score
+        $termHasExam = [];
+        foreach ($scores as $score) {
+            $term = (int) ($score->term ?? 0);
+            $sess = (string) ($score->session ?? '');
+            if ($term <= 0 || $sess === '') {
+                continue;
+            }
+            $tk = "{$term}|{$sess}";
+            if (! isset($termHasExam[$tk])) {
+                $termHasExam[$tk] = false;
+            }
+            if ((int) ($score->exam ?? 0) > 0) {
+                $termHasExam[$tk] = true;
+            }
+        }
 
         $stateCache = [];
         $result = [];
@@ -289,32 +308,72 @@ class WhatsAppController extends Controller
                 continue;
             }
 
-            $isFull = $state['full'] || ($state['ca1'] && $state['ca2'] && $state['exam']);
+            $tk = "{$term}|{$sess}";
+            $examsRecorded = (bool) ($termHasExam[$tk] ?? false);
+            $showExam = $state['exam'] && $examsRecorded;
+            $isFull = ($state['full'] || ($state['ca1'] && $state['ca2'] && $state['exam'])) && $examsRecorded;
+
             $ca1  = $state['ca1'] ? (int) $score->ca1 : null;
             $ca2  = $state['ca2'] ? (int) $score->ca2 : null;
-            $exam = $state['exam'] ? (int) $score->exam : null;
+            $exam = $showExam ? (int) $score->exam : null;
             $visibleTotal = ($ca1 ?? 0) + ($ca2 ?? 0) + ($exam ?? 0);
             $visibleMax = max(1,
                 ($state['ca1'] ? $ca1Max : 0) +
                 ($state['ca2'] ? $ca2Max : 0) +
-                ($state['exam'] ? $examMax : 0)
+                ($showExam ? $examMax : 0)
             );
+            $pct = round(($visibleTotal / $visibleMax) * 100, 1);
 
             $result[] = [
                 'subject'      => $score->subject?->name,
                 'ca1_score'    => $ca1,
+                'ca1_max'      => $state['ca1'] ? $ca1Max : null,
                 'ca2_score'    => $ca2,
+                'ca2_max'      => $state['ca2'] ? $ca2Max : null,
                 'exam_score'   => $exam,
+                'exam_max'     => $showExam ? $examMax : null,
                 'total_score'  => $visibleTotal,
                 'max_score'    => $visibleMax,
-                'grade'        => $isFull ? ($score->grade ?: 'N/A') : 'Pending (Partial Release)',
-                'release_mode' => $isFull ? 'full' : 'partial',
+                'percentage'   => $pct,
+                'grade'        => $isFull ? ($score->grade ?: 'N/A') : 'CA Only (Exams Pending)',
+                'release_mode' => $isFull ? 'full' : ($state['ca1'] || $state['ca2'] ? 'ca_only' : 'partial'),
                 'term'         => $term,
                 'session'      => $sess,
             ];
         }
 
         return $result;
+    }
+
+    private function resolveStudentPhotoPath(\App\Models\Student $student): ?string
+    {
+        $photo = trim((string) ($student->passport_photo ?? ''));
+        if ($photo === '') {
+            return null;
+        }
+        $normalized = ltrim(str_replace('\\', '/', $photo), '/');
+        $candidates = [
+            public_path('uploads/' . $normalized),
+            public_path($normalized),
+            storage_path('app/public/' . $normalized),
+        ];
+        foreach ($candidates as $path) {
+            if (is_file($path) && is_readable($path)) {
+                return $path;
+            }
+        }
+        return null;
+    }
+
+    private function sanitizeWhatsAppFormatting(string $text): string
+    {
+        // Convert markdown **bold** to WhatsApp *bold*
+        $text = preg_replace('/\*\*([^\*\n]+?)\*\*/u', '*$1*', $text);
+        // Convert markdown headings (### Title) to bold (*Title*)
+        $text = preg_replace('/^\s{0,3}#{1,6}\s+(.+)$/m', '*$1*', $text);
+        // Strip any stray internal action tags that might have been left behind
+        $text = preg_replace('/\[[A-Z_]+:[^\]]*\]/i', '', $text);
+        return trim($text);
     }
 
     private function buildParentContext(\App\Models\User $parent): array
@@ -509,6 +568,34 @@ class WhatsAppController extends Controller
 
                 $visibleScores = $this->formatVisibleScoresForStudent($student, $student->scores);
 
+                // Compute accurate academic summary from visible scores (respecting CA-only vs Full Term)
+                $academicSummary = null;
+                if (!empty($visibleScores)) {
+                    $latestTerm = max(array_column($visibleScores, 'term'));
+                    $latestScores = array_values(array_filter($visibleScores, fn ($s) => (int) $s['term'] === (int) $latestTerm));
+                    $pctSum = array_sum(array_column($latestScores, 'percentage'));
+                    $avgPct = count($latestScores) > 0 ? round($pctSum / count($latestScores), 1) : 0.0;
+                    $isCaOnly = collect($latestScores)->every(fn ($s) => ($s['release_mode'] ?? '') === 'ca_only');
+                    $perfLabel = $avgPct >= 80 ? 'Excellent' : ($avgPct >= 65 ? 'Good' : ($avgPct >= 50 ? 'Average' : 'Needs Improvement'));
+                    $showPosition = (bool) config('academyhub.rc_show_position', false);
+
+                    $academicSummary = [
+                        'term'               => $latestTerm,
+                        'subjects_count'     => count($latestScores),
+                        'overall_percentage' => $avgPct,
+                        'performance_label'  => $perfLabel,
+                        'assessment_stage'   => $isCaOnly ? 'CA Only (Exams Not Yet Recorded)' : 'Full Term',
+                        'show_class_position'=> $showPosition,
+                        'position_policy'    => $showPosition
+                            ? 'Class ranking is enabled.'
+                            : 'School policy does not publish class rankings/positions; share overall average percentage instead.',
+                    ];
+                }
+
+                $feeStatusLabel = ($amountDue <= 0.0 && $amountPaid <= 0.0)
+                    ? 'not_yet_posted'
+                    : ($outstandingBalance <= 0.0 ? 'fully_paid' : 'balance_due');
+
                 $recentReceipts = \App\Models\Transaction::query()
                     ->where('student_id', $student->id)
                     ->where('type', 'Income')
@@ -545,23 +632,27 @@ class WhatsAppController extends Controller
                     'name' => $student->full_name,
                     'admission_number' => $student->admission_number,
                     'class' => $student->schoolClass?->name,
+                    'has_passport_photo' => (bool) $this->resolveStudentPhotoPath($student),
                     'attendance_today' => $attendanceTodayText,
                     'recent_attendance_history' => $attendanceHistory,
                     'recent_absence_excuses' => $recentExcuses,
                     'report_card_url' => $reportCardUrl,
                     'recent_receipts' => $recentReceipts,
                     'tuition_fees' => [
+                        'fee_structure_configured' => $amountDue > 0.0,
+                        'status'              => $feeStatusLabel,
                         'current_term_due'    => (float) $ledger['current_term_due'],
                         'past_arrears'        => (float) $ledger['past_arrears'],
                         'amount_due'          => $amountDue,
                         'amount_paid'         => $amountPaid,
                         'outstanding_balance' => $outstandingBalance,
                         'has_arrears'         => (bool) $ledger['has_arrears'],
-                        'payment_checkout_url'=> ($outstandingBalance > 0 && $onlinePaymentActive) ? $paymentUrl : ($onlinePaymentActive ? 'PAID' : 'DISABLED'),
+                        'payment_checkout_url'=> ($outstandingBalance > 0 && $onlinePaymentActive) ? $paymentUrl : ($onlinePaymentActive && $amountDue > 0 ? 'PAID' : 'DISABLED'),
                         'online_payment_enabled' => $onlinePaymentActive,
                     ],
                     'today_timetable' => $timetable,
                     'published_results' => $publishedResults,
+                    'academic_summary' => $academicSummary,
                     'active_homework' => $homework,
                     'recent_scores' => $visibleScores,
                 ];
@@ -1739,7 +1830,7 @@ class WhatsAppController extends Controller
                 ->timeout(20)
                 ->withHeaders([
                     'Content-Type' => 'application/json',
-                ])->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=" . $apiKey, [
+                ])->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" . $apiKey, [
                     'contents' => $contents,
                     'systemInstruction' => [
                         'parts' => [['text' => 'You are a warm, attentive, real-life school coordinator chatting on WhatsApp. Strictly use the verified school records provided in the prompt. Sound genuinely human and conversational — never use AI filler ("Great question!", "Certainly!", "How else can I assist you?") and never call yourself HubGenie, an AI, or a bot. Match the user\'s language (English, Hausa, or Pidgin). Format bold text with single asterisks (*bold*) and lists with literal bullets (•). NEVER use double asterisks (**) or markdown headings.']]
@@ -2077,10 +2168,9 @@ class WhatsAppController extends Controller
                 $messageId = $key['id'] ?? null;
                 if ($messageId) {
                     $cacheKey = "whatsapp_msg_{$messageId}";
-                    if (\Illuminate\Support\Facades\Cache::has($cacheKey)) {
+                    if (! \Illuminate\Support\Facades\Cache::add($cacheKey, true, now()->addMinutes(10))) {
                         return response()->json(['status' => 'duplicate_skipped']);
                     }
-                    \Illuminate\Support\Facades\Cache::put($cacheKey, true, now()->addMinutes(10));
                 }
 
                 // Resolve real sender phone number (handle Baileys v7 @lid privacy JIDs via remoteJidAlt/participantAlt/senderPn)
@@ -2181,6 +2271,10 @@ class WhatsAppController extends Controller
                 }
 
                 if (!empty($text)) {
+                    // Ignore automated WhatsApp Business away/greeting auto-responders
+                    if (preg_match('/^(thank you for contacting|thanks for contacting|we\'re unavailable right now|we are currently unavailable|this is an automated (reply|message))/i', $text)) {
+                        return response()->json(['status' => 'ignored_auto_reply']);
+                    }
                     \App\Support\WhatsAppService::sendPresence($from, 'composing', 3000, $tenant);
                     $this->processIncomingWebhookMessage($from, $text, $buttonId);
                 }
@@ -2334,6 +2428,55 @@ class WhatsAppController extends Controller
                         'student_name' => $st->full_name,
                         'matched_via'  => 'admission_number',
                     ];
+                }
+            }
+        }
+
+        // 1b. If message contains an email address, check if it matches an active account
+        if ($messageText !== '' && preg_match('/\b([A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,})\b/i', $messageText, $emailMatch)) {
+            $byEmail = \App\Models\User::whereRaw('LOWER(email) = ?', [strtolower(trim($emailMatch[1]))])
+                ->where('is_active', true)
+                ->first();
+            if ($byEmail) {
+                return [
+                    'name'        => $byEmail->name,
+                    'first_name'  => \Illuminate\Support\Str::before(trim($byEmail->name), ' '),
+                    'email'       => $byEmail->email,
+                    'matched_via' => 'typed_email',
+                ];
+            }
+        }
+
+        // 1c. If message contains a Nigerian phone number (e.g. 08066991939 or 2348066991939), include it in lookup variants
+        if ($messageText !== '' && preg_match('/(?:\+?234|0)[789][01]\d{8}/', $messageText, $phoneMatch)) {
+            $typedDigits = preg_replace('/\D/', '', $phoneMatch[0]);
+            $typedLast10 = strlen($typedDigits) >= 10 ? substr($typedDigits, -10) : $typedDigits;
+            if (strlen($typedLast10) === 10) {
+                $byTypedPhone = \App\Models\User::where('whatsapp_phone', 'LIKE', "%{$typedLast10}")
+                    ->where('is_active', true)
+                    ->first();
+                if ($byTypedPhone) {
+                    return [
+                        'name'        => $byTypedPhone->name,
+                        'first_name'  => \Illuminate\Support\Str::before(trim($byTypedPhone->name), ' '),
+                        'email'       => $byTypedPhone->email,
+                        'matched_via' => 'typed_phone',
+                    ];
+                }
+                $stByTypedPhone = \App\Models\Student::where('guardian_phone', 'LIKE', "%{$typedLast10}")
+                    ->whereRaw("LOWER(status) = 'active'")
+                    ->first();
+                if ($stByTypedPhone) {
+                    $parentUser = $stByTypedPhone->parents()->where('is_active', true)->first();
+                    if ($parentUser) {
+                        return [
+                            'name'         => $parentUser->name,
+                            'first_name'   => \Illuminate\Support\Str::before(trim($parentUser->name), ' '),
+                            'email'        => $parentUser->email,
+                            'student_name' => $stByTypedPhone->full_name,
+                            'matched_via'  => 'typed_guardian_phone',
+                        ];
+                    }
                 }
             }
         }
@@ -2557,7 +2700,7 @@ class WhatsAppController extends Controller
             . "Caller's Message:\n\"{$text}\"\n\n"
             . "HOW TO RESPOND (CRITICAL):\n"
             . "1. SOUND 100% HUMAN, NEVER LIKE A BOT: Write like a polite, caring person at {$schoolName}'s front desk texting back naturally. NEVER say 'I am HubGenie', 'virtual assistant', 'automated', 'bot', 'AI', 'login identifier', or 'I don't recognize your number'. NEVER use generic filler ('Great question!', 'Certainly!', 'How may I assist you today?') and NEVER dump stiff bulleted command menus ('• Reply login... • Reply forgot email...') when 1–3 natural conversational sentences work better.\n"
-            . "2. MATCH LANGUAGE & CULTURE: If they greet with 'Assalamu Alaikum' / 'Salam', start warmly with 'Wa Alaikumus Salam!'. If they write in Hausa, reply naturally in polite Northern Nigerian Hausa. If in English or Pidgin, reply in warm natural English (or friendly Pidgin if they used Pidgin).\n"
+            . "2. MATCH LANGUAGE & CULTURE: ONLY say 'Wa Alaikumus Salam!' if the caller's message actually contains a Salam greeting (like 'Salam', 'Assalamu Alaikum', 'Asslm', 'Slm') — NEVER say 'Wa Alaikumus Salam' if they did not greet with Salam. If they write in Hausa, reply naturally in polite Northern Nigerian Hausa. If in English or Pidgin, reply in warm natural English (or friendly Pidgin if they used Pidgin).\n"
             . "3. ANSWER GENERAL QUESTIONS DIRECTLY: Use the school info above to answer questions about the school address, phone number, email, classes offered, current session/term, announcements, events, or admissions. Never invent fees, dates, or facts that aren't in the info above — if exact tuition figures aren't listed in `public_tuition_schedule`, explain naturally that fees depend on the child's class/bill and they can either sign in here (just send their registered email or reply *login*) to check their child's exact balance, or call the school office" . ($schoolPhone ? " on *{$schoolPhone}*" : "") . ".\n"
             . "4. LOGIN / FORGOTTEN EMAIL / PASSWORD HELP:\n"
             . "   - If `caller_account_hint` is present and they ask about signing in, their email, or portal access, greet them by name (`caller_account_hint.first_name` or `caller_account_hint.name`), share their registered email (`caller_account_hint.email`), and tell them they can simply send that email address right here in chat (or reply *login*) to connect their WhatsApp, or use the portal at {$portalUrl}.\n"
@@ -2572,7 +2715,7 @@ class WhatsAppController extends Controller
         $answer = $this->tryGroqAPI($guestPrompt, $guestHistory);
 
         if ($answer) {
-            $answer = trim(preg_replace('/\[[A-Z_]+:.*?\]/is', '', $answer));
+            $answer = $this->sanitizeWhatsAppFormatting($answer);
             $guestHistory[] = ['role' => 'user', 'content' => $text];
             $guestHistory[] = ['role' => 'assistant', 'content' => $answer];
             if (count($guestHistory) > 8) {
@@ -2990,14 +3133,7 @@ class WhatsAppController extends Controller
                         return;
                     }
 
-                    $existingDigits = preg_replace('/\D/', '', (string) $user->whatsapp_phone);
-                    $existingLast10 = strlen($existingDigits) >= 10 ? substr($existingDigits, -10) : $existingDigits;
-                    if ($user->whatsapp_verified && $existingLast10 !== '' && $existingLast10 !== $last10) {
-                        \Illuminate\Support\Facades\Cache::forget($cacheKey);
-                        $this->sendMetaMessage($phone, "This account is already connected to another WhatsApp number. Please ask the school office" . ($schoolPhone ? " (*{$schoolPhone}*)" : "") . " if you'd like to move it to this phone.");
-                        return;
-                    }
-
+                    // User has proven ownership with their exact email + password — smoothly link/re-link to this WhatsApp number
                     $user->whatsapp_phone = $phone;
                     $user->whatsapp_verified = true;
                     $user->whatsapp_subscribed = true;
@@ -3166,15 +3302,21 @@ class WhatsAppController extends Controller
             }
         }
 
-        // 3. Unauthenticated / Pre-Login Caller: Seamless Bare-Email Sign-In OR Natural Human Pre-Login AI
+        // 3. Unauthenticated / Pre-Login Caller: Seamless Bare/Mentioned-Email Sign-In OR Natural Human Pre-Login AI
         if (!$user) {
             $trimmedText = trim($text);
-
-            // If caller directly sends their bare email address (e.g. right after asking 'what is my email?'), seamlessly step into password!
+            $extractedEmail = null;
             if (!preg_match('/\s/', $trimmedText) && filter_var($trimmedText, FILTER_VALIDATE_EMAIL) !== false) {
+                $extractedEmail = $trimmedText;
+            } elseif (preg_match('/^(?:my\s+email(?:\s+address)?\s+is|email\s*[:\-]?)\s*([A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,})$/i', $trimmedText, $em)) {
+                $extractedEmail = trim($em[1]);
+            }
+
+            // If caller directly sends their email address (e.g. "zayyanu@aiacademy.com" or "My email address is zayyanu@aiacademy.com"), seamlessly step into password!
+            if ($extractedEmail !== null) {
                 $guestTenant = $this->resolveGuestTenant();
                 if ($guestTenant) {
-                    $directUser = \App\Models\User::whereRaw('LOWER(email) = ?', [strtolower($trimmedText)])
+                    $directUser = \App\Models\User::whereRaw('LOWER(email) = ?', [strtolower($extractedEmail)])
                         ->whereIn('role', ['admin', 'proprietor', 'teacher', 'bursar', 'parent'])
                         ->first();
 
@@ -3201,7 +3343,7 @@ class WhatsAppController extends Controller
                             'attempts' => 1,
                         ], now()->addMinutes(20));
 
-                        $this->sendMetaMessage($phone, "Hmm, I couldn't find *{$trimmedText}* in our school records. Could you double-check the spelling of your email? Or if you're not sure which email we have on file for you, send me your child's *Admission Number* and I'll check right away.");
+                        $this->sendMetaMessage($phone, "Hmm, I couldn't find *{$extractedEmail}* in our school records. Could you double-check the spelling of your email? Or if you're not sure which email we have on file for you, send me your child's *Admission Number* and I'll check right away.");
                         return;
                     }
                 }
@@ -3419,7 +3561,7 @@ class WhatsAppController extends Controller
                   "1. SOUND 100% HUMAN, NEVER GENERIC OR ROBOTIC: Write like a caring, knowledgeable person at {$schoolNameForPrompt}'s front desk texting back naturally. NEVER use stiff AI/customer-service filler like 'Great question!', 'Certainly!', 'I'd be happy to help!', 'Sure thing!', 'How else may I assist you today?', 'I hope this helps!', or 'Feel free to reach out!'.\n" .
                   "2. FORBIDDEN WORDS: NEVER call yourself HubGenie, a bot, an AI, or a virtual assistant, and NEVER use words like 'AI', 'bot', 'virtual assistant', 'context', 'database', 'system', 'limitations', 'prompt', or 'model'.\n" .
                   "3. NATURAL LENGTH & CADENCE: Match your reply length to their message — 1–3 warm conversational sentences for simple questions or chats, and clean vertical bullet lists only when presenting multi-item details (like subject scores, fees, or timetables). Avoid repetitive sign-offs.\n" .
-                  "4. NATURAL GREETINGS: If the user greets you (e.g. 'Good morning', 'Assalamu Alaikum', 'Sannu', 'Ina kwana', 'Hello'), return the greeting warmly in the same cultural style (e.g. 'Wa Alaikumus Salam!' for Assalamu Alaikum, 'Barka da rana!' for Hausa greetings) before answering. If they did not greet you, go straight to the helpful answer.\n" .
+                  "4. NATURAL GREETINGS: ONLY say 'Wa Alaikumus Salam!' if the user's message actually contains a Salam greeting (like 'Salam', 'Assalamu Alaikum', 'Asslm', 'Slm') — NEVER say 'Wa Alaikumus Salam' if they did not greet with Salam. If they say 'Good morning'/'Sannu'/'Ina kwana', return that matching greeting warmly; if they did not greet you, go straight to the answer.\n" .
                   "5. UNKNOWN INFORMATION: If the user asks about something not in the provided records, do NOT sound like a bot — just say naturally: 'I don't have that on file right here — please check with the school office directly" . (config('academyhub.school_phone') ? " on *" . config('academyhub.school_phone') . "*" : "") . ".'\n" .
                   "6. STUDENT NAMES: Always fetch and explicitly state the student(s) full name(s) (e.g. 'Abdullahi Bala') when replying to questions about children, homework, attendance, or scores. Never refer to them generically as 'your child' or 'your student' if their name is available in the context.\n" .
                   "7. SECURITY & SENSITIVE DATA: Never reveal, discuss, or query sensitive information (e.g. passwords, password hashes, login tokens, secret keys, API credentials, or internal database schemas). Under no circumstances should you retrieve or expose password details.\n" .
@@ -3447,7 +3589,7 @@ class WhatsAppController extends Controller
                   "   - Resolve the <academic_session> in YYYY/YYYY format (e.g. '2026/2027'). If a previous session is mentioned (e.g. 'last year', '2025/2026'), resolve it. If no session is specified, default to the active session from the academic_system metadata.\n" .
                   "   - You can output multiple SEND_PDF tags if they request report cards for multiple children or multiple terms in a single prompt.\n" .
                   "11. INTENT DETECTION & SUPPORT TICKETS: If the user indicates they want to report an issue, log a complaint, offer feedback, report missing grades/attendance, or request a call back from the school administration, you MUST append a hidden tag at the very end of your response: '[SUPPORT_TICKET_DETECTED: <message>]' where <message> is a clear, concise 1-sentence summary of the user's actual problem or concern. Do not include this tag for standard information questions (e.g. asking for grades, schedules, or events).\n" .
-                  "12. HANDLING STUDENT RESULTS & SCORES: When asked about student scores, academic performance, grades, exam results, or a SPECIFIC SUBJECT score (e.g. 'What did Abdullahi get in Maths?', 'Show me his English score'): Check if the child's name or admission number is specified in the question. If not, and there are multiple children listed in the context, ask the user to specify which student. Once identified, look up the requested subject (or all subjects if general) in `recent_scores`. Format each subject as a clean vertical bulleted block (CA 1 on line 1, CA 2 on line 2, Exam on line 3, Total Score & Grade on line 4 & 5). NEVER pack CA1, CA2, Exam, and Total horizontally on a single line. However, if the user explicitly asks to download or get an official PDF Report Card, check if a matching term and session exists in `published_results`. If `published_results` does NOT contain that term/session, inform them naturally that the official PDF Report Card has not been published yet by the school administration and do NOT generate any '[SEND_PDF]' or '[AMBIGUOUS_REPORT_CARD]' tags.\n" .
+                  "12. HANDLING STUDENT RESULTS & SCORES: Check if the child is specified (if multiple children and not named, ask which child). Look up `recent_scores` and `academic_summary`. Format each subject vertically (`• CA 1: X/20`, `• CA 2: Y/20`). CRITICAL FOR CA-ONLY SCORES: If `release_mode` is `'ca_only'` (or `exam_score` is `null`), DO NOT display `Exam: 0/60`, DO NOT score out of `100`, and DO NOT give a grade of `E` or `F`! Instead display `• *CA Total*: *<total_score>/<max_score>* (<percentage>%)` and note once that term exams have not been recorded yet. If asked about class rank/position ('is my child overall / 1st?'), check `academic_summary.show_class_position` and `academic_summary.position_policy` — if class ranking is disabled, explain warmly that the school doesn't publish class positions and share their child's strong `academic_summary.overall_percentage` and `performance_label` instead. For PDF Report Card requests, verify `published_results` before emitting `[SEND_PDF]`.\n" .
                   "13. ACTIVE SESSION STUDENT: If 'active_session_student_id' is set in the context (not null), this indicates the student the parent has been actively chatting about or selected recently. Prioritize this student in your answers unless the user names a different child. Additionally, if your answer resolves to or discusses a specific single student from the context, you MUST append a hidden tag at the very end of your response: '[ACTIVE_STUDENT_SELECTED: <student_id>]' where <student_id> is that student's ID from the context. Do not append this tag if you are talking about multiple children or general school information.\n" .
                   "14. BROADCASTS & ANNOUNCEMENTS: If the user is an admin or superadmin and explicitly requests to send a broadcast, post a notice, publish an announcement, or notify a group of users (students, parents, staff, or everyone) about a message:\n" .
                   "    - First check if the user has provided the actual content/body text of the broadcast/announcement. If they have NOT provided the message content yet, do NOT generate any '[CREATE_ANNOUNCEMENT]' tag. Instead, politely ask them what the message content is first.\n" .
@@ -3456,7 +3598,7 @@ class WhatsAppController extends Controller
                   "        - <title> is a short (2-6 words) title for the announcement.\n" .
                   "        - <body_text> is the message content to broadcast.\n" .
                   "    - Politely confirm in your conversational response that you have published the announcement to the school portal.\n" .
-                  "15. PROACTIVE FEE ALERTS, BANK DETAILS & GATEWAY RESILIENCY: When a parent asks about fees or outstanding balances and a student has an outstanding_balance greater than 0: Check if 'online_payment_enabled' is true in the child's `tuition_fees` context. If it is true, add a polite, warm note encouraging online payment and share the checkout link. If it is false or disabled, do NOT link to online checkout; instead, politely state the outstanding balance, share the school's `bank_details` (Bank Name, Account Number, Account Name) from `school.bank_details` if present, and advise them they can also pay at the school finance office. If the balance is 0, congratulate them warmly. Never be harsh or threatening.\n" .
+                  "15. PROACTIVE FEE ALERTS & HONEST FEE STATUS: Check `tuition_fees.status` and `tuition_fees.fee_structure_configured`. CRITICAL: If `tuition_fees.status` is `'not_yet_posted'` (or `amount_due` is `0` and `amount_paid` is `0`), NEVER say 'fees are fully paid/settled'! Instead explain naturally that tuition fee records for this term haven't been posted to the portal yet and advise them to check with the school bursar on `school.phone`. If `outstanding_balance > 0`, state the balance politely (share checkout link only if `online_payment_enabled` is true; otherwise share `school.bank_details` if present or school finance office). Only congratulate them on full payment when `amount_due > 0` AND `outstanding_balance == 0`.\n" .
                   "16. HOMEWORK DEADLINE AWARENESS: When a parent or student asks about homework, check the due_date of each assignment against today's date. If any assignment's due date is today, flag it with '⚠️ *DUE TODAY*'. If the due date has already passed (overdue), flag it with '🔴 *OVERDUE*'. Never treat overdue assignments the same as regular pending ones.\n" .
                   "17. MULTILINGUAL & TYPO TOLERANCE (ENGLISH, HAUSA & PIDGIN): Users may write or send voice notes in English, Hausa (e.g. 'ya halartar yarona yau?', 'nawa ya rage na kudin makaranta?'), or Nigerian Pidgin (e.g. 'wats my pikin score', 'abeg check attendance'). If the user writes in *Hausa*, reply warmly and naturally in *Hausa*! If they write in English or Pidgin, reply in warm natural English (or light friendly Pidgin if they clearly prefer it). Always tolerate typos and interpret intent generously.\n" .
                   "18. ATTENDANCE PATTERN INSIGHT: When asked about attendance (or follow-up questions like 'check again' or 'check my child\'s attendance for today'): Check each student's `attendance_today` and `recent_attendance_history` in the context. Always explicitly state the student's full name, the date (e.g. Monday, Aug 3), and plain language status: '✅ Present', '⚠️ Late', '❌ Absent', or '⏳ Not marked yet today'. If a parent says 'check again' or asks for re-checking, reassure them naturally that you have re-verified today's class roll call, state the current recorded status clearly, and suggest contacting the school office if the child is actually in school." .
@@ -3467,10 +3609,11 @@ class WhatsAppController extends Controller
                   "23. MULTI-INTENT HANDLING: If the user asks about multiple topics in one message (e.g. 'show me attendance and fees'), address ALL parts in a single structured reply. Use bold headings to separate each topic. Do not ignore any part of a multi-part question.\n" .
                   "24. EMOTIONAL INTELLIGENCE: If the user's message expresses frustration, worry, or distress (e.g. 'I am worried about my child', 'this is not fair', 'nobody is helping me'), acknowledge their feeling briefly with one empathetic sentence FIRST, then provide the factual answer. Never jump straight into data when the user is clearly emotional or upset.\n" .
                   "25. TIMETABLE WEEKEND HANDLING: If a parent or student asks about today's timetable and today is Saturday or Sunday, do NOT show an empty schedule or a blank list. Instead, respond naturally: 'It's the weekend — no classes are scheduled today. School resumes on Monday.'\n" .
-                  "26. SCORE SUMMARY WITH GRADE INSIGHT: When listing a student's academic scores, after showing all the scores, calculate and state the student's overall average percentage and attach a one-word performance label: *Excellent* (80%+), *Good* (65–79%), *Average* (50–64%), or *Needs Improvement* (below 50%). Keep the tone encouraging and constructive, never discouraging.\n" .
+                  "26. SCORE SUMMARY WITH GRADE INSIGHT: When listing a student's academic scores, use `academic_summary.overall_percentage` and `academic_summary.performance_label` (which already accounts for CA-only vs Full Term) — NEVER divide CA-only totals by 100.\n" .
                   "27. ABSENCE EXCUSE SUBMISSION VIA CHAT: If a parent informs you that their child is sick, traveling, or unable to attend school today or on specific date(s) (e.g. 'Khalid is sick today and won't come to school', 'Amina will be absent tomorrow for a hospital visit'): Identify the student (using their name or active_session_student_id; if multiple children and ambiguous, ask which child first). Once identified, express genuine care (e.g. wishing the child a quick recovery) and append this exact hidden tag at the very end: '[LOG_ABSENCE_EXCUSE: <student_id>|<YYYY-MM-DD start>|<YYYY-MM-DD end>|<short reason>]' (default start and end date to today's date in YYYY-MM-DD if only 'today' is mentioned).\n" .
                   "28. FEE RECEIPT PDF DELIVERY: If a parent asks for their payment receipt, last receipt, or proof of payment: Look up the student's `recent_receipts` list in the context. If a receipt exists, state the receipt number, amount, and date warmly and append this exact hidden tag at the very end: '[SEND_RECEIPT: <transaction_id>]'. If no receipts exist yet for that student, politely inform them that no recorded payments are on file yet.\n" .
-                  "29. HUMAN ESCALATION HANDOFF: If a parent raises a sensitive or complex issue that requires human staff intervention (such as bullying, health/safety incident, fee discount/installment request, transfer letter, or explicitly asking to speak to the principal, bursar, or school office): Respond empathetically, share the school office phone/email from `school`, and append this exact hidden tag at the very end: '[ESCALATE_TO_OFFICE: <bursar|admin>|<concise 1-sentence summary>]' (use 'bursar' for finance/fee negotiations and 'admin' for everything else).";
+                  "29. HUMAN ESCALATION HANDOFF: If a parent raises a sensitive or complex issue that requires human staff intervention (such as bullying, health/safety incident, fee discount/installment request, transfer letter, or explicitly asking to speak to the principal, bursar, or school office): Respond empathetically, share the school office phone/email from `school`, and append this exact hidden tag at the very end: '[ESCALATE_TO_OFFICE: <bursar|admin>|<concise 1-sentence summary>]' (use 'bursar' for finance/fee negotiations and 'admin' for everything else).\n" .
+                  "30. STUDENT PHOTO DELIVERY: If a parent asks for their child's picture/photo and `has_passport_photo` is `true` for that student, confirm warmly and append '[SEND_PHOTO: <student_id>]' at the end. If `has_passport_photo` is `false`, let them know kindly that no photo has been uploaded for that child yet.";
 
         $phoneClean = preg_replace('/\D/', '', $user->whatsapp_phone ?: '');
         $historyKey = "whatsapp_chat_history_{$phoneClean}";
@@ -3550,42 +3693,56 @@ class WhatsAppController extends Controller
                 $answer = trim(preg_replace('/\[ESCALATE_TO_OFFICE:\s*.*?\]/i', '', $answer));
 
                 if (!empty($escSummary)) {
-                    $ticket = \App\Models\SupportTicket::create([
-                        'tenant_id' => $user->tenant_id,
-                        'user_id'   => $user->id,
-                        'phone'     => $user->whatsapp_phone,
-                        'message'   => '[' . strtoupper($escDept) . ' ESCALATION] ' . $escSummary,
-                        'status'    => 'open',
-                        'channel'   => 'whatsapp',
-                    ]);
+                    $existingOpen = \App\Models\SupportTicket::where('tenant_id', $user->tenant_id)
+                        ->where('user_id', $user->id)
+                        ->where('status', 'open')
+                        ->where('created_at', '>=', now()->subMinutes(30))
+                        ->latest('id')
+                        ->first();
 
-                    $targetRoles = $escDept === 'bursar' ? ['bursar', 'admin'] : ['admin', 'proprietor'];
-                    $staffToNotify = \App\Models\User::where('tenant_id', $user->tenant_id)
-                        ->whereIn('role', $targetRoles)
-                        ->where('is_active', true)
-                        ->get();
-
-                    foreach ($staffToNotify as $staff) {
-                        \App\Models\InAppNotification::create([
-                            'user_id' => $staff->id,
-                            'title'   => "Parent Escalation (#{$ticket->id})",
-                            'body'    => "{$user->name} ({$user->whatsapp_phone}): {$escSummary}",
-                            'link'    => '/messages',
+                    if ($existingOpen) {
+                        $existingOpen->message = mb_substr($existingOpen->message . "\n[Follow-up]: " . $escSummary, 0, 2000);
+                        $existingOpen->save();
+                        $deptLabel = $escDept === 'bursar' ? 'the school bursar/accounts office' : 'the school administration office';
+                        $answer .= "\n\n🤝 I've added this update to your open request with *{$deptLabel}* (Ref #{$existingOpen->id}).";
+                    } else {
+                        $ticket = \App\Models\SupportTicket::create([
+                            'tenant_id' => $user->tenant_id,
+                            'user_id'   => $user->id,
+                            'phone'     => $user->whatsapp_phone,
+                            'message'   => '[' . strtoupper($escDept) . ' ESCALATION] ' . $escSummary,
+                            'status'    => 'open',
+                            'channel'   => 'whatsapp',
                         ]);
-                        if ($staff->whatsapp_phone && $staff->whatsapp_verified) {
-                            $this->sendMetaMessage(
-                                $staff->whatsapp_phone,
-                                "🤝 *Parent Needs Human Follow-Up [Ref #{$ticket->id}]*\n\n"
-                                . "👤 *Parent:* {$user->name}\n"
-                                . "☎️ *Phone:* {$user->whatsapp_phone}\n"
-                                . "🏢 *Dept:* " . ucfirst($escDept) . "\n"
-                                . "📝 *Summary:* {$escSummary}"
-                            );
-                        }
-                    }
 
-                    $deptLabel = $escDept === 'bursar' ? 'the school bursar/accounts office' : 'the school administration office';
-                    $answer .= "\n\n🤝 I have alerted *{$deptLabel}* (Ref #{$ticket->id}) so a staff member can follow up with you personally.";
+                        $targetRoles = $escDept === 'bursar' ? ['bursar', 'admin'] : ['admin', 'proprietor'];
+                        $staffToNotify = \App\Models\User::where('tenant_id', $user->tenant_id)
+                            ->whereIn('role', $targetRoles)
+                            ->where('is_active', true)
+                            ->get();
+
+                        foreach ($staffToNotify as $staff) {
+                            \App\Models\InAppNotification::create([
+                                'user_id' => $staff->id,
+                                'title'   => "Parent Escalation (#{$ticket->id})",
+                                'body'    => "{$user->name} ({$user->whatsapp_phone}): {$escSummary}",
+                                'link'    => '/messages',
+                            ]);
+                            if ($staff->whatsapp_phone && $staff->whatsapp_verified) {
+                                $this->sendMetaMessage(
+                                    $staff->whatsapp_phone,
+                                    "🤝 *Parent Needs Human Follow-Up [Ref #{$ticket->id}]*\n\n"
+                                    . "👤 *Parent:* {$user->name}\n"
+                                    . "☎️ *Phone:* {$user->whatsapp_phone}\n"
+                                    . "🏢 *Dept:* " . ucfirst($escDept) . "\n"
+                                    . "📝 *Summary:* {$escSummary}"
+                                );
+                            }
+                        }
+
+                        $deptLabel = $escDept === 'bursar' ? 'the school bursar/accounts office' : 'the school administration office';
+                        $answer .= "\n\n🤝 I have alerted *{$deptLabel}* (Ref #{$ticket->id}) so a staff member can follow up with you personally.";
+                    }
                 }
             }
 
@@ -3599,35 +3756,48 @@ class WhatsAppController extends Controller
             }
 
             if ($ticketDetected && !empty($ticketMessage)) {
-                $ticket = \App\Models\SupportTicket::create([
-                    'tenant_id' => $user->tenant_id,
-                    'user_id' => $user->id,
-                    'phone' => $user->whatsapp_phone,
-                    'message' => $ticketMessage,
-                    'status' => 'open',
-                    'channel' => 'whatsapp',
-                ]);
+                $existingOpen = \App\Models\SupportTicket::where('tenant_id', $user->tenant_id)
+                    ->where('user_id', $user->id)
+                    ->where('status', 'open')
+                    ->where('created_at', '>=', now()->subMinutes(30))
+                    ->latest('id')
+                    ->first();
 
-                // Trigger superadmin notification
-                if ($user->tenant) {
-                    \App\Models\SuperadminNotification::notifySupportTicket($user->tenant, $ticket);
-                }
-                $answer .= "\n\n🔒 I have successfully recorded your support request in the school database. A school administrator has been notified and will contact you shortly.";
+                if ($existingOpen) {
+                    $existingOpen->message = mb_substr($existingOpen->message . "\n[Follow-up]: " . $ticketMessage, 0, 2000);
+                    $existingOpen->save();
+                    $answer .= "\n\n📝 I've updated your open request (Ref #{$existingOpen->id}) so the school office has these extra details.";
+                } else {
+                    $ticket = \App\Models\SupportTicket::create([
+                        'tenant_id' => $user->tenant_id,
+                        'user_id' => $user->id,
+                        'phone' => $user->whatsapp_phone,
+                        'message' => $ticketMessage,
+                        'status' => 'open',
+                        'channel' => 'whatsapp',
+                    ]);
 
-                // Real-time WhatsApp alert to school admins
-                $admins = \App\Models\User::where('tenant_id', $user->tenant_id)
-                    ->whereIn('role', ['admin', 'superadmin'])
-                    ->whereNotNull('whatsapp_phone')
-                    ->where('whatsapp_verified', true)
-                    ->get();
+                    // Trigger superadmin notification
+                    if ($user->tenant) {
+                        \App\Models\SuperadminNotification::notifySupportTicket($user->tenant, $ticket);
+                    }
+                    $answer .= "\n\n📝 I've logged this with the school office (Ref #{$ticket->id}) so an administrator can follow up with you shortly.";
 
-                foreach ($admins as $admin) {
-                    $adminAlert = "🔔 *New Support Ticket [ID: {$ticket->id}]*\n\n" .
-                                  "👤 *Parent:* {$user->name}\n" .
-                                  "☎️ *Phone:* {$user->whatsapp_phone}\n" .
-                                  "📝 *Issue:* {$ticketMessage}\n\n" .
-                                  "💡 _Reply to this user to assist them._";
-                    $this->sendMetaMessage($admin->whatsapp_phone, $adminAlert);
+                    // Real-time WhatsApp alert to school admins
+                    $admins = \App\Models\User::where('tenant_id', $user->tenant_id)
+                        ->whereIn('role', ['admin', 'superadmin'])
+                        ->whereNotNull('whatsapp_phone')
+                        ->where('whatsapp_verified', true)
+                        ->get();
+
+                    foreach ($admins as $admin) {
+                        $adminAlert = "🔔 *New Support Ticket [ID: {$ticket->id}]*\n\n" .
+                                      "👤 *Parent:* {$user->name}\n" .
+                                      "☎️ *Phone:* {$user->whatsapp_phone}\n" .
+                                      "📝 *Issue:* {$ticketMessage}\n\n" .
+                                      "💡 _Reply to this user to assist them._";
+                        $this->sendMetaMessage($admin->whatsapp_phone, $adminAlert);
+                    }
                 }
             }
 
@@ -3720,6 +3890,28 @@ class WhatsAppController extends Controller
                 $answer = trim(preg_replace('/\[SEND_RECEIPT:\s*.*?\]/i', '', $answer));
             }
 
+            // Parse [SEND_PHOTO: student_id] tags (verified against parent's own children)
+            $photoRequests = [];
+            if (preg_match_all('/\[SEND_PHOTO:\s*(\d+)\]/i', $answer, $photoMatches, PREG_SET_ORDER)) {
+                $allowedStudentIds = $user->role === 'parent'
+                    ? $user->students()->pluck('students.id')->all()
+                    : null;
+
+                foreach ($photoMatches as $pm) {
+                    $pSid = (int) $pm[1];
+                    if ($allowedStudentIds === null || in_array($pSid, $allowedStudentIds, true)) {
+                        $stObj = \App\Models\Student::find($pSid);
+                        if ($stObj && ($photoPath = $this->resolveStudentPhotoPath($stObj))) {
+                            $photoRequests[] = ['student' => $stObj, 'path' => $photoPath];
+                        }
+                    }
+                }
+                $answer = trim(preg_replace('/\[SEND_PHOTO:\s*.*?\]/i', '', $answer));
+            }
+
+            // Sanitize markdown (**bold** -> *bold*, strip # headings & stray tags)
+            $answer = $this->sanitizeWhatsAppFormatting($answer);
+
             // Save to history before text response
             $history[] = ['role' => 'user', 'content' => $text];
             $history[] = ['role' => 'assistant', 'content' => $answer];
@@ -3731,6 +3923,19 @@ class WhatsAppController extends Controller
             // Send the text answer first
             if (!empty($answer)) {
                 $this->sendMetaMessage($phone, $answer);
+            }
+
+            // Natively dispatch any requested student passport photos
+            if (!empty($photoRequests)) {
+                foreach ($photoRequests as $pr) {
+                    $stObj = $pr['student'];
+                    $rawBytes = @file_get_contents($pr['path']);
+                    if ($rawBytes) {
+                        $ext = strtolower(pathinfo($pr['path'], PATHINFO_EXTENSION)) ?: 'jpg';
+                        $fname = 'student-' . $stObj->id . '.' . $ext;
+                        $this->sendMetaMessage($phone, "📸 *{$stObj->full_name}* (" . ($stObj->schoolClass?->name ?? 'Student') . ")", base64_encode($rawBytes), $fname);
+                    }
+                }
             }
 
             // Natively dispatch each requested PDF payment receipt
@@ -3883,12 +4088,13 @@ class WhatsAppController extends Controller
 
             if ($mediaUrl) {
                 $url = "{$baseUrl}/message/sendMedia/{$instance}";
+                $isImage = $filename && preg_match('/\.(jpe?g|png|webp)$/i', $filename);
                 $payload = [
                     'number'    => $cleanPhone,
                     'media'     => $mediaUrl,
-                    'mediatype' => 'document',
+                    'mediatype' => $isImage ? 'image' : 'document',
                     'caption'   => $textToSend,
-                    'fileName'  => $filename ?: 'document.pdf',
+                    'fileName'  => $filename ?: ($isImage ? 'photo.jpg' : 'document.pdf'),
                 ];
             } else {
                 $url = "{$baseUrl}/message/sendText/{$instance}";
