@@ -627,18 +627,18 @@ class WhatsAppController extends Controller
                         'status'     => $ex->status,
                     ])->values()->all();
 
-                $termAttStats = \App\Support\ReportCardService::computeTermAttendanceDetailed(
-                    $student->id,
-                    (int) $student->class_id,
-                    $activeTermNumber,
-                    $activeSessionName
+                [$attOpened, $attPresent, $attAbsent, $attLate, $attExcused] = \App\Support\ReportCardService::computeTermAttendanceDetailed(
+                    $student,
+                    (int) $activeTermNumber,
+                    (string) $activeSessionName
                 );
-                $termAttendanceSummary = ($termAttStats['total_school_days'] ?? 0) > 0
-                    ? "{$termAttStats['total_school_days']} days recorded: {$termAttStats['days_present']} Present"
-                        . (($termAttStats['days_late'] ?? 0) > 0 ? " ({$termAttStats['days_late']} late)" : "")
-                        . ", {$termAttStats['days_absent']} Absent"
-                        . (($termAttStats['days_excused'] ?? 0) > 0 ? ", {$termAttStats['days_excused']} Excused" : "")
-                        . " ({$termAttStats['percentage']}%)"
+                $attPct = ($attOpened && $attOpened > 0) ? round(($attPresent / $attOpened) * 100, 1) : 0;
+                $termAttendanceSummary = ($attOpened && $attOpened > 0)
+                    ? "{$attOpened} days recorded: {$attPresent} Present"
+                        . ($attLate > 0 ? " ({$attLate} late)" : "")
+                        . ", {$attAbsent} Absent"
+                        . ($attExcused > 0 ? ", {$attExcused} Excused" : "")
+                        . " ({$attPct}%)"
                     : 'No attendance recorded yet this term';
 
                 return [
