@@ -294,6 +294,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/savings-loan', SavingsLoanIndex::class)
             ->middleware('plugin:savings-loan')
             ->name('savings-loan.index');
+
+        Route::get('/whatsapp-desk', \App\Livewire\WhatsApp\Desk::class)
+            ->name('whatsapp.desk');
     });
 
     Route::middleware('role:parent')->group(function () {

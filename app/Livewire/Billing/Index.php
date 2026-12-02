@@ -7,6 +7,7 @@ use App\Support\BillingService;
 use App\Models\AcademicSession;
 use App\Models\FeeStructure;
 use App\Models\Student;
+use App\Models\StudentFeeDiscount;
 use App\Models\Transaction;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -71,11 +72,22 @@ class Index extends Component
     public string $debtorsSearch = '';
 
     public ?int $feeClassId = null;
+    public array $bulkFeeClassIds = [];
     public string $feeCategory = 'Tuition';
     public ?int $feeTerm = null;
     public ?string $feeSession = null;
     public string $feeAmountDue = '';
     public ?int $editingFeeId = null;
+
+    // Student Fee Discounts & Scholarships
+    public string $discountStudentSearch = '';
+    public ?int $discountStudentId = null;
+    public string $discountCategory = 'Tuition';
+    public ?string $discountSession = null;
+    public ?int $discountTerm = null;
+    public string $discountType = 'percent';
+    public string $discountValue = '';
+    public string $discountReason = '';
 
     public ?int $feeFilterClassId = null;
     public string $feeFilterCategory = '';
@@ -109,6 +121,7 @@ class Index extends Component
         }
         if ($canFees) {
             $allowedTabs[] = 'fees';
+            $allowedTabs[] = 'discounts';
         }
 
         $activeTerm = \App\Models\AcademicTerm::activeTermNumber();
@@ -131,6 +144,7 @@ class Index extends Component
 
         $this->feeSession = $this->feeSession ?? $this->defaultSession();
         $this->feeFilterSession = $this->feeFilterSession ?? $this->defaultSession();
+        $this->discountSession = $this->discountSession ?? $this->defaultSession();
 
         $this->filterFrom = now()->subDays(30)->toDateString();
         $this->filterTo = now()->toDateString();
@@ -739,6 +753,7 @@ class Index extends Component
 
         $this->editingFeeId = null;
         $this->feeClassId = null;
+        $this->bulkFeeClassIds = [];
         $this->feeCategory = 'Tuition';
         $this->feeTerm = null;
         $this->feeSession = $this->defaultSession();
@@ -756,25 +771,51 @@ class Index extends Component
             $classRule = $classRule->where('tenant_id', $tenantId);
         }
 
-        $data = $this->validate([
-            'feeClassId' => ['required', 'integer', $classRule],
-            'feeCategory' => ['required', 'string', 'max:255'],
-            'feeTerm' => ['nullable', 'integer', 'between:1,3'],
-            'feeSession' => ['nullable', 'string', 'max:9'],
-            'feeAmountDue' => ['required', 'numeric', 'gt:0'],
-        ], [
-            'feeClassId.required' => 'Please select a class.',
-            'feeCategory.required' => 'Please enter a fee category.',
-            'feeAmountDue.required' => 'Please enter the amount due.',
-            'feeAmountDue.gt' => 'Amount must be greater than zero.',
-        ]);
+        $targetClassIds = [];
+        if ($this->editingFeeId) {
+            $data = $this->validate([
+                'feeClassId' => ['required', 'integer', $classRule],
+                'feeCategory' => ['required', 'string', 'max:255'],
+                'feeTerm' => ['nullable', 'integer', 'between:1,3'],
+                'feeSession' => ['nullable', 'string', 'max:9'],
+                'feeAmountDue' => ['required', 'numeric', 'gt:0'],
+            ], [
+                'feeClassId.required' => 'Please select a class.',
+                'feeCategory.required' => 'Please enter a fee category.',
+                'feeAmountDue.required' => 'Please enter the amount due.',
+                'feeAmountDue.gt' => 'Amount must be greater than zero.',
+            ]);
+            $targetClassIds = [(int) $data['feeClassId']];
+        } else {
+            $selectedBulk = array_values(array_unique(array_filter(array_map('intval', $this->bulkFeeClassIds))));
+            if (!empty($selectedBulk)) {
+                $targetClassIds = $selectedBulk;
+            } elseif ($this->feeClassId) {
+                $targetClassIds = [(int) $this->feeClassId];
+            }
+
+            $data = $this->validate([
+                'feeCategory' => ['required', 'string', 'max:255'],
+                'feeTerm' => ['nullable', 'integer', 'between:1,3'],
+                'feeSession' => ['nullable', 'string', 'max:9'],
+                'feeAmountDue' => ['required', 'numeric', 'gt:0'],
+            ], [
+                'feeCategory.required' => 'Please enter a fee category.',
+                'feeAmountDue.required' => 'Please enter the amount due.',
+                'feeAmountDue.gt' => 'Amount must be greater than zero.',
+            ]);
+
+            if (empty($targetClassIds)) {
+                $this->addError('feeClassId', 'Please select at least one class (single dropdown or bulk checkboxes).');
+                return;
+            }
+        }
 
         try {
-
             if ($this->editingFeeId) {
                 $fee = FeeStructure::query()->findOrFail($this->editingFeeId);
                 $fee->update([
-                    'class_id' => (int) $data['feeClassId'],
+                    'class_id' => $targetClassIds[0],
                     'category' => trim((string) $data['feeCategory']),
                     'term' => $data['feeTerm'] ? (int) $data['feeTerm'] : null,
                     'session' => $data['feeSession'] ? trim((string) $data['feeSession']) : null,
@@ -789,35 +830,145 @@ class Index extends Component
                     'amount_due' => (string) $fee->amount_due,
                 ]);
             } else {
-                $fee = FeeStructure::query()->updateOrCreate(
-                    [
-                        'class_id' => (int) $data['feeClassId'],
-                        'category' => trim((string) $data['feeCategory']),
-                        'term' => $data['feeTerm'] ? (int) $data['feeTerm'] : null,
-                        'session' => $data['feeSession'] ? trim((string) $data['feeSession']) : null,
-                    ],
-                    [
-                        'amount_due' => $data['feeAmountDue'],
-                    ]
-                );
+                foreach ($targetClassIds as $cid) {
+                    $fee = FeeStructure::query()->updateOrCreate(
+                        [
+                            'class_id' => $cid,
+                            'category' => trim((string) $data['feeCategory']),
+                            'term' => $data['feeTerm'] ? (int) $data['feeTerm'] : null,
+                            'session' => $data['feeSession'] ? trim((string) $data['feeSession']) : null,
+                        ],
+                        [
+                            'amount_due' => $data['feeAmountDue'],
+                        ]
+                    );
 
-                Audit::log('fees.structure_saved', $fee, [
-                    'class_id' => $fee->class_id,
-                    'category' => $fee->category,
-                    'term' => $fee->term,
-                    'session' => $fee->session,
-                    'amount_due' => (string) $fee->amount_due,
-                ]);
+                    Audit::log('fees.structure_saved', $fee, [
+                        'class_id' => $fee->class_id,
+                        'category' => $fee->category,
+                        'term' => $fee->term,
+                        'session' => $fee->session,
+                        'amount_due' => (string) $fee->amount_due,
+                    ]);
+                }
             }
 
+            $countSaved = count($targetClassIds);
             $this->clearBursarDashboardCache();
             $this->cancelEditFee();
             $this->dispatch('$refresh');
 
-            $this->dispatch('alert', message: 'Fee structure saved successfully!', type: 'success');
+            $msg = $countSaved > 1
+                ? "Fee structure saved for {$countSaved} classes!"
+                : 'Fee structure saved successfully!';
+            $this->dispatch('alert', message: $msg, type: 'success');
         } catch (\Exception $e) {
             $this->dispatch('alert', message: 'Failed to save fee structure. Please try again.', type: 'error');
         }
+    }
+
+    #[Computed]
+    public function discountSearchResults()
+    {
+        $term = trim($this->discountStudentSearch);
+        if (strlen($term) < 1) {
+            return collect();
+        }
+        if ($this->discountStudentId) {
+            $sel = Student::find($this->discountStudentId);
+            if ($sel && $this->discountStudentSearch === ($sel->full_name . ' (' . ($sel->admission_number ?? 'No Adm #') . ')')) {
+                return collect();
+            }
+        }
+        return Student::query()
+            ->with(['schoolClass'])
+            ->whereRaw('LOWER(status) = ?', ['active'])
+            ->where(function ($q) use ($term) {
+                $q->where('first_name', 'like', "%{$term}%")
+                  ->orWhere('last_name', 'like', "%{$term}%")
+                  ->orWhere('admission_number', 'like', "%{$term}%");
+            })
+            ->limit(10)
+            ->get();
+    }
+
+    public function selectDiscountStudent(int $id): void
+    {
+        $st = Student::find($id);
+        if ($st) {
+            $this->discountStudentId = $st->id;
+            $this->discountStudentSearch = $st->full_name . ' (' . ($st->admission_number ?? 'No Adm #') . ')';
+        }
+    }
+
+    #[Computed]
+    public function feeDiscounts()
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('student_fee_discounts')) {
+            return collect();
+        }
+        return StudentFeeDiscount::query()
+            ->with(['student.schoolClass'])
+            ->orderByDesc('is_active')
+            ->orderByDesc('id')
+            ->get();
+    }
+
+    public function saveDiscount(): void
+    {
+        $user = auth()->user();
+        abort_unless($user && $user->hasPermission('fees.manage'), 403);
+
+        $maxVal = $this->discountType === 'percent' ? 100 : 10000000;
+        $data = $this->validate([
+            'discountStudentId' => ['required', 'integer', 'exists:students,id'],
+            'discountCategory'  => ['required', 'string', 'max:100'],
+            'discountSession'   => ['nullable', 'string', 'max:20'],
+            'discountTerm'      => ['nullable', 'integer', 'between:1,3'],
+            'discountType'      => ['required', Rule::in(['percent', 'fixed'])],
+            'discountValue'     => ['required', 'numeric', 'gt:0', "lte:{$maxVal}"],
+            'discountReason'    => ['required', 'string', 'max:255'],
+        ], [
+            'discountStudentId.required' => 'Please select a student.',
+            'discountValue.lte' => $this->discountType === 'percent' ? 'Percentage cannot exceed 100%.' : 'Discount value is too large.',
+            'discountReason.required' => 'Please enter a reason (e.g. Staff Child, Full Scholarship, Sibling Discount).',
+        ]);
+
+        $discount = StudentFeeDiscount::create([
+            'student_id'     => (int) $data['discountStudentId'],
+            'category'       => trim((string) $data['discountCategory']),
+            'session'        => $data['discountSession'] ?: null,
+            'term'           => $data['discountTerm'] ? (int) $data['discountTerm'] : null,
+            'discount_type'  => $data['discountType'],
+            'discount_value' => $data['discountValue'],
+            'reason'         => trim((string) $data['discountReason']),
+            'is_active'      => true,
+            'created_by'     => $user->id,
+        ]);
+
+        Audit::log('fees.discount_created', $discount, [
+            'student_id' => $discount->student_id,
+            'type'       => $discount->discount_type,
+            'value'      => (string) $discount->discount_value,
+            'reason'     => $discount->reason,
+        ]);
+
+        $this->reset(['discountStudentId', 'discountStudentSearch', 'discountValue', 'discountReason']);
+        $this->clearBursarDashboardCache();
+        $this->dispatch('$refresh');
+        $this->dispatch('alert', message: 'Student discount / scholarship saved!', type: 'success');
+    }
+
+    public function toggleDiscount(int $id): void
+    {
+        $user = auth()->user();
+        abort_unless($user && $user->hasPermission('fees.manage'), 403);
+
+        $discount = StudentFeeDiscount::findOrFail($id);
+        $discount->update(['is_active' => ! $discount->is_active]);
+        $this->clearBursarDashboardCache();
+        $this->dispatch('$refresh');
+        $this->dispatch('alert', message: $discount->is_active ? 'Discount re-activated.' : 'Discount paused.', type: 'info');
     }
 
     public function deleteFeeStructure(int $feeId): void

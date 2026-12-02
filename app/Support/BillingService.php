@@ -6,12 +6,56 @@ use App\Models\AcademicSession;
 use App\Models\AcademicTerm;
 use App\Models\FeeStructure;
 use App\Models\Student;
+use App\Models\StudentFeeDiscount;
 use App\Models\Transaction;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class BillingService
 {
+    private static ?bool $discountsTableExists = null;
+
+    private static function hasDiscountsTable(): bool
+    {
+        if (self::$discountsTableExists === null) {
+            self::$discountsTableExists = Schema::hasTable('student_fee_discounts');
+        }
+        return self::$discountsTableExists;
+    }
+
+    /**
+     * Computes total discount amount applicable to a student's term base fee.
+     */
+    private static function computeStudentTermDiscount(Collection $studentDiscounts, float $baseDue, int $term, string $session): float
+    {
+        if ($baseDue <= 0.0 || $studentDiscounts->isEmpty()) {
+            return 0.0;
+        }
+
+        $matching = $studentDiscounts->filter(function (StudentFeeDiscount $d) use ($term, $session) {
+            $sessionOk = is_null($d->session) || $d->session === '' || $d->session === $session;
+            $termOk = is_null($d->term) || (int) $d->term === $term;
+            return $sessionOk && $termOk;
+        });
+
+        if ($matching->isEmpty()) {
+            return 0.0;
+        }
+
+        $remaining = $baseDue;
+        $totalDiscount = 0.0;
+        foreach ($matching as $d) {
+            $amt = $d->computeDiscountAmount($remaining);
+            $totalDiscount += $amt;
+            $remaining = max(0.0, $remaining - $amt);
+            if ($remaining <= 0.0) {
+                break;
+            }
+        }
+
+        return min($baseDue, round($totalDiscount, 2));
+    }
     /**
      * Resolves the configured fee amount due for a class, category, session, and term.
      * 
@@ -105,17 +149,32 @@ class BillingService
             ->where('is_void', false)
             ->get(['term', 'amount_paid', 'date', 'receipt_number']);
 
+        $studentDiscounts = self::hasDiscountsTable()
+            ? StudentFeeDiscount::query()
+                ->where('student_id', $student->id)
+                ->where('category', $category)
+                ->where('is_active', true)
+                ->where(function ($q) use ($session) {
+                    $q->whereNull('session')->orWhere('session', '')->orWhere('session', $session);
+                })
+                ->get()
+            : collect();
+
         $termsBreakdown = [];
         $unallocatedPaid = (float) $transactions->whereNull('term')->sum('amount_paid');
         $availableCredit = $unallocatedPaid;
         $totalDue = 0.0;
+        $totalDiscount = 0.0;
         $totalPaid = $unallocatedPaid;
         $pastArrears = 0.0;
 
         for ($t = 1; $t <= $upToTerm; $t++) {
-            $termDue = self::resolveFeeAmount($student->class_id, $category, $t, $session, $student->tenant_id);
+            $baseTermDue = self::resolveFeeAmount($student->class_id, $category, $t, $session, $student->tenant_id);
+            $termDiscount = self::computeStudentTermDiscount($studentDiscounts, $baseTermDue, $t, $session);
+            $termDue = max(0.0, $baseTermDue - $termDiscount);
             $directPaid = (float) $transactions->where('term', $t)->sum('amount_paid');
             $totalDue += $termDue;
+            $totalDiscount += $termDiscount;
             $totalPaid += $directPaid;
 
             // Apply direct payment + any rolling credit from prior terms / unallocated
@@ -170,6 +229,7 @@ class BillingService
             'current_term_paid'     => $currentTermPaid,
             'current_term_balance'  => $currentTermBalance,
             'past_arrears'          => $pastArrears,
+            'total_discount'        => $totalDiscount,
             'total_due'             => $totalDue,
             'total_paid'            => $totalPaid,
             'total_balance'         => $totalBalance,
@@ -258,12 +318,26 @@ class BillingService
             ->get()
             ->groupBy('student_id');
 
+        $discountsGrouped = self::hasDiscountsTable()
+            ? StudentFeeDiscount::query()
+                ->where('category', $category)
+                ->where('is_active', true)
+                ->whereIn('student_id', $studentIds)
+                ->where(function ($q) use ($session) {
+                    $q->whereNull('session')->orWhere('session', '')->orWhere('session', $session);
+                })
+                ->get()
+                ->groupBy('student_id')
+            : collect();
+
         $ledgers = [];
         foreach ($students as $student) {
             $studentPayments = $paymentsGrouped->get($student->id, collect());
+            $studentDiscounts = $discountsGrouped->get($student->id, collect());
             $unallocatedPaid = (float) $studentPayments->whereNull('term')->sum('paid');
             $availableCredit = $unallocatedPaid;
             $totalDue = 0.0;
+            $totalDiscount = 0.0;
             $totalPaid = $unallocatedPaid;
             $pastArrears = 0.0;
             $currentDue = 0.0;
@@ -271,9 +345,12 @@ class BillingService
             $currentBalance = 0.0;
 
             for ($t = 1; $t <= $upToTerm; $t++) {
-                $termDue = $resolveCachedFee((int) $student->class_id, $t);
+                $baseTermDue = $resolveCachedFee((int) $student->class_id, $t);
+                $termDiscount = self::computeStudentTermDiscount($studentDiscounts, $baseTermDue, $t, $session);
+                $termDue = max(0.0, $baseTermDue - $termDiscount);
                 $directPaid = (float) $studentPayments->where('term', $t)->sum('paid');
                 $totalDue += $termDue;
+                $totalDiscount += $termDiscount;
                 $totalPaid += $directPaid;
 
                 $funds = $directPaid + $availableCredit;
@@ -303,6 +380,7 @@ class BillingService
                 'current_term_paid'    => $currentPaid,
                 'current_term_balance' => $currentBalance,
                 'past_arrears'         => $pastArrears,
+                'total_discount'       => $totalDiscount,
                 'total_due'            => $totalDue,
                 'total_paid'           => $totalPaid,
                 'total_balance'        => $totalBalance,
@@ -391,6 +469,17 @@ class BillingService
 
         $paymentsGrouped = $payments->groupBy('student_id');
 
+        $discountsGrouped = self::hasDiscountsTable()
+            ? StudentFeeDiscount::query()
+                ->where('category', $category)
+                ->where('is_active', true)
+                ->where(function ($q) use ($session) {
+                    $q->whereNull('session')->orWhere('session', '')->orWhere('session', $session);
+                })
+                ->get()
+                ->groupBy('student_id')
+            : collect();
+
         // 3. Query active students
         $studentQuery = Student::query()
             ->with(['schoolClass:id,name,level', 'section:id,name', 'user:id,name,email'])
@@ -411,8 +500,9 @@ class BillingService
 
         return $studentQuery
             ->get()
-            ->map(function (Student $student) use ($term, $resolveCachedFee, $paymentsGrouped) {
+            ->map(function (Student $student) use ($term, $session, $resolveCachedFee, $paymentsGrouped, $discountsGrouped) {
                 $studentPayments = $paymentsGrouped->get($student->id, collect());
+                $studentDiscounts = $discountsGrouped->get($student->id, collect());
 
                 $totalDue = 0.0;
                 $unallocatedPaid = (float) $studentPayments->whereNull('term')->sum('paid');
@@ -424,7 +514,9 @@ class BillingService
                 $currentBalance = 0.0;
 
                 for ($t = 1; $t <= $term; $t++) {
-                    $dueForTerm = $resolveCachedFee($student->class_id, $t);
+                    $baseDue = $resolveCachedFee($student->class_id, $t);
+                    $termDiscount = self::computeStudentTermDiscount($studentDiscounts, $baseDue, $t, $session);
+                    $dueForTerm = max(0.0, $baseDue - $termDiscount);
                     $directPaid = (float) $studentPayments->where('term', $t)->sum('paid');
                     $totalDue += $dueForTerm;
                     $totalPaid += $directPaid;

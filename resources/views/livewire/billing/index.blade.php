@@ -39,6 +39,11 @@
                         <svg class="w-3.5 h-3.5 {{ $tab === 'fees' ? 'text-violet-100' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/></svg>
                         <span>Fee Structures</span>
                     </button>
+                    <button wire:click="$set('tab', 'discounts')" 
+                            class="px-3.5 py-2 text-xs font-bold rounded-xl transition-all duration-200 flex items-center gap-1.5 {{ $tab === 'discounts' ? 'bg-gradient-to-r from-teal-600 to-cyan-600 text-white shadow-md shadow-teal-600/25 ring-1 ring-teal-500/30' : 'text-slate-600 hover:text-slate-900 hover:bg-white/70' }}" wire:loading.attr="disabled" wire:loading.class="opacity-50 cursor-wait">
+                        <svg class="w-3.5 h-3.5 {{ $tab === 'discounts' ? 'text-teal-100' : 'text-slate-400' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                        <span>Discounts &amp; Scholarships</span>
+                    </button>
                 @endif
                 @if ($canPluginBills)
                     <button wire:click="$set('tab', 'plugin-bills')" 
@@ -1177,6 +1182,24 @@
                         @endif
                     </div>
                 </div>
+                @if (! $editingFeeId)
+                    <div class="rounded-xl bg-slate-50 border border-slate-200 p-3">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Or Bulk Apply to Multiple Classes at Once (Optional)</span>
+                            @if (!empty($bulkFeeClassIds))
+                                <span class="text-[11px] font-bold text-violet-700">{{ count($bulkFeeClassIds) }} selected</span>
+                            @endif
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            @foreach ($this->classes as $c)
+                                <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors {{ in_array((string) $c->id, array_map('strval', $bulkFeeClassIds), true) ? 'bg-violet-50 border-violet-300 text-violet-800' : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100' }}">
+                                    <input type="checkbox" wire:model.live="bulkFeeClassIds" value="{{ $c->id }}" class="rounded border-slate-300 text-violet-600 focus:ring-violet-500" />
+                                    <span>{{ $c->name }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
                 @if ($errors->hasAny(['feeClassId', 'feeCategory', 'feeAmountDue', 'feeSession', 'feeTerm']))
                     <div class="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-semibold text-rose-700 space-y-0.5">
                         @foreach (['feeClassId', 'feeCategory', 'feeAmountDue', 'feeSession', 'feeTerm'] as $field)
@@ -1271,6 +1294,147 @@
                 @endforelse
             </tbody>
         </x-table>
+    @elseif ($tab === 'discounts' && $canFees)
+        <div class="space-y-4">
+            <div class="rounded-2xl bg-white p-5 sm:p-6 shadow-sm ring-1 ring-slate-200">
+                <div class="mb-4 flex items-center gap-3">
+                    <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-cyan-600 text-white shadow-sm">
+                        <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                    </div>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-slate-900">Student Fee Discounts &amp; Scholarships</h3>
+                        <p class="text-xs text-slate-500">Apply staff-child waivers, sibling discounts, or scholarships — automatically reflected in Billing, Debtors, Receipts, Report Cards &amp; WhatsApp.</p>
+                    </div>
+                </div>
+
+                <form wire:submit="saveDiscount" class="space-y-3">
+                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div class="relative sm:col-span-2">
+                            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Student *</label>
+                            <input type="text" wire:model.live.debounce.250ms="discountStudentSearch" placeholder="Search student name or admission #..." class="input-compact w-full text-sm" />
+                            @if($this->discountSearchResults->isNotEmpty())
+                                <div class="absolute z-30 mt-1 w-full bg-white rounded-xl shadow-lg border border-slate-200 max-h-56 overflow-y-auto divide-y divide-slate-100">
+                                    @foreach($this->discountSearchResults as $st)
+                                        <button type="button" wire:click="selectDiscountStudent({{ $st->id }})" class="w-full text-left px-3.5 py-2 hover:bg-teal-50 flex items-center justify-between text-xs">
+                                            <span class="font-bold text-slate-900">{{ $st->full_name }}</span>
+                                            <span class="font-mono text-slate-500">{{ $st->admission_number }} · {{ $st->schoolClass?->name }}</span>
+                                        </button>
+                                    @endforeach
+                                </div>
+                            @endif
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Fee Category</label>
+                            <select wire:model.live="discountCategory" class="select w-full text-sm">
+                                @foreach($this->availableFeeCategories as $cat)
+                                    <option value="{{ $cat }}">{{ $cat }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Session / Term</label>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                <select wire:model.live="discountSession" class="select w-full text-xs">
+                                    <option value="">All</option>
+                                    @foreach($this->availableSessions as $sess)
+                                        <option value="{{ $sess }}">{{ $sess }}</option>
+                                    @endforeach
+                                </select>
+                                <select wire:model.live="discountTerm" class="select w-full text-xs">
+                                    <option value="">All Terms</option>
+                                    <option value="1">Term 1</option>
+                                    <option value="2">Term 2</option>
+                                    <option value="3">Term 3</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Discount Type</label>
+                            <select wire:model.live="discountType" class="select w-full text-sm">
+                                <option value="percent">Percentage (%)</option>
+                                <option value="fixed">Fixed Amount (₦)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Value ({{ $discountType === 'percent' ? '%' : '₦' }}) *</label>
+                            <input type="number" step="0.01" min="0.01" wire:model.live="discountValue" placeholder="{{ $discountType === 'percent' ? 'e.g. 50 or 100' : 'e.g. 10000' }}" class="input-compact w-full text-sm font-mono" />
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Reason *</label>
+                            <input type="text" list="discount-reasons" wire:model.live="discountReason" placeholder="e.g. Staff Child, Full Scholarship" class="input-compact w-full text-sm" />
+                            <datalist id="discount-reasons">
+                                <option value="Full Scholarship">
+                                <option value="Staff Child Discount">
+                                <option value="Sibling Discount">
+                                <option value="Orphan / Humanitarian Waiver">
+                                <option value="Merit Scholarship">
+                            </datalist>
+                        </div>
+                        <div class="flex items-end">
+                            <button type="submit" class="btn-primary w-full bg-teal-600 hover:bg-teal-700 border-none text-white">Save Concession</button>
+                        </div>
+                    </div>
+
+                    @if ($errors->hasAny(['discountStudentId', 'discountCategory', 'discountValue', 'discountReason']))
+                        <div class="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2 text-xs font-semibold text-rose-700">
+                            @foreach (['discountStudentId', 'discountCategory', 'discountValue', 'discountReason'] as $df)
+                                @error($df) <div>• {{ $message }}</div> @enderror
+                            @endforeach
+                        </div>
+                    @endif
+                </form>
+            </div>
+
+            <x-table>
+                <thead class="bg-slate-100/80 text-xs font-bold uppercase tracking-wider text-slate-600 border-b border-slate-200">
+                    <tr>
+                        <th class="px-5 py-3">Student</th>
+                        <th class="px-5 py-3">Category / Scope</th>
+                        <th class="px-5 py-3">Concession</th>
+                        <th class="px-5 py-3">Reason</th>
+                        <th class="px-5 py-3">Status</th>
+                        <th class="px-5 py-3 text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @forelse ($this->feeDiscounts as $d)
+                        <tr class="bg-white hover:bg-slate-50">
+                            <td class="px-5 py-3.5">
+                                <div class="text-sm font-bold text-slate-900">{{ $d->student?->full_name ?? 'Student #' . $d->student_id }}</div>
+                                <div class="text-xs text-slate-500 font-mono">{{ $d->student?->admission_number }} · {{ $d->student?->schoolClass?->name }}</div>
+                            </td>
+                            <td class="px-5 py-3.5 text-xs text-slate-700">
+                                <div class="font-bold">{{ $d->category }}</div>
+                                <div class="text-slate-500">{{ $d->session ?: 'All Sessions' }} · {{ $d->term ? 'Term ' . $d->term : 'All Terms' }}</div>
+                            </td>
+                            <td class="px-5 py-3.5 text-sm font-black font-mono text-teal-700">
+                                {{ $d->discount_type === 'percent' ? rtrim(rtrim(number_format((float) $d->discount_value, 2), '0'), '.') . '% OFF' : config('academyhub.currency_symbol', '₦') . number_format((float) $d->discount_value, 2) . ' OFF' }}
+                            </td>
+                            <td class="px-5 py-3.5 text-xs font-semibold text-slate-700">{{ $d->reason }}</td>
+                            <td class="px-5 py-3.5">
+                                @if ($d->is_active)
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">Active</span>
+                                @else
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">Paused</span>
+                                @endif
+                            </td>
+                            <td class="px-5 py-3.5 text-right">
+                                <button type="button" wire:click="toggleDiscount({{ $d->id }})" class="btn-outline btn-sm text-xs">
+                                    {{ $d->is_active ? 'Pause' : 'Activate' }}
+                                </button>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="6" class="px-5 py-10 text-center text-sm text-slate-500">No student discounts or scholarships configured yet.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </x-table>
+        </div>
     @elseif ($tab === 'transactions')
         @if (! $canTransactions)
             <div class="card-padded text-sm text-gray-600">Transactions are disabled for your account.</div>

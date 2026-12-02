@@ -96,6 +96,11 @@ HTML;
         '<path stroke-linecap="round" stroke-linejoin="round" d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 22V12h6v10"/>',
         request()->routeIs('parents.*')) !!}
 
+    {!! $navLink(route('whatsapp.desk'), 'WhatsApp Desk',
+        'bg-emerald-100', 'text-emerald-600',
+        '<path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>',
+        request()->routeIs('whatsapp.desk')) !!}
+
     {!! $navLink(route('analytics.dashboard'), 'School Analytics',
         'bg-purple-100', 'text-purple-600',
         '<path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>',
@@ -320,6 +325,11 @@ HTML;
         'bg-emerald-100', 'text-emerald-600',
         '<path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>',
         request()->routeIs('billing.*')) !!}
+
+    {!! $navLink(route('whatsapp.desk'), 'WhatsApp Desk',
+        'bg-green-100', 'text-green-600',
+        '<path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>',
+        request()->routeIs('whatsapp.desk')) !!}
 
     @if($user?->hasPermission('billing.transactions'))
         {!! $navLink(route('accounts'), 'Accounts Overview',
@@ -603,6 +613,20 @@ HTML;
                         'bg-sky-100', 'text-sky-500',
                         '<path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>',
                         request()->routeIs('messages')) !!}
+                @endif
+
+                @if(in_array($user?->role, ['admin', 'proprietor', 'bursar'], true))
+                    @php
+                        $waOpenTickets = \App\Models\SupportTicket::where('channel', 'whatsapp')->where('status', 'open')->count();
+                        $waBadge = $waOpenTickets > 0
+                            ? '<span class="ml-auto inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-black rounded-full bg-amber-100 text-amber-800 border border-amber-300">' . $waOpenTickets . '</span>'
+                            : '';
+                    @endphp
+                    {!! $navLink(route('whatsapp.desk'), 'WhatsApp Desk',
+                        'bg-emerald-100', 'text-emerald-600',
+                        '<path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>',
+                        request()->routeIs('whatsapp.desk'),
+                        $waBadge) !!}
                 @endif
 
                 @foreach($sidebarPlugins as $component)

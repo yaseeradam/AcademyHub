@@ -2275,8 +2275,43 @@ class WhatsAppController extends Controller
                     if (preg_match('/^(thank you for contacting|thanks for contacting|we\'re unavailable right now|we are currently unavailable|this is an automated (reply|message))/i', $text)) {
                         return response()->json(['status' => 'ignored_auto_reply']);
                     }
-                    \App\Support\WhatsAppService::sendPresence($from, 'composing', 3000, $tenant);
-                    $this->processIncomingWebhookMessage($from, $text, $buttonId);
+
+                    // Coalesce rapid split messages (e.g. "Subject break" then "Down" within 2.2s) into one AI turn
+                    $lowerTrim = strtolower(trim($text));
+                    $skipCoalesce = !empty($buttonId)
+                        || in_array($lowerTrim, ['login', 'logout', 'cancel', 'back', 'menu', 'help'], true)
+                        || \Illuminate\Support\Facades\Cache::has("whatsapp_state_{$from}");
+
+                    if (! $skipCoalesce) {
+                        $bufKey = "whatsapp_coalesce_buf_{$from}";
+                        $tokKey = "whatsapp_coalesce_tok_{$from}";
+                        $myToken = uniqid('wa_', true);
+
+                        $buf = \Illuminate\Support\Facades\Cache::get($bufKey, []);
+                        if (!is_array($buf)) {
+                            $buf = [];
+                        }
+                        $buf[] = $text;
+                        \Illuminate\Support\Facades\Cache::put($bufKey, $buf, now()->addSeconds(15));
+                        \Illuminate\Support\Facades\Cache::put($tokKey, $myToken, now()->addSeconds(15));
+
+                        \App\Support\WhatsAppService::sendPresence($from, 'composing', 3500, $tenant);
+                        usleep(2200000); // 2.2s debounce for rapid follow-up fragments
+
+                        if (\Illuminate\Support\Facades\Cache::get($tokKey) !== $myToken) {
+                            return response()->json(['status' => 'coalesced_into_next']);
+                        }
+
+                        $finalBuf = \Illuminate\Support\Facades\Cache::pull($bufKey, [$text]);
+                        \Illuminate\Support\Facades\Cache::forget($tokKey);
+                        $text = trim(implode(' ', array_filter(array_map('trim', (array) $finalBuf))));
+                    } else {
+                        \App\Support\WhatsAppService::sendPresence($from, 'composing', 3000, $tenant);
+                    }
+
+                    if ($text !== '') {
+                        $this->processIncomingWebhookMessage($from, $text, $buttonId);
+                    }
                 }
 
                 return response()->json(['status' => 'success']);
