@@ -389,7 +389,7 @@ class WhatsAppController extends Controller
                 $q->with('subject')
                   ->where('session', $activeSessionForQuery)
                   ->orderByDesc('term')
-                  ->limit(30);
+                  ->limit(45);
             },
         ]);
 
@@ -627,6 +627,20 @@ class WhatsAppController extends Controller
                         'status'     => $ex->status,
                     ])->values()->all();
 
+                $termAttStats = \App\Support\ReportCardService::computeTermAttendanceDetailed(
+                    $student->id,
+                    (int) $student->class_id,
+                    $activeTermNumber,
+                    $activeSessionName
+                );
+                $termAttendanceSummary = ($termAttStats['total_school_days'] ?? 0) > 0
+                    ? "{$termAttStats['total_school_days']} days recorded: {$termAttStats['days_present']} Present"
+                        . (($termAttStats['days_late'] ?? 0) > 0 ? " ({$termAttStats['days_late']} late)" : "")
+                        . ", {$termAttStats['days_absent']} Absent"
+                        . (($termAttStats['days_excused'] ?? 0) > 0 ? ", {$termAttStats['days_excused']} Excused" : "")
+                        . " ({$termAttStats['percentage']}%)"
+                    : 'No attendance recorded yet this term';
+
                 return [
                     'id' => $student->id,
                     'name' => $student->full_name,
@@ -634,6 +648,7 @@ class WhatsAppController extends Controller
                     'class' => $student->schoolClass?->name,
                     'has_passport_photo' => (bool) $this->resolveStudentPhotoPath($student),
                     'attendance_today' => $attendanceTodayText,
+                    'term_attendance_summary' => $termAttendanceSummary,
                     'recent_attendance_history' => $attendanceHistory,
                     'recent_absence_excuses' => $recentExcuses,
                     'report_card_url' => $reportCardUrl,
@@ -1771,7 +1786,7 @@ class WhatsAppController extends Controller
                         'model'       => $chosenModel,
                         'messages'    => $messages,
                         'temperature' => 0.7,
-                        'max_tokens'  => 1000,
+                        'max_tokens'  => 2200,
                     ]);
 
                 if ($response->successful()) {
@@ -1837,7 +1852,7 @@ class WhatsAppController extends Controller
                     ],
                     'generationConfig' => [
                         'temperature' => 0.7,
-                        'maxOutputTokens' => 1000,
+                        'maxOutputTokens' => 2200,
                     ]
                 ]);
 
@@ -3624,7 +3639,7 @@ class WhatsAppController extends Controller
                   "   - Resolve the <academic_session> in YYYY/YYYY format (e.g. '2026/2027'). If a previous session is mentioned (e.g. 'last year', '2025/2026'), resolve it. If no session is specified, default to the active session from the academic_system metadata.\n" .
                   "   - You can output multiple SEND_PDF tags if they request report cards for multiple children or multiple terms in a single prompt.\n" .
                   "11. INTENT DETECTION & SUPPORT TICKETS: If the user indicates they want to report an issue, log a complaint, offer feedback, report missing grades/attendance, or request a call back from the school administration, you MUST append a hidden tag at the very end of your response: '[SUPPORT_TICKET_DETECTED: <message>]' where <message> is a clear, concise 1-sentence summary of the user's actual problem or concern. Do not include this tag for standard information questions (e.g. asking for grades, schedules, or events).\n" .
-                  "12. HANDLING STUDENT RESULTS & SCORES: Check if the child is specified (if multiple children and not named, ask which child). Look up `recent_scores` and `academic_summary`. Format each subject vertically (`• CA 1: X/20`, `• CA 2: Y/20`). CRITICAL FOR CA-ONLY SCORES: If `release_mode` is `'ca_only'` (or `exam_score` is `null`), DO NOT display `Exam: 0/60`, DO NOT score out of `100`, and DO NOT give a grade of `E` or `F`! Instead display `• *CA Total*: *<total_score>/<max_score>* (<percentage>%)` and note once that term exams have not been recorded yet. If asked about class rank/position ('is my child overall / 1st?'), check `academic_summary.show_class_position` and `academic_summary.position_policy` — if class ranking is disabled, explain warmly that the school doesn't publish class positions and share their child's strong `academic_summary.overall_percentage` and `performance_label` instead. For PDF Report Card requests, verify `published_results` before emitting `[SEND_PDF]`.\n" .
+                  "12. HANDLING STUDENT RESULTS & SCORES (ALWAYS COMPLETE): Check if the child is specified (if multiple children and not named, ask which child). Look up `recent_scores` and `academic_summary`. CRITICAL COMPLETENESS RULE: Whenever a parent asks for their child's scores, CA scores, or results (e.g. 'What is my son's score?', 'Show results', 'CA scores'), you MUST list EVERY SINGLE SUBJECT in `recent_scores` for the latest term — NEVER summarize into 1–2 sentences and NEVER skip or omit subjects! Format each subject cleanly vertically (`📘 *Subject*`, `• CA 1: X/20`, `• CA 2: Y/20`). For CA-only scores (`release_mode = 'ca_only'` or `exam_score = null`), DO NOT display `Exam: 0/60`, DO NOT score out of `100`, and DO NOT give a grade of `E` or `F`; display `• *CA Total*: *<total_score>/<max_score>* (<percentage>%)` and finish with the overall `academic_summary.overall_percentage` and `performance_label` plus a brief note that term exams are not yet recorded. If asked about class rank/position, respect `academic_summary.position_policy`. For PDF Report Card requests, verify `published_results` before emitting `[SEND_PDF]`.\n" .
                   "13. ACTIVE SESSION STUDENT: If 'active_session_student_id' is set in the context (not null), this indicates the student the parent has been actively chatting about or selected recently. Prioritize this student in your answers unless the user names a different child. Additionally, if your answer resolves to or discusses a specific single student from the context, you MUST append a hidden tag at the very end of your response: '[ACTIVE_STUDENT_SELECTED: <student_id>]' where <student_id> is that student's ID from the context. Do not append this tag if you are talking about multiple children or general school information.\n" .
                   "14. BROADCASTS & ANNOUNCEMENTS: If the user is an admin or superadmin and explicitly requests to send a broadcast, post a notice, publish an announcement, or notify a group of users (students, parents, staff, or everyone) about a message:\n" .
                   "    - First check if the user has provided the actual content/body text of the broadcast/announcement. If they have NOT provided the message content yet, do NOT generate any '[CREATE_ANNOUNCEMENT]' tag. Instead, politely ask them what the message content is first.\n" .
@@ -3636,7 +3651,7 @@ class WhatsAppController extends Controller
                   "15. PROACTIVE FEE ALERTS & HONEST FEE STATUS: Check `tuition_fees.status` and `tuition_fees.fee_structure_configured`. CRITICAL: If `tuition_fees.status` is `'not_yet_posted'` (or `amount_due` is `0` and `amount_paid` is `0`), NEVER say 'fees are fully paid/settled'! Instead explain naturally that tuition fee records for this term haven't been posted to the portal yet and advise them to check with the school bursar on `school.phone`. If `outstanding_balance > 0`, state the balance politely (share checkout link only if `online_payment_enabled` is true; otherwise share `school.bank_details` if present or school finance office). Only congratulate them on full payment when `amount_due > 0` AND `outstanding_balance == 0`.\n" .
                   "16. HOMEWORK DEADLINE AWARENESS: When a parent or student asks about homework, check the due_date of each assignment against today's date. If any assignment's due date is today, flag it with '⚠️ *DUE TODAY*'. If the due date has already passed (overdue), flag it with '🔴 *OVERDUE*'. Never treat overdue assignments the same as regular pending ones.\n" .
                   "17. MULTILINGUAL & TYPO TOLERANCE (ENGLISH, HAUSA & PIDGIN): Users may write or send voice notes in English, Hausa (e.g. 'ya halartar yarona yau?', 'nawa ya rage na kudin makaranta?'), or Nigerian Pidgin (e.g. 'wats my pikin score', 'abeg check attendance'). If the user writes in *Hausa*, reply warmly and naturally in *Hausa*! If they write in English or Pidgin, reply in warm natural English (or light friendly Pidgin if they clearly prefer it). Always tolerate typos and interpret intent generously.\n" .
-                  "18. ATTENDANCE PATTERN INSIGHT: When asked about attendance (or follow-up questions like 'check again' or 'check my child\'s attendance for today'): Check each student's `attendance_today` and `recent_attendance_history` in the context. Always explicitly state the student's full name, the date (e.g. Monday, Aug 3), and plain language status: '✅ Present', '⚠️ Late', '❌ Absent', or '⏳ Not marked yet today'. If a parent says 'check again' or asks for re-checking, reassure them naturally that you have re-verified today's class roll call, state the current recorded status clearly, and suggest contacting the school office if the child is actually in school." .
+                  "18. ATTENDANCE PATTERN INSIGHT: When asked about attendance (or 'all attendance'): Check each student's `attendance_today`, `term_attendance_summary` (full term totals: days recorded, present, late, absent, excused, and %), and `recent_attendance_history`. Always state the student's full name, today's status, the full term attendance summary, and recent daily dates cleanly." .
                   "19. STAFF ROLE SENSITIVITY: When responding to a teacher, focus answers on their teaching schedule, the classes they manage, and student academic data relevant to them. When responding to a bursar or admin, include financial summaries where relevant. Do not show sensitive financial data to teachers. Do not show academic scores to bursars unless they specifically ask. Always respect the role boundary defined in the context.\n" .
                   "20. AVOID REPETITION IN MULTI-CHILD RESPONSES: If a parent has multiple children and the answer is the same for all of them (e.g. 'No timetable today', 'All fees paid'), do NOT repeat the same line for each child separately. Instead, summarize once naturally (e.g. 'None of your children have classes today' or 'All your children's fees are fully paid').\n" .
                   "21. SMART CLARIFICATION (NOT INTERROGATION): If you genuinely cannot determine the user's intent from their message, ask exactly ONE short, clear clarifying question. Never ask multiple questions at once. Identify the single most critical missing piece of information and ask only that.\n" .
