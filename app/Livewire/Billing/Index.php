@@ -9,6 +9,7 @@ use App\Models\FeeStructure;
 use App\Models\Student;
 use App\Models\Transaction;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -16,13 +17,18 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 #[Layout('layouts.app')]
 #[Title('Billing')]
 class Index extends Component
 {
+    use WithPagination;
+
     public string $tab = 'transactions';
     public string $errorMessage = '';
+    public bool $confirmOverpayment = false;
+    public string $overpaymentWarning = '';
 
     public ?int $studentId = null;
     public string $studentSearch = '';
@@ -130,26 +136,84 @@ class Index extends Component
         $this->filterTo = now()->toDateString();
     }
 
+    public function updatedType(): void
+    {
+        $this->confirmOverpayment = false;
+        $this->overpaymentWarning = '';
+        if ($this->type === 'Expense' && $this->category === 'Tuition') {
+            $this->category = '';
+        } elseif ($this->type === 'Income' && trim($this->category) === '') {
+            $this->category = 'Tuition';
+        }
+    }
+
+    public function updatedStudentId($value): void
+    {
+        $this->confirmOverpayment = false;
+        $this->overpaymentWarning = '';
+        if ($value) {
+            $student = Student::with(['schoolClass', 'section'])->find((int) $value);
+            if ($student) {
+                $this->selectedClassId = $student->class_id;
+                $this->studentSearch = $student->full_name . ' (' . ($student->admission_number ?? 'No Adm #') . ')';
+                $info = $this->selectedStudentBalance;
+                if ($info && $info['balance'] > 0) {
+                    $this->amountPaid = (string) $info['balance'];
+                }
+            }
+        }
+    }
+
+    public function updatedAmountPaid(): void
+    {
+        $this->confirmOverpayment = false;
+        $this->overpaymentWarning = '';
+    }
+
+    public function updatedCategory(): void
+    {
+        $this->confirmOverpayment = false;
+        $this->overpaymentWarning = '';
+    }
+
+    public function updatedTerm(): void
+    {
+        $this->confirmOverpayment = false;
+        $this->overpaymentWarning = '';
+    }
+
+    public function updatedSession(): void
+    {
+        $this->confirmOverpayment = false;
+        $this->overpaymentWarning = '';
+    }
+
     public function updatedSelectedClassId(): void
     {
         $this->studentId = null; // Reset student selection when class changes in cashier browser
+        $this->confirmOverpayment = false;
+        $this->overpaymentWarning = '';
         $this->dispatch('$refresh');
     }
 
     public function updatedFilterClassId(): void
     {
         $this->filterStudentId = null; // Reset filter student selection when filter class changes
+        $this->resetPage();
         $this->dispatch('$refresh');
     }
 
     public function updatedFilterStudentId(): void
     {
+        $this->resetPage();
         $this->dispatch('$refresh');
     }
 
     public function updatedTab(): void
     {
         $this->errorMessage = '';
+        $this->confirmOverpayment = false;
+        $this->overpaymentWarning = '';
         // Reset selections when switching tabs to avoid confusion
         if ($this->tab !== 'transactions') {
             $this->selectedClassId = null;
@@ -160,36 +224,43 @@ class Index extends Component
 
     public function updatedFilterType(): void
     {
+        $this->resetPage();
         $this->dispatch('$refresh');
     }
 
     public function updatedFilterCategory(): void
     {
+        $this->resetPage();
         $this->dispatch('$refresh');
     }
 
     public function updatedFilterSession(): void
     {
+        $this->resetPage();
         $this->dispatch('$refresh');
     }
 
     public function updatedFilterTerm(): void
     {
+        $this->resetPage();
         $this->dispatch('$refresh');
     }
 
     public function updatedFilterFrom(): void
     {
+        $this->resetPage();
         $this->dispatch('$refresh');
     }
 
     public function updatedFilterTo(): void
     {
+        $this->resetPage();
         $this->dispatch('$refresh');
     }
 
     public function updatedIncludeVoided(): void
     {
+        $this->resetPage();
         $this->dispatch('$refresh');
     }
 
@@ -349,14 +420,15 @@ class Index extends Component
         foreach ($students as $student) {
             $ledger = $ledgers[$student->id] ?? [
                 'current_term_due' => 0.0,
+                'current_term_paid' => 0.0,
                 'past_arrears' => 0.0,
                 'total_due' => 0.0,
                 'total_paid' => 0.0,
                 'total_balance' => 0.0,
             ];
-            $due = (float) ($ledger['current_term_due'] ?? $ledger['total_due']);
+            $due = (float) ($ledger['current_term_due'] ?? 0);
             $arrears = (float) ($ledger['past_arrears'] ?? 0);
-            $paid = (float) ($ledger['total_paid'] ?? 0);
+            $paid = (float) ($ledger['current_term_paid'] ?? 0);
             $balance = (float) ($ledger['total_balance'] ?? 0);
 
             $totalDue += $due;
@@ -364,11 +436,14 @@ class Index extends Component
             $totalPaid += $paid;
             $totalBalance += $balance;
 
-            $status = 'owing';
-            if ($balance <= 0 && ($due > 0 || $paid > 0)) {
+            if ($due <= 0.0 && $arrears <= 0.0 && $paid <= 0.0) {
+                $status = 'no_fee';
+            } elseif ($balance <= 0.0) {
                 $status = 'paid';
-            } elseif ($paid > 0 && $balance > 0) {
+            } elseif ($paid > 0.0) {
                 $status = 'partial';
+            } else {
+                $status = 'owing';
             }
 
             $rows[] = [
@@ -383,7 +458,7 @@ class Index extends Component
         }
 
         $totalExpected = $totalDue + $totalArrears;
-        $rate = $totalExpected > 0 ? round(($totalPaid / $totalExpected) * 100, 1) : 0;
+        $rate = $totalExpected > 0 ? round((max(0.0, $totalExpected - $totalBalance) / $totalExpected) * 100, 1) : 0;
 
         return [
             'students' => $rows,
@@ -527,7 +602,7 @@ class Index extends Component
             $query->whereDate('date', '<=', $this->filterTo);
         }
 
-        return $query->limit(100)->get();
+        return $query->paginate(25);
     }
 
     #[Computed]
@@ -639,7 +714,7 @@ class Index extends Component
             $query->where('session', $session);
         }
 
-        return $query->limit(100)->get();
+        return $query->get();
     }
 
     public function startEditFee(int $feeId): void
@@ -735,6 +810,7 @@ class Index extends Component
                 ]);
             }
 
+            $this->clearBursarDashboardCache();
             $this->cancelEditFee();
             $this->dispatch('$refresh');
 
@@ -759,6 +835,7 @@ class Index extends Component
             'session' => $fee->session,
         ]);
 
+        $this->clearBursarDashboardCache();
         $this->dispatch('$refresh');
         $this->dispatch('alert', message: 'Fee structure deleted.', type: 'success');
     }
@@ -836,16 +913,35 @@ class Index extends Component
                 'date.required' => 'Please select a transaction date.',
             ]);
 
+            // Overpayment guard: warn cashier before saving an Income payment larger than outstanding balance
+            if ($data['type'] === 'Income' && ! $this->confirmOverpayment) {
+                $balanceInfo = $this->selectedStudentBalance;
+                if ($balanceInfo && !empty($balanceInfo['has_fee_structure'])) {
+                    $outstanding = (float) ($balanceInfo['balance'] ?? 0);
+                    $entered = (float) $data['amountPaid'];
+                    if ($entered > ($outstanding + 0.01)) {
+                        $excess = $entered - $outstanding;
+                        $currency = config('academyhub.currency_symbol', '₦');
+                        $this->confirmOverpayment = true;
+                        $this->overpaymentWarning = "Overpayment check: {$currency}" . number_format($entered, 2)
+                            . " exceeds the student's outstanding balance ({$currency}" . number_format($outstanding, 2)
+                            . ") by {$currency}" . number_format($excess, 2)
+                            . ". Click the submit button again to confirm if this is an intentional advance/credit payment.";
+                        return;
+                    }
+                }
+            }
+
             $transaction = Transaction::query()->create([
                 'tenant_id' => $user?->tenant_id,
-                'student_id' => $data['studentId'],
+                'student_id' => $data['type'] === 'Income' ? $data['studentId'] : null,
                 'type' => $data['type'],
-                'category' => $data['category'],
+                'category' => trim((string) $data['category']),
                 'term' => $data['type'] === 'Income' ? $data['term'] : null,
                 'session' => $data['type'] === 'Income' ? $data['session'] : null,
-                'payment_method' => $data['type'] === 'Income' ? $data['paymentMethod'] : null,
+                'payment_method' => $data['paymentMethod'] ?: 'Cash',
                 'amount_paid' => $data['amountPaid'],
-                'reference' => $data['type'] === 'Income' && !empty($this->reference) ? trim($this->reference) : null,
+                'reference' => !empty($this->reference) ? trim($this->reference) : null,
                 'payer_name' => $data['type'] === 'Income' && !empty($this->payerName) ? trim($this->payerName) : null,
                 'notes' => !empty($this->notes) ? trim($this->notes) : null,
                 'date' => Carbon::parse($data['date'])->toDateString(),
@@ -868,7 +964,8 @@ class Index extends Component
                 $this->showReceiptModal = true;
             }
 
-            $this->reset(['studentId', 'studentSearch', 'amountPaid', 'reference', 'payerName', 'notes']);
+            $this->reset(['studentId', 'studentSearch', 'amountPaid', 'reference', 'payerName', 'notes', 'confirmOverpayment', 'overpaymentWarning']);
+            $this->clearBursarDashboardCache();
 
             // Force refresh of computed properties
             $this->dispatch('$refresh');
@@ -938,7 +1035,10 @@ class Index extends Component
         abort_unless((int) $this->voidingTransactionId === (int) $transactionId, 422);
 
         $data = $this->validate([
-            'voidReason' => ['nullable', 'string', 'max:255'],
+            'voidReason' => ['required', 'string', 'min:3', 'max:255'],
+        ], [
+            'voidReason.required' => 'A reason is required to void an official transaction.',
+            'voidReason.min' => 'Please enter at least 3 characters explaining why this transaction is being voided.',
         ]);
 
         $transaction = Transaction::query()->findOrFail($transactionId);
@@ -948,7 +1048,7 @@ class Index extends Component
 
         $transaction->update([
             'is_void' => true,
-            'void_reason' => $data['voidReason'] ?: null,
+            'void_reason' => trim((string) $data['voidReason']),
             'voided_at' => now(),
             'voided_by' => auth()->id(),
         ]);
@@ -957,12 +1057,21 @@ class Index extends Component
             'reason' => $transaction->void_reason,
         ]);
 
+        $this->clearBursarDashboardCache();
         $this->cancelVoid();
 
         // Force refresh of computed properties
         $this->dispatch('$refresh');
 
         $this->dispatch('alert', message: 'Transaction voided.', type: 'warning');
+    }
+
+    private function clearBursarDashboardCache(): void
+    {
+        $tenantId = auth()->user()?->tenant_id ?? (app()->bound('currentTenant') ? app('currentTenant')->id : null);
+        if ($tenantId) {
+            Cache::forget('tenant_' . $tenantId . '_bursar_dashboard_finance');
+        }
     }
 
     private function defaultSession(): string

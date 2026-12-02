@@ -61,13 +61,11 @@ class Transaction extends Model
 
     public static function nextReceiptNumber(): string
     {
-        // Use database-level locking and highest numeric suffix to prevent duplicate receipt numbers
+        // Use database-level locking and highest numeric suffix across all REC-% receipts to prevent duplicates
         return \Illuminate\Support\Facades\DB::transaction(function () {
             $receipts = self::query()
                 ->whereNotNull('receipt_number')
                 ->where('receipt_number', 'like', 'REC-%')
-                ->orderByDesc('id')
-                ->limit(50)
                 ->lockForUpdate()
                 ->pluck('receipt_number');
 
@@ -83,7 +81,7 @@ class Transaction extends Model
 
             $next = $maxNumber + 1;
 
-            return 'REC-' . str_pad((string) $next, 3, '0', STR_PAD_LEFT);
+            return 'REC-' . str_pad((string) $next, 4, '0', STR_PAD_LEFT);
         });
     }
 

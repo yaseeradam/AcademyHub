@@ -46,53 +46,22 @@
 
     $tenantId = $user?->tenant_id ?? (app()->bound('currentTenant') ? app('currentTenant')->id : 1);
 
-    $financeData = \Illuminate\Support\Facades\Cache::remember('tenant_' . $tenantId . '_bursar_dashboard_finance', \DateInterval::createFromDateString('15 minutes'), function () use ($tenantId) {
-        $estimatedTuitionDueAllTime = (float) DB::table('students')
-            ->where('students.tenant_id', $tenantId)
-            ->leftJoin('fee_structures', function ($join) use ($tenantId) {
-                $join->on('fee_structures.class_id', '=', 'students.class_id')
-                    ->where('fee_structures.tenant_id', '=', $tenantId)
-                    ->where('fee_structures.category', '=', 'Tuition')
-                    ->whereNull('fee_structures.term')
-                    ->whereNull('fee_structures.session');
-            })
-            ->sum('fee_structures.amount_due');
+    $financeData = \Illuminate\Support\Facades\Cache::remember('tenant_' . $tenantId . '_bursar_dashboard_finance', \DateInterval::createFromDateString('15 minutes'), function () {
+        $activeTermNumber = AcademicTerm::activeTermNumber();
+        $activeSessionName = AcademicTerm::activeSessionName() ?: date('Y') . '/' . (date('Y') + 1);
+
+        $debtors = \App\Support\BillingService::getDebtors('Tuition', $activeTermNumber, $activeSessionName);
 
         $incomeAllTime = (float) Transaction::query()
             ->where('type', 'Income')
             ->where('is_void', false)
             ->sum('amount_paid');
 
-        $outstandingPaymentsEstimate = max(0.0, $estimatedTuitionDueAllTime - $incomeAllTime);
-
-        $dueByStudent = DB::table('students')
-            ->where('students.tenant_id', $tenantId)
-            ->leftJoin('fee_structures', function ($join) use ($tenantId) {
-                $join->on('fee_structures.class_id', '=', 'students.class_id')
-                    ->where('fee_structures.tenant_id', '=', $tenantId)
-                    ->where('fee_structures.category', '=', 'Tuition')
-                    ->whereNull('fee_structures.term')
-                    ->whereNull('fee_structures.session');
-            })
-            ->select('students.id', DB::raw('COALESCE(SUM(fee_structures.amount_due), 0) as due'))
-            ->groupBy('students.id');
-
-        $paidByStudent = DB::table('transactions')
-            ->where('transactions.tenant_id', $tenantId)
-            ->where('type', 'Income')
-            ->where('is_void', false)
-            ->whereNotNull('student_id')
-            ->select('student_id', DB::raw('SUM(amount_paid) as paid'))
-            ->groupBy('student_id');
-
-        $overdueInvoices = DB::query()
-            ->fromSub($dueByStudent, 'd')
-            ->leftJoinSub($paidByStudent, 'p', 'p.student_id', '=', 'd.id')
-            ->whereRaw('d.due > COALESCE(p.paid, 0)')
-            ->count();
+        $outstandingPaymentsEstimate = (float) $debtors->sum('balance');
+        $overdueInvoices = $debtors->count();
 
         return [
-            'estimatedTuitionDueAllTime' => $estimatedTuitionDueAllTime,
+            'estimatedTuitionDueAllTime' => (float) $debtors->sum('due'),
             'incomeAllTime' => $incomeAllTime,
             'outstandingPaymentsEstimate' => $outstandingPaymentsEstimate,
             'overdueInvoices' => $overdueInvoices,
@@ -109,30 +78,31 @@
         ->with(['student'])
         ->where('type', 'Income')
         ->where('is_void', false)
-        ->latest('created_at')
+        ->orderByDesc('date')
+        ->orderByDesc('id')
         ->limit(8)
         ->get();
 
-    // Payment methods breakdown
+    // Payment methods breakdown (by transaction date)
     $paymentMethods = Transaction::query()
         ->where('type', 'Income')
         ->where('is_void', false)
-        ->whereMonth('created_at', now()->month)
-        ->whereYear('created_at', now()->year)
+        ->whereMonth('date', now()->month)
+        ->whereYear('date', now()->year)
         ->select('payment_method', DB::raw('COUNT(*) as count'), DB::raw('SUM(amount_paid) as total'))
         ->groupBy('payment_method')
         ->orderByDesc('total')
         ->get();
 
-    // Monthly revenue trend (last 6 months)
+    // Monthly revenue trend (last 6 months by transaction date)
     $monthlyRevenue = [];
     for ($i = 5; $i >= 0; $i--) {
         $month = now()->subMonths($i);
         $revenue = Transaction::query()
             ->where('type', 'Income')
             ->where('is_void', false)
-            ->whereYear('created_at', $month->year)
-            ->whereMonth('created_at', $month->month)
+            ->whereYear('date', $month->year)
+            ->whereMonth('date', $month->month)
             ->sum('amount_paid');
         
         $monthlyRevenue[] = [

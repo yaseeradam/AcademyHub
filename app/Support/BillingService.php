@@ -94,12 +94,14 @@ class BillingService
         $upToTerm = $upToTerm ?? AcademicTerm::activeTermNumber();
         $upToTerm = max(1, min(3, (int) $upToTerm));
 
-        // Fetch all transactions for this student, category, and session
+        // Fetch all transactions for this student, category, and session (including unallocated session-null payments)
         $transactions = Transaction::query()
             ->where('student_id', $student->id)
             ->where('type', 'Income')
             ->where('category', $category)
-            ->where('session', $session)
+            ->where(function ($q) use ($session) {
+                $q->whereNull('session')->orWhere('session', $session);
+            })
             ->where('is_void', false)
             ->get(['term', 'amount_paid', 'date', 'receipt_number']);
 
@@ -249,7 +251,9 @@ class BillingService
             ->where('category', $category)
             ->where('is_void', false)
             ->whereIn('student_id', $studentIds)
-            ->where('session', $session)
+            ->where(function ($q) use ($session) {
+                $q->whereNull('session')->orWhere('session', $session);
+            })
             ->groupBy('student_id', 'term')
             ->get()
             ->groupBy('student_id');

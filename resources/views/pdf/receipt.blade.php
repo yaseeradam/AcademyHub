@@ -491,6 +491,43 @@
                 </div>
             </div>
 
+            @php
+                $receiptLedger = $ledger ?? null;
+                if (!$receiptLedger && $transaction->student) {
+                    $receiptLedger = \App\Support\BillingService::getStudentTermLedger(
+                        $transaction->student,
+                        $transaction->session ?: null,
+                        $transaction->term ?: null,
+                        $transaction->category ?: 'Tuition'
+                    );
+                }
+            @endphp
+            @if ($receiptLedger && ($receiptLedger['total_due'] ?? 0) > 0 && !$transaction->is_void)
+                <div class="info-section" style="background: #f0fdf4; border-color: #86efac; margin-top: -8px;">
+                    <div class="info-title" style="color: #065f46; border-bottom-color: #10b981;">ACCOUNT BALANCE SUMMARY ({{ strtoupper($transaction->category ?: 'TUITION') }})</div>
+                    <div class="payment-grid">
+                        <div class="payment-item" style="width: 33.33%;">
+                            <div class="payment-item-label" style="color: #475569;">Total Fee Expected:</div>
+                            <div class="payment-item-value">{!! $currencyHtml !!}{{ number_format((float) $receiptLedger['total_due'], 2) }}</div>
+                        </div>
+                        <div class="payment-item" style="width: 33.33%;">
+                            <div class="payment-item-label" style="color: #065f46;">Total Paid to Date:</div>
+                            <div class="payment-item-value" style="color: #059669;">{!! $currencyHtml !!}{{ number_format((float) $receiptLedger['total_paid'], 2) }}</div>
+                        </div>
+                        <div class="payment-item" style="width: 33.33%;">
+                            <div class="payment-item-label" style="color: {{ ($receiptLedger['total_balance'] ?? 0) > 0 ? '#991b1b' : '#065f46' }};">Balance Remaining:</div>
+                            <div class="payment-item-value" style="color: {{ ($receiptLedger['total_balance'] ?? 0) > 0 ? '#dc2626' : '#059669' }};">
+                                @if (($receiptLedger['total_balance'] ?? 0) > 0)
+                                    {!! $currencyHtml !!}{{ number_format((float) $receiptLedger['total_balance'], 2) }}
+                                @else
+                                    PAID IN FULL ({!! $currencyHtml !!}0.00)
+                                @endif
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             <div class="notes-section">
                 <div class="notes-title">IMPORTANT NOTES:</div>
                 <div class="notes-content">

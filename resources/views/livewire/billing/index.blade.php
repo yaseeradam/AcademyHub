@@ -421,71 +421,75 @@
                     <div class="lg:col-span-5 bg-gradient-to-b from-slate-50 via-slate-50/70 to-white rounded-2xl p-4 sm:p-5 lg:p-6 border-2 border-slate-200/90 shadow-sm flex flex-col justify-between space-y-4">
                         
                         {{-- Payment Method Pills (Cash, Transfer, POS) --}}
-                        @if ($type === 'Income')
-                            <div>
-                                <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2 flex items-center justify-between">
-                                    <span>Payment Method</span>
-                                    <span class="text-[11px] text-emerald-700 font-extrabold capitalize">{{ $paymentMethod }} Selected</span>
-                                </label>
-                                <div class="grid grid-cols-3 gap-2">
-                                    <!-- CASH -->
-                                    <button type="button" 
-                                            wire:click="setPaymentMethod('Cash')" 
-                                            class="relative flex flex-col items-center justify-center py-3 px-2 rounded-xl border-2 transition-all {{ $paymentMethod === 'Cash' ? 'border-emerald-500 bg-emerald-50/90 text-emerald-800 shadow-md ring-2 ring-emerald-500/20' : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-200 hover:bg-emerald-50/30' }}">
-                                        <div class="w-8 h-8 rounded-full flex items-center justify-center mb-1 {{ $paymentMethod === 'Cash' ? 'bg-emerald-200/60 text-emerald-800' : 'bg-slate-100 text-slate-500' }}">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"></path>
-                                            </svg>
-                                        </div>
-                                        <span class="text-xs font-black">Cash</span>
-                                        @if($paymentMethod === 'Cash')
-                                            <span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-emerald-600 flex items-center justify-center text-[10px] text-white shadow-xs">✓</span>
-                                        @endif
-                                    </button>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-2 flex items-center justify-between">
+                                <span>Payment Method</span>
+                                <span class="text-[11px] text-emerald-700 font-extrabold capitalize">{{ $paymentMethod }} Selected</span>
+                            </label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <!-- CASH -->
+                                <button type="button" 
+                                        wire:click="setPaymentMethod('Cash')" 
+                                        class="relative flex flex-col items-center justify-center py-3 px-2 rounded-xl border-2 transition-all {{ $paymentMethod === 'Cash' ? 'border-emerald-500 bg-emerald-50/90 text-emerald-800 shadow-md ring-2 ring-emerald-500/20' : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-200 hover:bg-emerald-50/30' }}">
+                                    <div class="w-8 h-8 rounded-full flex items-center justify-center mb-1 {{ $paymentMethod === 'Cash' ? 'bg-emerald-200/60 text-emerald-800' : 'bg-slate-100 text-slate-500' }}">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"></path>
+                                        </svg>
+                                    </div>
+                                    <span class="text-xs font-black">Cash</span>
+                                    @if($paymentMethod === 'Cash')
+                                        <span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-emerald-600 flex items-center justify-center text-[10px] text-white shadow-xs">✓</span>
+                                    @endif
+                                </button>
 
-                                    <!-- TRANSFER -->
-                                    <button type="button" 
-                                            wire:click="setPaymentMethod('Transfer')" 
-                                            class="relative flex flex-col items-center justify-center py-3 px-2 rounded-xl border-2 transition-all {{ $paymentMethod === 'Transfer' ? 'border-indigo-500 bg-indigo-50/90 text-indigo-800 shadow-md ring-2 ring-indigo-500/20' : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-200 hover:bg-indigo-50/30' }}">
-                                        <div class="w-8 h-8 rounded-full flex items-center justify-center mb-1 {{ $paymentMethod === 'Transfer' ? 'bg-indigo-200/60 text-indigo-800' : 'bg-slate-100 text-slate-500' }}">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z"></path>
-                                            </svg>
-                                        </div>
-                                        <span class="text-xs font-black">Transfer</span>
-                                        @if($paymentMethod === 'Transfer')
-                                            <span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-indigo-600 flex items-center justify-center text-[10px] text-white shadow-xs">✓</span>
-                                        @endif
-                                    </button>
+                                <!-- TRANSFER -->
+                                <button type="button" 
+                                        wire:click="setPaymentMethod('Transfer')" 
+                                        class="relative flex flex-col items-center justify-center py-3 px-2 rounded-xl border-2 transition-all {{ $paymentMethod === 'Transfer' ? 'border-indigo-500 bg-indigo-50/90 text-indigo-800 shadow-md ring-2 ring-indigo-500/20' : 'border-slate-200 bg-white text-slate-600 hover:border-indigo-200 hover:bg-indigo-50/30' }}">
+                                    <div class="w-8 h-8 rounded-full flex items-center justify-center mb-1 {{ $paymentMethod === 'Transfer' ? 'bg-indigo-200/60 text-indigo-800' : 'bg-slate-100 text-slate-500' }}">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 14v3m4-3v3m4-3v3M3 21h18M3 10h18M3 7l9-4 9 4M4 10h16v11H4V10z"></path>
+                                        </svg>
+                                    </div>
+                                    <span class="text-xs font-black">Transfer</span>
+                                    @if($paymentMethod === 'Transfer')
+                                        <span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-indigo-600 flex items-center justify-center text-[10px] text-white shadow-xs">✓</span>
+                                    @endif
+                                </button>
 
-                                    <!-- POS -->
-                                    <button type="button" 
-                                            wire:click="setPaymentMethod('POS')" 
-                                            class="relative flex flex-col items-center justify-center py-3 px-2 rounded-xl border-2 transition-all {{ $paymentMethod === 'POS' ? 'border-purple-500 bg-purple-50/90 text-purple-800 shadow-md ring-2 ring-purple-500/20' : 'border-slate-200 bg-white text-slate-600 hover:border-purple-200 hover:bg-purple-50/30' }}">
-                                        <div class="w-8 h-8 rounded-full flex items-center justify-center mb-1 {{ $paymentMethod === 'POS' ? 'bg-purple-200/60 text-purple-800' : 'bg-slate-100 text-slate-500' }}">
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path>
-                                            </svg>
-                                        </div>
-                                        <span class="text-xs font-black">POS / Card</span>
-                                        @if($paymentMethod === 'POS')
-                                            <span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-purple-600 flex items-center justify-center text-[10px] text-white shadow-xs">✓</span>
-                                        @endif
-                                    </button>
-                                </div>
+                                <!-- POS -->
+                                <button type="button" 
+                                        wire:click="setPaymentMethod('POS')" 
+                                        class="relative flex flex-col items-center justify-center py-3 px-2 rounded-xl border-2 transition-all {{ $paymentMethod === 'POS' ? 'border-purple-500 bg-purple-50/90 text-purple-800 shadow-md ring-2 ring-purple-500/20' : 'border-slate-200 bg-white text-slate-600 hover:border-purple-200 hover:bg-purple-50/30' }}">
+                                    <div class="w-8 h-8 rounded-full flex items-center justify-center mb-1 {{ $paymentMethod === 'POS' ? 'bg-purple-200/60 text-purple-800' : 'bg-slate-100 text-slate-500' }}">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path>
+                                        </svg>
+                                    </div>
+                                    <span class="text-xs font-black">POS / Card</span>
+                                    @if($paymentMethod === 'POS')
+                                        <span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-purple-600 flex items-center justify-center text-[10px] text-white shadow-xs">✓</span>
+                                    @endif
+                                </button>
                             </div>
+                        </div>
 
-                            {{-- Payment Specific Details (Transfer / POS reference, Payer Name) --}}
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                                <div>
-                                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        {{-- Payment Specific Details (Reference / Voucher #, and Payer Name for Income) --}}
+                        <div class="grid grid-cols-1 {{ $type === 'Income' ? 'sm:grid-cols-2' : '' }} gap-2.5 pt-1">
+                            <div>
+                                <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                                    @if ($type === 'Expense')
+                                        Voucher / Invoice / Ref # (Optional)
+                                    @else
                                         {{ $paymentMethod === 'Transfer' ? 'Bank Transfer / Teller Ref #' : ($paymentMethod === 'POS' ? 'POS Terminal RRN / Code' : 'Payment Reference (Optional)') }}
-                                    </label>
-                                    <input type="text" 
-                                           wire:model.live="reference" 
-                                           placeholder="{{ $paymentMethod === 'Transfer' ? 'e.g. GTB/TRF/482019' : ($paymentMethod === 'POS' ? 'e.g. 000482918' : 'Receipt / Ref #') }}" 
-                                           class="w-full text-xs rounded-xl border-slate-300 bg-white text-slate-900 font-mono shadow-xs focus:border-emerald-500 focus:ring-emerald-500" />
-                                </div>
+                                    @endif
+                                </label>
+                                <input type="text" 
+                                       wire:model.live="reference" 
+                                       placeholder="{{ $type === 'Expense' ? 'e.g. VCH-2026-014' : ($paymentMethod === 'Transfer' ? 'e.g. GTB/TRF/482019' : ($paymentMethod === 'POS' ? 'e.g. 000482918' : 'Receipt / Ref #')) }}" 
+                                       class="w-full text-xs rounded-xl border-slate-300 bg-white text-slate-900 font-mono shadow-xs focus:border-emerald-500 focus:ring-emerald-500" />
+                            </div>
+                            @if ($type === 'Income')
                                 <div>
                                     <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
                                         Depositor / Payer Name
@@ -495,8 +499,8 @@
                                            placeholder="e.g. Mr. &amp; Mrs. Adeleke" 
                                            class="w-full text-xs rounded-xl border-slate-300 bg-white text-slate-900 shadow-xs focus:border-emerald-500 focus:ring-emerald-500" />
                                 </div>
-                            </div>
-                        @endif
+                            @endif
+                        </div>
 
                         {{-- Cashier Memo / Notes --}}
                         <div class="pt-0.5">
@@ -559,13 +563,24 @@
                             </div>
                         </div>
 
+                        {{-- Overpayment Warning Banner --}}
+                        @if ($confirmOverpayment && $overpaymentWarning)
+                            <div class="rounded-xl bg-amber-50 border-2 border-amber-300 p-3 text-xs font-semibold text-amber-900 flex items-start gap-2">
+                                <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                                <span>{{ $overpaymentWarning }}</span>
+                            </div>
+                        @endif
+
                         {{-- Action Button --}}
                         <div class="pt-2">
                             <button type="submit" 
                                     wire:loading.attr="disabled"
-                                    class="w-full py-4 px-6 rounded-2xl font-bold text-white text-base shadow-lg transition-all duration-200 flex items-center justify-center gap-2 {{ $type === 'Income' ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-emerald-500/25' : 'bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 shadow-rose-500/25' }}">
+                                    class="w-full py-4 px-6 rounded-2xl font-bold text-white text-base shadow-lg transition-all duration-200 flex items-center justify-center gap-2 {{ $confirmOverpayment ? 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 shadow-amber-500/25' : ($type === 'Income' ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-emerald-500/25' : 'bg-gradient-to-r from-rose-600 to-pink-600 hover:from-rose-700 hover:to-pink-700 shadow-rose-500/25') }}">
                                 <span wire:loading.remove wire:target="saveTransaction" class="flex items-center gap-2">
-                                    @if ($type === 'Income')
+                                    @if ($confirmOverpayment)
+                                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                        <span>Confirm Overpayment &amp; Record ₦{{ number_format((float)$amountPaid, 2) }}</span>
+                                    @elseif ($type === 'Income')
                                         @if ($paymentMethod === 'Cash')
                                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
                                             <span>Confirm &amp; Record {{ (float)$amountPaid > 0 ? '₦' . number_format((float)$amountPaid, 2) . ' ' : '' }}Cash Payment</span>
@@ -617,6 +632,8 @@
                             'category' => $filterCategory,
                             'class_id' => $filterClassId,
                             'student_id' => $filterStudentId,
+                            'session' => $filterSession,
+                            'term' => $filterTerm,
                             'from' => $filterFrom,
                             'to' => $filterTo,
                             'include_voided' => $includeVoided ? 1 : null,
@@ -628,7 +645,7 @@
                     @endif
                 </div>
             </div>
-            <div class="grid gap-2.5 sm:gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+            <div class="grid gap-2.5 sm:gap-3 grid-cols-2 sm:grid-cols-4 lg:grid-cols-8">
                 <div class="relative">
                     <select wire:model.live="filterType" class="select appearance-none text-xs sm:text-sm pr-8 cursor-pointer w-full">
                         <option value="">All Types</option>
@@ -657,6 +674,28 @@
                         @foreach ($this->filterStudents as $student)
                             <option value="{{ $student->id }}">{{ $student->full_name }}</option>
                         @endforeach
+                    </select>
+                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
+                        <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                    </div>
+                </div>
+                <div class="relative">
+                    <select wire:model.live="filterSession" class="select appearance-none text-xs sm:text-sm pr-8 cursor-pointer w-full">
+                        <option value="">All Sessions</option>
+                        @foreach ($this->availableSessions as $sess)
+                            <option value="{{ $sess }}">{{ $sess }}</option>
+                        @endforeach
+                    </select>
+                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
+                        <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                    </div>
+                </div>
+                <div class="relative">
+                    <select wire:model.live="filterTerm" class="select appearance-none text-xs sm:text-sm pr-8 cursor-pointer w-full">
+                        <option value="">All Terms</option>
+                        <option value="1">Term 1</option>
+                        <option value="2">Term 2</option>
+                        <option value="3">Term 3</option>
                     </select>
                     <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
                         <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
@@ -769,7 +808,7 @@
                     <th class="px-5 py-3">Class</th>
                     <th class="px-5 py-3 text-right">Current Term Due</th>
                     <th class="px-5 py-3 text-right">Previous Arrears</th>
-                    <th class="px-5 py-3 text-right">Total Paid</th>
+                    <th class="px-5 py-3 text-right">Paid (This Term)</th>
                     <th class="px-5 py-3 text-right">Total Outstanding</th>
                     <th class="px-5 py-3 text-right">Action</th>
                 </tr>
@@ -797,7 +836,7 @@
                             @endif
                         </td>
                         <td class="px-5 py-4 text-right text-sm font-bold text-emerald-600 font-mono">
-                            {{ config('academyhub.currency_symbol') }}{{ number_format($row['paid'], 2) }}
+                            {{ config('academyhub.currency_symbol') }}{{ number_format($row['current_paid'] ?? $row['paid'], 2) }}
                         </td>
                         <td class="px-5 py-4 text-right">
                             <span class="inline-flex items-center px-2.5 py-1 rounded-xl text-xs font-black bg-rose-50 text-rose-700 border-2 border-rose-300 font-mono shadow-2xs">
@@ -992,7 +1031,7 @@
                         <th class="px-4 py-3">Arm</th>
                         <th class="px-4 py-3 text-right">Term Due</th>
                         <th class="px-4 py-3 text-right">Past Arrears</th>
-                        <th class="px-4 py-3 text-right">Total Paid</th>
+                        <th class="px-4 py-3 text-right">Paid (Term)</th>
                         <th class="px-4 py-3 text-right">Balance</th>
                         <th class="px-4 py-3 text-center">Status</th>
                         <th class="px-4 py-3 text-right">Action</th>
@@ -1034,7 +1073,11 @@
                                 @endif
                             </td>
                             <td class="px-4 py-3.5 text-center">
-                                @if($row['status'] === 'paid')
+                                @if($row['status'] === 'no_fee')
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                                        No Fee Set
+                                    </span>
+                                @elseif($row['status'] === 'paid')
                                     <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-2xs">
                                         ✓ Paid in Full
                                     </span>
@@ -1320,10 +1363,13 @@
                             <tr class="bg-rose-50 border-y border-rose-200">
                                 <td colspan="7" class="px-5 py-3">
                                     <div class="flex gap-2">
-                                        <input wire:model.live="voidReason" type="text" class="input-compact flex-1 bg-white border-rose-300" placeholder="Void reason (optional)" />
+                                        <input wire:model.live="voidReason" type="text" class="input-compact flex-1 bg-white border-rose-300" placeholder="Reason for voiding (required, e.g. Duplicate entry or wrong amount)" />
                                         <button type="button" wire:click="cancelVoid" class="btn-outline btn-sm" wire:loading.attr="disabled" wire:loading.class="opacity-50 cursor-wait">Cancel</button>
                                         <button type="button" wire:click="confirmVoid({{ $t->id }})" class="btn-primary btn-sm bg-rose-600 hover:bg-rose-700 border-none text-white">Confirm Void</button>
                                     </div>
+                                    @error('voidReason')
+                                        <p class="mt-1.5 text-xs font-semibold text-rose-700">{{ $message }}</p>
+                                    @enderror
                                 </td>
                             </tr>
                         @endif
@@ -1334,6 +1380,12 @@
                     @endforelse
                 </tbody>
             </x-table>
+
+            @if ($this->transactions->hasPages())
+                <div class="mt-4">
+                    {{ $this->transactions->links() }}
+                </div>
+            @endif
         @endif
     @elseif ($tab === 'plugin-bills' && $canPluginBills)
         @if ($errorMessage)
@@ -1521,7 +1573,7 @@
                 </div>
 
                 <div class="mt-6 flex flex-col sm:flex-row gap-2.5">
-                    <a href="{{ route('billing.receipt', $rt->id) }}" 
+                    <a href="{{ route('billing.receipt', $rt) }}" 
                        target="_blank"
                        class="flex-1 py-3 px-4 rounded-xl text-center font-bold text-xs text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-md shadow-emerald-600/30 flex items-center justify-center gap-2 transition-all active:scale-95">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>

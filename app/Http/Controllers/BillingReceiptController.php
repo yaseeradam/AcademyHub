@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Transaction;
+use App\Support\BillingService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Response;
 
@@ -13,10 +14,21 @@ class BillingReceiptController extends Controller
         abort_unless($transaction->type === 'Income', 404);
         abort_unless($transaction->receipt_number, 404);
 
-        $transaction->load('student');
+        $transaction->load(['student.schoolClass', 'student.section']);
+
+        $ledger = null;
+        if ($transaction->student) {
+            $ledger = BillingService::getStudentTermLedger(
+                $transaction->student,
+                $transaction->session ?: null,
+                $transaction->term ?: null,
+                $transaction->category ?: 'Tuition'
+            );
+        }
 
         $pdf = Pdf::loadView('pdf.receipt', [
             'transaction' => $transaction,
+            'ledger'      => $ledger,
         ])->setPaper('a4');
 
         return response($pdf->output(), 200, [
