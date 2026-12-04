@@ -2576,9 +2576,58 @@ class WhatsAppController extends Controller
         return [];
     }
 
+    /**
+     * Normalizes a typed Nigerian phone number (0806..., 234806..., +234806..., with spaces/dashes)
+     * to its trailing 10 digits. Returns null when the text isn't a bare phone number.
+     */
+    private function extractPhoneLast10(string $raw): ?string
+    {
+        $compact = preg_replace('/[\s\-\(\)\.]/', '', trim($raw));
+        if (!preg_match('/^\+?\d{10,14}$/', $compact)) {
+            return null;
+        }
+        $digits = preg_replace('/\D/', '', $compact);
+        if (strlen($digits) === 10) {
+            return $digits;
+        }
+        if (strlen($digits) === 11 && str_starts_with($digits, '0')) {
+            return substr($digits, 1);
+        }
+        if (strlen($digits) === 13 && str_starts_with($digits, '234')) {
+            return substr($digits, 3);
+        }
+        return null;
+    }
+
+    /**
+     * Finds an active parent account by phone number (WhatsApp phone on file, or a child's guardian phone).
+     */
+    private function findParentByPhone(string $last10): ?\App\Models\User
+    {
+        $parent = \App\Models\User::where('role', 'parent')
+            ->where('is_active', true)
+            ->where('whatsapp_phone', 'LIKE', "%{$last10}")
+            ->first();
+        if ($parent) {
+            return $parent;
+        }
+
+        $student = \App\Models\Student::where('guardian_phone', 'LIKE', "%{$last10}")
+            ->whereRaw("LOWER(status) = 'active'")
+            ->first();
+        if ($student) {
+            return $student->parents()->where('is_active', true)->first();
+        }
+
+        return null;
+    }
+
     private function classifyLoginIdentifierInput(string $rawInput): string
     {
         $trimmed = trim($rawInput);
+        if ($this->extractPhoneLast10($trimmed) !== null) {
+            return 'phone';
+        }
         if ($trimmed === '' || preg_match('/\s/', $trimmed) || str_contains($trimmed, '?') || strlen($trimmed) > 80) {
             return 'conversational';
         }
@@ -2989,6 +3038,29 @@ class WhatsAppController extends Controller
                         return;
                     }
 
+                    if ($inputKind === 'phone') {
+                        $typedLast10 = $this->extractPhoneLast10($trimmedId);
+                        $phoneParent = $typedLast10 ? $this->findParentByPhone($typedLast10) : null;
+                        if ($phoneParent) {
+                            $pFirst = \Illuminate\Support\Str::before(trim($phoneParent->name), ' ') ?: $phoneParent->name;
+                            $stateObj['data']['identifier'] = $phoneParent->email;
+                            $stateObj['data']['display_name'] = $pFirst;
+                            $stateObj['data']['login_via'] = 'phone';
+                            $stateObj['data']['phone_last10'] = $typedLast10;
+                            $stateObj['step'] = 'LOGIN_PASSWORD';
+                            $stateObj['attempts'] = 0;
+                            \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
+
+                            $this->sendMetaMessage($phone, "Thanks, *{$pFirst}*! I found your account. Please type your phone number again as your password.");
+                            return;
+                        }
+
+                        $stateObj['attempts'] = ($stateObj['attempts'] ?? 0) + 1;
+                        \Illuminate\Support\Facades\Cache::put($cacheKey, $stateObj, now()->addMinutes(20));
+                        $this->sendMetaMessage($phone, "Hmm, I couldn't find a parent account linked to *{$trimmedId}*. Please check the number, or send your registered email address instead.");
+                        return;
+                    }
+
                     if ($inputKind === 'valid_student_admission') {
                         $student = \App\Models\Student::whereRaw('UPPER(admission_number) = ?', [strtoupper($trimmedId)])
                             ->whereRaw("LOWER(status) = 'active'")
@@ -3164,7 +3236,13 @@ class WhatsAppController extends Controller
 
                     $firstName = $displayName ?: (\Illuminate\Support\Str::before(trim($user->name), ' ') ?: $user->name);
 
-                    if (!\Illuminate\Support\Facades\Hash::check($password, $user->password)) {
+                    // Phone-number login (parents): password may simply be the same phone number
+                    $viaPhone = ($stateObj['data']['login_via'] ?? '') === 'phone' && $user->role === 'parent';
+                    $phonePasswordOk = $viaPhone
+                        && $this->extractPhoneLast10($password) !== null
+                        && $this->extractPhoneLast10($password) === ($stateObj['data']['phone_last10'] ?? null);
+
+                    if (!$phonePasswordOk && !\Illuminate\Support\Facades\Hash::check($password, $user->password)) {
                         $stateObj['attempts'] = ($stateObj['attempts'] ?? 0) + 1;
                         if ($stateObj['attempts'] >= 3) {
                             \Illuminate\Support\Facades\Cache::forget($cacheKey);
@@ -3355,6 +3433,30 @@ class WhatsAppController extends Controller
         // 3. Unauthenticated / Pre-Login Caller: Seamless Bare/Mentioned-Email Sign-In OR Natural Human Pre-Login AI
         if (!$user) {
             $trimmedText = trim($text);
+
+            // Bare phone number (e.g. "08066991939") → parent phone login, password is the same number
+            $bareLast10 = $this->extractPhoneLast10($trimmedText);
+            if ($bareLast10 !== null) {
+                $guestTenantP = $this->resolveGuestTenant();
+                $phoneParent = $guestTenantP ? $this->findParentByPhone($bareLast10) : null;
+                if ($phoneParent) {
+                    $pFirst = \Illuminate\Support\Str::before(trim($phoneParent->name), ' ') ?: $phoneParent->name;
+                    \Illuminate\Support\Facades\Cache::put($cacheKey, [
+                        'step' => 'LOGIN_PASSWORD',
+                        'data' => [
+                            'school'       => $guestTenantP->slug,
+                            'identifier'   => $phoneParent->email,
+                            'display_name' => $pFirst,
+                            'login_via'    => 'phone',
+                            'phone_last10' => $bareLast10,
+                        ],
+                        'attempts' => 0,
+                    ], now()->addMinutes(20));
+
+                    $this->sendMetaMessage($phone, "Thanks, *{$pFirst}*! I found your account. Please type your phone number again as your password to connect your WhatsApp.");
+                    return;
+                }
+            }
             $extractedEmail = null;
             if (!preg_match('/\s/', $trimmedText) && filter_var($trimmedText, FILTER_VALIDATE_EMAIL) !== false) {
                 $extractedEmail = $trimmedText;
