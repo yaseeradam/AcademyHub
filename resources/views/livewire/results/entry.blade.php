@@ -550,6 +550,23 @@
                                                     </span>
                                                 @endif
                                             </div>
+                                            @if($canManageRelease && $classId)
+                                                @if($isCa1Released)
+                                                    <button type="button" wire:click="toggleReleaseComponent('ca1')" wire:loading.attr="disabled"
+                                                        class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 text-[10px] font-extrabold shadow-xs transition-all cursor-pointer"
+                                                        title="CA1 is Released to Parents & Locked. Click to Unrelease / Unlock.">
+                                                        <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                                        <span>Released</span>
+                                                    </button>
+                                                @else
+                                                    <button type="button" wire:click="toggleReleaseComponent('ca1')" wire:loading.attr="disabled"
+                                                        class="inline-flex items-center gap-1 rounded-lg border-2 border-blue-400 bg-white hover:bg-blue-50 text-blue-700 px-2.5 py-1 text-[10px] font-extrabold shadow-xs transition-all cursor-pointer"
+                                                        title="Click to Release CA1 to Parents & Lock for Teachers.">
+                                                        <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 119 0v3.75M3.75 21.75h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H3.75A2.25 2.25 0 001.5 13.5v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+                                                        <span>Release</span>
+                                                    </button>
+                                                @endif
+                                            @endif
                                         </div>
                                     </th>
                                     <th class="px-5 py-3.5 text-center text-xs font-black uppercase tracking-wider text-green-700 bg-green-50/50">
@@ -566,6 +583,23 @@
                                                     </span>
                                                 @endif
                                             </div>
+                                            @if($canManageRelease && $classId)
+                                                @if($isCa2Released)
+                                                    <button type="button" wire:click="toggleReleaseComponent('ca2')" wire:loading.attr="disabled"
+                                                        class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 text-[10px] font-extrabold shadow-xs transition-all cursor-pointer"
+                                                        title="CA2 is Released to Parents & Locked. Click to Unrelease / Unlock.">
+                                                        <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                                        <span>Released</span>
+                                                    </button>
+                                                @else
+                                                    <button type="button" wire:click="toggleReleaseComponent('ca2')" wire:loading.attr="disabled"
+                                                        class="inline-flex items-center gap-1 rounded-lg border-2 border-emerald-400 bg-white hover:bg-emerald-50 text-emerald-700 px-2.5 py-1 text-[10px] font-extrabold shadow-xs transition-all cursor-pointer"
+                                                        title="Click to Release CA2 to Parents & Lock for Teachers.">
+                                                        <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 119 0v3.75M3.75 21.75h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H3.75A2.25 2.25 0 001.5 13.5v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+                                                        <span>Release</span>
+                                                    </button>
+                                                @endif
+                                            @endif
                                         </div>
                                     </th>
                                     <th class="px-5 py-3.5 text-center text-xs font-black uppercase tracking-wider text-amber-700 bg-amber-50/50">
@@ -582,6 +616,23 @@
                                                     </span>
                                                 @endif
                                             </div>
+                                            @if($canManageRelease && $classId)
+                                                @if($isExamReleased)
+                                                    <button type="button" wire:click="toggleReleaseComponent('exam')" wire:loading.attr="disabled"
+                                                        class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 text-[10px] font-extrabold shadow-xs transition-all cursor-pointer"
+                                                        title="Exam is Released to Parents & Locked. Click to Unrelease / Unlock.">
+                                                        <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                                                        <span>Released</span>
+                                                    </button>
+                                                @else
+                                                    <button type="button" wire:click="toggleReleaseComponent('exam')" wire:loading.attr="disabled"
+                                                        class="inline-flex items-center gap-1 rounded-lg border-2 border-amber-400 bg-white hover:bg-amber-50 text-amber-700 px-2.5 py-1 text-[10px] font-extrabold shadow-xs transition-all cursor-pointer"
+                                                        title="Click to Release Exam to Parents & Lock for Teachers.">
+                                                        <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 119 0v3.75M3.75 21.75h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H3.75A2.25 2.25 0 001.5 13.5v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+                                                        <span>Release</span>
+                                                    </button>
+                                                @endif
+                                            @endif
                                         </div>
                                     </th>
                                     <th class="px-6 py-4 text-center text-xs font-black uppercase tracking-wider text-purple-700">Total</th>
