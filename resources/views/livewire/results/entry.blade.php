@@ -690,7 +690,6 @@
                                     </th>
                                     <th class="px-6 py-4 text-center text-xs font-black uppercase tracking-wider text-purple-700">Total</th>
                                     <th class="px-6 py-4 text-center text-xs font-black uppercase tracking-wider text-gray-700">Grade</th>
-                                    <th class="px-6 py-4 text-center text-xs font-black uppercase tracking-wider text-gray-700">Psychomotor</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-100">
@@ -796,19 +795,10 @@
                                                 {{ $grade }}
                                             </div>
                                         </td>
-
-                                        {{-- Psychomotor --}}
-                                        <td class="px-6 py-4 text-center">
-                                            <button type="button" wire:click="openPsychomotor({{ $student->id }}, '{{ addslashes($student->full_name) }}')"
-                                                class="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 transition-colors">
-                                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                                                Assess
-                                            </button>
-                                        </td>
                                     </tr>
                                 @empty
                                     <tr>
-                                        <td colspan="7" class="px-6 py-12 text-center text-gray-500">No students found</td>
+                                        <td colspan="6" class="px-6 py-12 text-center text-gray-500">No students found</td>
                                     </tr>
                                 @endforelse
                             </tbody>
@@ -926,14 +916,6 @@
                                             @disabled($examLocked)
                                             class="w-full rounded-xl border-2 {{ $examError ? 'border-red-400 bg-red-50 text-red-950 focus:border-red-500' : ($examLocked ? 'border-gray-200 bg-gray-100 text-gray-500' : 'border-amber-200 bg-amber-50 text-gray-900 focus:border-amber-500') }} px-2 py-2 text-center text-sm font-bold focus:bg-white focus:ring-0 disabled:opacity-60 disabled:cursor-not-allowed">
                                     </div>
-                                </div>
-
-                                <div class="mt-4 flex justify-end">
-                                    <button type="button" wire:click="openPsychomotor({{ $student->id }}, '{{ addslashes($student->full_name) }}')"
-                                        class="flex items-center gap-2 rounded-xl bg-gray-100 px-4 py-2 text-xs font-bold text-gray-600 hover:bg-gray-200 transition-colors">
-                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
-                                        Assess Traits
-                                    </button>
                                 </div>
                             </div>
                         @empty
