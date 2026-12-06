@@ -2835,8 +2835,47 @@ class WhatsAppController extends Controller
         $this->sendMetaMessage($phone, $fallback);
     }
 
+    /**
+     * Permanently records every parent message and bot reply so conversations can be reviewed later.
+     * Never throws; passwords typed during sign-in are stored as hidden.
+     */
+    private function logWhatsAppChat(string $direction, string $phone, string $message, bool $sensitive = false): void
+    {
+        try {
+            static $tableOk = null;
+            if ($tableOk === null) {
+                $tableOk = \Illuminate\Support\Facades\Schema::hasTable('whatsapp_chat_logs');
+            }
+            if (! $tableOk) {
+                return;
+            }
+
+            $digits = preg_replace('/\D/', '', $phone);
+            $last10 = strlen($digits) >= 10 ? substr($digits, -10) : $digits;
+            $tenantId = app()->bound('currentTenant') ? (app('currentTenant')->id ?? null) : null;
+            $userId = $last10 !== ''
+                ? \App\Models\User::withoutGlobalScopes()->where('whatsapp_phone', 'LIKE', "%{$last10}")->value('id')
+                : null;
+
+            \App\Models\WhatsAppChatLog::withoutGlobalScopes()->create([
+                'tenant_id'    => $tenantId,
+                'user_id'      => $userId,
+                'phone'        => $digits,
+                'direction'    => $direction,
+                'message'      => $sensitive ? '[hidden — sign-in password]' : mb_substr($message, 0, 6000),
+                'is_sensitive' => $sensitive,
+                'created_at'   => now(),
+            ]);
+        } catch (\Throwable $e) {
+            // Logging must never break the bot
+        }
+    }
+
     private function processIncomingWebhookMessage(string $phone, string $text, ?string $buttonId = null): void
     {
+        $inState = \Illuminate\Support\Facades\Cache::get("whatsapp_state_{$phone}");
+        $this->logWhatsAppChat('in', $phone, $text, ($inState['step'] ?? '') === 'LOGIN_PASSWORD');
+
         $textLower = strtolower(trim($text));
 
         if ($buttonId) {
@@ -4181,6 +4220,8 @@ class WhatsAppController extends Controller
 
     private function sendMetaMessage(string $toPhone, string $messageText, ?string $mediaUrl = null, ?string $filename = null, ?array $buttons = null, ?array $listSections = null, ?string $listButtonText = 'Select Service 📱'): bool
     {
+        $this->logWhatsAppChat('out', $toPhone, $messageText . ($filename ? " [file: {$filename}]" : ''));
+
         $provider = config('services.whatsapp.provider', 'evolution');
 
         if ($provider === 'evolution') {
