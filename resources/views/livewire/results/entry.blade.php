@@ -40,27 +40,6 @@
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-                @if($classId && ($user?->role === 'admin' || $user?->hasPermission('results.review') || $user?->hasPermission('results.publish')))
-                    @if($this->isPublished())
-                        <button type="button" wire:click="togglePublishResults" wire:loading.attr="disabled"
-                            class="flex items-center justify-center gap-2 rounded-xl bg-emerald-700/90 border border-emerald-400 px-3 py-2.5 sm:px-4 sm:py-3 text-xs sm:text-sm font-bold text-white shadow-lg transition-all hover:bg-emerald-800 whitespace-nowrap"
-                            title="Results are visible to parents & students. Click to hide.">
-                            <span class="h-2 w-2 rounded-full bg-emerald-300 animate-pulse"></span>
-                            <span wire:loading.remove wire:target="togglePublishResults">Results Released</span>
-                            <span wire:loading wire:target="togglePublishResults">Updating...</span>
-                        </button>
-                    @else
-                        <button type="button" wire:click="togglePublishResults" wire:loading.attr="disabled"
-                            class="flex items-center justify-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-600 px-3 py-2.5 sm:px-4 sm:py-3 text-xs sm:text-sm font-bold text-white shadow-lg transition-all whitespace-nowrap"
-                            title="Results are hidden from parents & students. Click to release.">
-                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 119 0v3.75M3.75 21.75h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H3.75A2.25 2.25 0 001.5 13.5v6.75a2.25 2.25 0 002.25 2.25z" />
-                            </svg>
-                            <span wire:loading.remove wire:target="togglePublishResults">Release to Parents</span>
-                            <span wire:loading wire:target="togglePublishResults">Releasing...</span>
-                        </button>
-                    @endif
-                @endif
                 @if($user?->hasPermission('results.review'))
                     <a href="{{ route('results.submissions') }}" 
                        class="flex items-center justify-center gap-2 rounded-xl bg-white/20 px-3 py-2.5 sm:px-4 sm:py-3 text-xs sm:text-sm font-bold text-white backdrop-blur-sm transition-all hover:bg-white/30 whitespace-nowrap">
@@ -237,7 +216,7 @@
                 $maxMarks = $this->maxMarks();
             @endphp
             
-            {{-- Status and Review Banner --}}
+            {{-- Publication Status Notice (Publishing is managed exclusively in Broadsheet) --}}
             @if($this->isPublished())
                 <div class="mb-6 rounded-2xl border-2 border-emerald-300 bg-emerald-50/90 p-4 sm:p-5 shadow-sm">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -249,52 +228,20 @@
                             </div>
                             <div class="flex-1">
                                 <div class="flex items-center gap-2">
-                                    <h4 class="text-sm font-black text-emerald-950">Results Released to Parents & Students</h4>
-                                    <span class="rounded-full bg-emerald-200 px-2 py-0.5 text-[10px] font-black uppercase text-emerald-900 tracking-wider">Live on Portals</span>
+                                    <h4 class="text-sm font-black text-emerald-950">Results Published</h4>
+                                    <span class="rounded-full bg-emerald-200 px-2 py-0.5 text-[10px] font-black uppercase text-emerald-900 tracking-wider">Locked</span>
                                 </div>
-                                <p class="text-xs font-medium text-emerald-800 mt-0.5">Report cards and grades for this class are active and visible to parents and students on their portal. Scores are locked against teacher changes.</p>
+                                <p class="text-xs font-medium text-emerald-800 mt-0.5">Results for this class are published and locked. Publishing, unpublishing, and report card downloads are managed in Broadsheet.</p>
                             </div>
                         </div>
-                        @if($user?->role === 'admin' || $user?->hasPermission('results.review') || $user?->hasPermission('results.publish'))
-                            <button type="button" wire:click="togglePublishResults" wire:loading.attr="disabled"
-                                class="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-700 transition-all self-end sm:self-auto whitespace-nowrap">
-                                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                                </svg>
-                                <span wire:loading.remove wire:target="togglePublishResults">Unrelease / Hide from Parents</span>
-                                <span wire:loading wire:target="togglePublishResults">Updating...</span>
-                            </button>
+                        @if($user?->hasPermission('results.broadsheet'))
+                            <a href="{{ route('results.broadsheet') }}" wire:navigate
+                               class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 transition-all self-end sm:self-auto whitespace-nowrap">
+                                Open Broadsheet
+                            </a>
                         @endif
                     </div>
                 </div>
-            @elseif($user?->role === 'admin' || $user?->hasPermission('results.review') || $user?->hasPermission('results.publish'))
-                <div class="mb-6 rounded-2xl border-2 border-amber-200 bg-amber-50/70 p-4 sm:p-5 shadow-sm">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div class="flex items-center gap-3">
-                            <div class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-amber-200 text-amber-900">
-                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-                                </svg>
-                            </div>
-                            <div class="flex-1">
-                                <div class="flex items-center gap-2">
-                                    <h4 class="text-sm font-black text-amber-950">Results Hidden from Parents & Students (Draft Mode)</h4>
-                                    <span class="rounded-full bg-amber-200 px-2 py-0.5 text-[10px] font-black uppercase text-amber-900 tracking-wider">Unreleased</span>
-                                </div>
-                                <p class="text-xs font-medium text-amber-800 mt-0.5">Teachers can enter and submit scores. Parents and students cannot view any scores or download report cards until you release them.</p>
-                            </div>
-                        </div>
-                        <button type="button" wire:click="togglePublishResults" wire:loading.attr="disabled"
-                            class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 transition-all self-end sm:self-auto whitespace-nowrap">
-                            <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
-                            </svg>
-                            <span wire:loading.remove wire:target="togglePublishResults">Release Results to Parents/Students</span>
-                            <span wire:loading wire:target="togglePublishResults">Releasing...</span>
-                        </button>
-                    </div>
             @endif
 
             {{-- Submission Review Banner (by Arm or Single) --}}
@@ -603,23 +550,6 @@
                                                     </span>
                                                 @endif
                                             </div>
-                                            @if($canManageRelease && $classId)
-                                                @if($isCa1Released)
-                                                    <button type="button" wire:click="toggleReleaseComponent('ca1')" wire:loading.attr="disabled"
-                                                        class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 text-[10px] font-extrabold shadow-xs transition-all cursor-pointer"
-                                                        title="CA1 is Released to Parents & Locked. Click to Unrelease / Unlock.">
-                                                        <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                                        <span>Released</span>
-                                                    </button>
-                                                @else
-                                                    <button type="button" wire:click="toggleReleaseComponent('ca1')" wire:loading.attr="disabled"
-                                                        class="inline-flex items-center gap-1 rounded-lg border-2 border-blue-400 bg-white hover:bg-blue-50 text-blue-700 px-2.5 py-1 text-[10px] font-extrabold shadow-xs transition-all cursor-pointer"
-                                                        title="Click to Release CA1 to Parents & Lock for Teachers.">
-                                                        <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 119 0v3.75M3.75 21.75h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H3.75A2.25 2.25 0 001.5 13.5v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
-                                                        <span>Release</span>
-                                                    </button>
-                                                @endif
-                                            @endif
                                         </div>
                                     </th>
                                     <th class="px-5 py-3.5 text-center text-xs font-black uppercase tracking-wider text-green-700 bg-green-50/50">
@@ -636,23 +566,6 @@
                                                     </span>
                                                 @endif
                                             </div>
-                                            @if($canManageRelease && $classId)
-                                                @if($isCa2Released)
-                                                    <button type="button" wire:click="toggleReleaseComponent('ca2')" wire:loading.attr="disabled"
-                                                        class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 text-[10px] font-extrabold shadow-xs transition-all cursor-pointer"
-                                                        title="CA2 is Released to Parents & Locked. Click to Unrelease / Unlock.">
-                                                        <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                                        <span>Released</span>
-                                                    </button>
-                                                @else
-                                                    <button type="button" wire:click="toggleReleaseComponent('ca2')" wire:loading.attr="disabled"
-                                                        class="inline-flex items-center gap-1 rounded-lg border-2 border-emerald-400 bg-white hover:bg-emerald-50 text-emerald-700 px-2.5 py-1 text-[10px] font-extrabold shadow-xs transition-all cursor-pointer"
-                                                        title="Click to Release CA2 to Parents & Lock for Teachers.">
-                                                        <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 119 0v3.75M3.75 21.75h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H3.75A2.25 2.25 0 001.5 13.5v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
-                                                        <span>Release</span>
-                                                    </button>
-                                                @endif
-                                            @endif
                                         </div>
                                     </th>
                                     <th class="px-5 py-3.5 text-center text-xs font-black uppercase tracking-wider text-amber-700 bg-amber-50/50">
@@ -669,23 +582,6 @@
                                                     </span>
                                                 @endif
                                             </div>
-                                            @if($canManageRelease && $classId)
-                                                @if($isExamReleased)
-                                                    <button type="button" wire:click="toggleReleaseComponent('exam')" wire:loading.attr="disabled"
-                                                        class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 py-1 text-[10px] font-extrabold shadow-xs transition-all cursor-pointer"
-                                                        title="Exam is Released to Parents & Locked. Click to Unrelease / Unlock.">
-                                                        <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
-                                                        <span>Released</span>
-                                                    </button>
-                                                @else
-                                                    <button type="button" wire:click="toggleReleaseComponent('exam')" wire:loading.attr="disabled"
-                                                        class="inline-flex items-center gap-1 rounded-lg border-2 border-amber-400 bg-white hover:bg-amber-50 text-amber-700 px-2.5 py-1 text-[10px] font-extrabold shadow-xs transition-all cursor-pointer"
-                                                        title="Click to Release Exam to Parents & Lock for Teachers.">
-                                                        <svg class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 10.5V6.75a4.5 4.5 0 119 0v3.75M3.75 21.75h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H3.75A2.25 2.25 0 001.5 13.5v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
-                                                        <span>Release</span>
-                                                    </button>
-                                                @endif
-                                            @endif
                                         </div>
                                     </th>
                                     <th class="px-6 py-4 text-center text-xs font-black uppercase tracking-wider text-purple-700">Total</th>
