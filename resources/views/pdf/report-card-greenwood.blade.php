@@ -94,7 +94,9 @@
         .parent-sig-line { width: 140px; border-bottom: 1px solid #004b49; display: inline-block; }
 
         .footer { border-top: 1px solid #004b49; margin-top: 3px; padding-top: 2px; text-align: center; font-size: 6.5px; color: #004b49; font-weight: bold; }
-        .watermark { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); z-index: -1; opacity: 0.03; width: 260px; height: 260px; }
+        .watermark { position: fixed; top: 50%; left: 50%; margin-top: -140px; margin-left: -140px; z-index: 0; opacity: 0.08; width: 280px; height: 280px; pointer-events: none; }
+        .page { background: transparent; }
+        .page-inner > *:not(.watermark) { position: relative; z-index: 1; }
     </style>
 </head>
 <body>
@@ -223,12 +225,11 @@
     };
 @endphp
 
-@if($logoExists && $showWatermark)
-    <div class="watermark"><img src="{{ $logoDataUri }}" alt="" style="width:100%;height:100%;object-fit:contain;" /></div>
-@endif
-
 <div class="page">
     <div class="page-inner">
+        @if($logoExists && $showWatermark)
+            <div class="watermark"><img src="{{ $logoDataUri }}" alt="" style="width: 280px; height: 280px; object-fit: contain;" /></div>
+        @endif
 
         <!-- Top Header -->
         <table class="header-table" cellpadding="0" cellspacing="0">
