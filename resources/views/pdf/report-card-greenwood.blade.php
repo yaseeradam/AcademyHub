@@ -12,37 +12,39 @@
         .page { border: 2.5px solid #004b49; padding: 4px; background: #fff; page-break-inside: avoid; }
         .page-inner { border: 1px solid #c5a059; padding: 5px; position: relative; }
 
-        /* Top Header */
-        .header-table { display: table; width: 100%; border-bottom: 2px solid #004b49; padding-bottom: 3px; margin-bottom: 4px; }
-        .logo-wrap { width: 62px; text-align: left; vertical-align: middle; }
+        /* Top Header (School Details Centered at Top) */
+        .header-table { display: table; width: 100%; border-bottom: 2px solid #004b49; padding-bottom: 4px; margin-bottom: 4px; table-layout: fixed; }
+        .header-cell { display: table-cell; vertical-align: middle; }
+        .logo-wrap { width: 64px; text-align: left; }
         .logo-box { width: 54px; height: 54px; }
-        .logo { max-width: 50px; max-height: 50px; width: auto !important; height: auto !important; display: block; margin: 0 auto; }
-        .school-info { text-align: left; padding-left: 4px; }
-        .school-name { font-size: 15px; font-weight: 900; color: #004b49; text-transform: uppercase; letter-spacing: 0.5px; }
+        .logo { max-width: 52px; max-height: 52px; width: auto !important; height: auto !important; display: block; margin: 0 auto; }
+        .school-info { text-align: center; padding: 0 8px; }
+        .school-name { font-size: 16px; font-weight: 900; color: #004b49; text-transform: uppercase; letter-spacing: 0.6px; }
         .school-tagline { font-size: 8px; font-weight: bold; color: #c5a059; font-style: italic; margin-top: 1px; }
-        .school-meta { font-size: 7px; color: #475569; margin-top: 1px; }
+        .school-meta { font-size: 7.5px; color: #475569; margin-top: 1.5px; }
 
-        .session-card-wrap { width: 130px; text-align: right; vertical-align: top; }
-        .session-card { background: #004b49; border: 1px solid #c5a059; border-radius: 4px; padding: 4px 6px; text-align: center; color: #ffffff; }
+        .session-card-wrap { width: 118px; text-align: right; }
+        .session-card { background: #004b49; border: 1px solid #c5a059; border-radius: 4px; padding: 5px 6px; text-align: center; color: #ffffff; }
         .session-title { font-size: 9px; font-weight: 900; text-transform: uppercase; color: #ffffff; letter-spacing: 0.5px; }
-        .session-value { font-size: 7.5px; font-weight: bold; color: #c5a059; margin-top: 1px; }
+        .session-value { font-size: 7.5px; font-weight: bold; color: #c5a059; margin-top: 2px; }
 
-        /* Student Metadata Summary Grid + Passport */
+        /* Student Metadata Inline Grid + Passport */
         .meta-wrapper { display: table; width: 100%; margin-bottom: 4px; table-layout: fixed; }
-        .meta-wrapper-main { display: table-cell; vertical-align: top; }
-        .meta-wrapper-photo { display: table-cell; width: 66px; padding-left: 5px; vertical-align: top; }
-        .passport-frame { width: 61px; height: 69px; border: 1.5px solid #004b49; border-radius: 3px; background: #f8fafc; padding: 2px; text-align: center; }
+        .meta-wrapper-main { display: table-cell; vertical-align: middle; }
+        .meta-wrapper-photo { display: table-cell; width: 62px; padding-left: 5px; vertical-align: middle; }
+        .passport-frame { width: 57px; height: 57px; border: 1.5px solid #004b49; border-radius: 3px; background: #f8fafc; padding: 2px; text-align: center; }
         .passport-inner { width: 100%; height: 100%; border: 0.75px solid #c5a059; overflow: hidden; background: #f1f5f9; display: block; text-align: center; }
-        .passport-img { width: 55px; height: 63px; object-fit: cover; display: block; margin: 0 auto; }
-        .passport-placeholder { padding-top: 18px; font-size: 6.5px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px; line-height: 1.3; }
+        .passport-img { width: 51px; height: 51px; object-fit: cover; display: block; margin: 0 auto; }
+        .passport-placeholder { padding-top: 14px; font-size: 6.5px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px; line-height: 1.3; }
         .meta-table { display: table; width: 100%; border: 1px solid #004b49; border-radius: 3px; border-collapse: collapse; overflow: hidden; }
         .meta-row { display: table-row; }
-        .meta-cell { display: table-cell; padding: 3px 5px; font-size: 7.5px; border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
+        .meta-cell { display: table-cell; padding: 4px 6px; font-size: 7.5px; border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; vertical-align: middle; white-space: nowrap; }
         .meta-cell:last-child { border-right: none; }
-        .meta-label { font-weight: 800; color: #004b49; text-transform: uppercase; font-size: 6.5px; display: block; margin-bottom: 1px; }
-        .meta-value { font-weight: 700; color: #0f172a; font-size: 8px; }
-        .stat-highlight { background: #f0faf9; text-align: center; }
-        .stat-highlight .meta-value { color: #004b49; font-weight: 900; font-size: 9px; }
+        .meta-row:last-child .meta-cell { border-bottom: none; }
+        .meta-label { font-weight: 800; color: #004b49; text-transform: uppercase; font-size: 6.5px; display: inline; margin-right: 3px; }
+        .meta-value { font-weight: 700; color: #0f172a; font-size: 7.8px; display: inline; }
+        .stat-highlight { background: #f0faf9; text-align: left; }
+        .stat-highlight .meta-value { color: #004b49; font-weight: 900; font-size: 8.2px; }
 
         /* Section Titles */
         .section-header { background: #004b49; color: #ffffff; padding: 2.5px 6px; font-weight: bold; font-size: 7.5px; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 2px; border-radius: 2px; }
@@ -247,8 +249,12 @@
                 @if(config('academyhub.school_address'))
                     <div class="school-meta">{{ config('academyhub.school_address') }}</div>
                 @endif
-                @if(config('academyhub.school_phone'))
-                    <div class="school-meta">Tel: {{ config('academyhub.school_phone') }}</div>
+                @if(config('academyhub.school_phone') || config('academyhub.school_email'))
+                    <div class="school-meta">
+                        @if(config('academyhub.school_phone'))Tel: {{ config('academyhub.school_phone') }}@endif
+                        @if(config('academyhub.school_phone') && config('academyhub.school_email')) &nbsp;•&nbsp; @endif
+                        @if(config('academyhub.school_email')){{ config('academyhub.school_email') }}@endif
+                    </div>
                 @endif
                 <div class="school-tagline">{{ config('academyhub.school_motto') ?: 'Learn Today, Lead Tomorrow' }}</div>
             </div>
@@ -265,30 +271,30 @@
             <div class="meta-wrapper-main">
                 <div class="meta-table">
                     <div class="meta-row">
-                        <div class="meta-cell">
-                            <span class="meta-label">Student Name:</span>
+                        <div class="meta-cell" style="width: 48%;">
+                            <span class="meta-label">Name:</span>
                             <span class="meta-value">{{ $student->full_name }}</span>
                         </div>
-                        <div class="meta-cell">
-                            <span class="meta-label">Reporting Period:</span>
+                        <div class="meta-cell" style="width: 26%;">
+                            <span class="meta-label">Term:</span>
                             <span class="meta-value">Term {{ $term }}</span>
                         </div>
-                        <div class="meta-cell stat-highlight">
+                        <div class="meta-cell stat-highlight" style="width: 26%;">
                             <span class="meta-label">Total Score:</span>
                             <span class="meta-value">{{ $grandTotal }}</span>
                         </div>
                     </div>
                     <div class="meta-row">
                         <div class="meta-cell">
-                            <span class="meta-label">Grade / Class:</span>
+                            <span class="meta-label">Class:</span>
                             <span class="meta-value">{{ $student->schoolClass?->name ?? 'N/A' }}{{ $student->section?->name ? ' - ' . $student->section->name : '' }}</span>
                         </div>
                         <div class="meta-cell">
-                            <span class="meta-label">Academic Year:</span>
+                            <span class="meta-label">Session:</span>
                             <span class="meta-value">{{ $session }}</span>
                         </div>
                         <div class="meta-cell stat-highlight">
-                            <span class="meta-label">Average Score:</span>
+                            <span class="meta-label">Average:</span>
                             <span class="meta-value">{{ number_format($average, 1) }}%</span>
                         </div>
                     </div>
@@ -302,7 +308,7 @@
                             <span class="meta-value">{{ $student->gender ?? 'N/A' }}</span>
                         </div>
                         <div class="meta-cell stat-highlight">
-                            <span class="meta-label">Class Position:</span>
+                            <span class="meta-label">Position:</span>
                             <span class="meta-value">{{ $showPosition ? $position : '-' }}</span>
                         </div>
                     </div>
