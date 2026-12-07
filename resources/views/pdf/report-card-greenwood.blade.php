@@ -67,8 +67,12 @@
         .sub-table td { padding: 2px 4px; border: 1px solid #cbd5e1; color: #334155; }
         .sub-table td.val { text-align: center; font-weight: bold; color: #004b49; }
 
-        .scale-box { border: 1px solid #c5a059; background: #fffbeb; padding: 3px 5px; border-radius: 3px; font-size: 6.5px; color: #78350f; }
-        .scale-box-title { font-weight: 900; text-transform: uppercase; color: #004b49; margin-bottom: 2px; font-size: 6.5px; border-bottom: 1px solid #c5a059; padding-bottom: 1px; }
+        .scale-table { width: 100%; border-collapse: collapse; border: 1px solid #004b49; font-size: 6.5px; background: #ffffff; }
+        .scale-table th { background: #004b49; color: #ffffff; padding: 2.5px 5px; font-size: 6.5px; text-transform: uppercase; font-weight: bold; text-align: left; border-bottom: 1.5px solid #c5a059; letter-spacing: 0.3px; }
+        .scale-table td { padding: 2px 5px; border-bottom: 1px solid #e2e8f0; color: #334155; vertical-align: middle; }
+        .scale-table tr:nth-child(even) td { background: #f8fafc; }
+        .scale-table tr:last-child td { border-bottom: none; }
+        .scale-pill { display: inline-block; min-width: 14px; text-align: center; padding: 0.5px 3.5px; border-radius: 2px; font-weight: 800; font-size: 6.5px; }
 
         /* Remarks & Signatures Grid */
         .remarks-grid { display: table; width: 100%; margin-bottom: 3px; table-layout: fixed; }
@@ -463,14 +467,45 @@
 
                 <!-- Grading Scale Box -->
                 @if($showGradingKey)
+                    @php
+                        $scaleRows = isset($gradingScales) && count($gradingScales)
+                            ? $gradingScales
+                            : [
+                                ['grade' => 'A', 'min' => 70, 'max' => 100, 'remark' => 'Excellent'],
+                                ['grade' => 'B', 'min' => 60, 'max' => 69,  'remark' => 'Very Good'],
+                                ['grade' => 'C', 'min' => 50, 'max' => 59,  'remark' => 'Good'],
+                                ['grade' => 'D', 'min' => 45, 'max' => 49,  'remark' => 'Fair'],
+                                ['grade' => 'E', 'min' => 40, 'max' => 44,  'remark' => 'Pass'],
+                                ['grade' => 'F', 'min' => 0,  'max' => 39,  'remark' => 'Fail'],
+                            ];
+                    @endphp
                     <div class="middle-cell" style="width: 32%;">
-                        <div class="scale-box">
-                            <div class="scale-box-title">GRADING SCALE</div>
-                            <div><strong>A+</strong> 97-100% | <strong>B+</strong> 87-89% | <strong>C+</strong> 77-79%</div>
-                            <div><strong>A</strong> 93-96% | <strong>B</strong> 83-86% | <strong>C</strong> 73-76%</div>
-                            <div><strong>A-</strong> 90-92% | <strong>B-</strong> 80-82% | <strong>D</strong> 70-72%</div>
-                            <div><strong>F</strong> Below 70%</div>
-                        </div>
+                        <table class="scale-table">
+                            <thead>
+                                <tr>
+                                    <th colspan="3">GRADING SCALE</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($scaleRows as $sr)
+                                    @php
+                                        $sg = strtoupper((string) (is_array($sr) ? ($sr['grade'] ?? '-') : ($sr->grade ?? '-')));
+                                        $sMin = is_array($sr) ? ($sr['min'] ?? ($sr['min_score'] ?? 0)) : ($sr->min_score ?? 0);
+                                        $sMax = is_array($sr) ? ($sr['max'] ?? ($sr['max_score'] ?? 100)) : ($sr->max_score ?? 100);
+                                        $sRem = is_array($sr) ? ($sr['remark'] ?? '') : ($sr->remark ?? '');
+                                        $sBg = match($sg) { 'A'=>'#dcfce7', 'B'=>'#dbeafe', 'C'=>'#fef9c3', 'D'=>'#ffedd5', 'E'=>'#f1f5f9', 'F','U'=>'#fee2e2', default=>'#f1f5f9' };
+                                        $sFg = match($sg) { 'A'=>'#166534', 'B'=>'#1e40af', 'C'=>'#854d0e', 'D'=>'#9a3412', 'E'=>'#475569', 'F','U'=>'#991b1b', default=>'#004b49' };
+                                    @endphp
+                                    <tr>
+                                        <td style="width: 22px; text-align: center;">
+                                            <span class="scale-pill" style="background: {{ $sBg }}; color: {{ $sFg }};">{{ $sg }}</span>
+                                        </td>
+                                        <td style="font-weight: 700; color: #004b49; white-space: nowrap;">{{ $sMin }}&ndash;{{ $sMax }}%</td>
+                                        <td style="text-align: right; color: #475569;">{{ $sRem }}</td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
                     </div>
                 @endif
             </div>
