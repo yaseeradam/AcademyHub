@@ -28,10 +28,10 @@
         .session-title { font-size: 9px; font-weight: 900; text-transform: uppercase; color: #ffffff; letter-spacing: 0.5px; }
         .session-value { font-size: 7.5px; font-weight: bold; color: #c5a059; margin-top: 2px; }
 
-        /* Student Metadata Inline Grid + Left Passport */
+        /* Student Metadata Inline Grid + Right Passport */
         .meta-wrapper { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
-        .meta-wrapper-photo { width: 63px; padding-right: 5px; vertical-align: middle; }
         .meta-wrapper-main { vertical-align: middle; }
+        .meta-wrapper-photo { width: 63px; padding-left: 5px; vertical-align: middle; }
         .passport-frame { width: 57px; height: 57px; border: 1.5px solid #004b49; border-radius: 3px; background: #f8fafc; padding: 2px; text-align: center; }
         .passport-inner { width: 100%; height: 100%; border: 0.75px solid #c5a059; overflow: hidden; background: #f1f5f9; display: block; text-align: center; }
         .passport-img { width: 51px; height: 51px; object-fit: cover; display: block; margin: 0 auto; }
@@ -267,23 +267,9 @@
             </tr>
         </table>
 
-        <!-- Student Passport (Left) + Inline Meta Summary Grid -->
+        <!-- Student Inline Meta Summary Grid + Right Passport -->
         <table class="meta-wrapper" cellpadding="0" cellspacing="0">
             <tr>
-                <td class="meta-wrapper-photo" style="width: 63px;">
-                    <div class="passport-frame">
-                        <div class="passport-inner">
-                            @if($studentPhotoDataUri)
-                                <img src="{{ $studentPhotoDataUri }}" alt="{{ $student->full_name }}" class="passport-img" />
-                            @else
-                                <div class="passport-placeholder">
-                                    {{ strtoupper(substr($student->first_name ?? '', 0, 1) . substr($student->last_name ?? '', 0, 1)) ?: 'PHOTO' }}<br>
-                                    <span style="font-size: 5px; font-weight: 600; color: #94a3b8;">PASSPORT</span>
-                                </div>
-                            @endif
-                        </div>
-                    </div>
-                </td>
                 <td class="meta-wrapper-main">
                     <table class="meta-table" cellpadding="0" cellspacing="0">
                         <tr>
@@ -329,6 +315,20 @@
                             </td>
                         </tr>
                     </table>
+                </td>
+                <td class="meta-wrapper-photo" style="width: 63px;">
+                    <div class="passport-frame">
+                        <div class="passport-inner">
+                            @if($studentPhotoDataUri)
+                                <img src="{{ $studentPhotoDataUri }}" alt="{{ $student->full_name }}" class="passport-img" />
+                            @else
+                                <div class="passport-placeholder">
+                                    {{ strtoupper(substr($student->first_name ?? '', 0, 1) . substr($student->last_name ?? '', 0, 1)) ?: 'PHOTO' }}<br>
+                                    <span style="font-size: 5px; font-weight: 600; color: #94a3b8;">PASSPORT</span>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
                 </td>
             </tr>
         </table>
