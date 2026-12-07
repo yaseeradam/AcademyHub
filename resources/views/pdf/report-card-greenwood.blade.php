@@ -27,8 +27,15 @@
         .session-title { font-size: 9px; font-weight: 900; text-transform: uppercase; color: #ffffff; letter-spacing: 0.5px; }
         .session-value { font-size: 7.5px; font-weight: bold; color: #c5a059; margin-top: 1px; }
 
-        /* Student Metadata Summary Grid */
-        .meta-table { display: table; width: 100%; margin-bottom: 4px; border: 1px solid #004b49; border-radius: 3px; border-collapse: collapse; overflow: hidden; }
+        /* Student Metadata Summary Grid + Passport */
+        .meta-wrapper { display: table; width: 100%; margin-bottom: 4px; table-layout: fixed; }
+        .meta-wrapper-main { display: table-cell; vertical-align: top; }
+        .meta-wrapper-photo { display: table-cell; width: 66px; padding-left: 5px; vertical-align: top; }
+        .passport-frame { width: 61px; height: 69px; border: 1.5px solid #004b49; border-radius: 3px; background: #f8fafc; padding: 2px; text-align: center; }
+        .passport-inner { width: 100%; height: 100%; border: 0.75px solid #c5a059; overflow: hidden; background: #f1f5f9; display: block; text-align: center; }
+        .passport-img { width: 55px; height: 63px; object-fit: cover; display: block; margin: 0 auto; }
+        .passport-placeholder { padding-top: 18px; font-size: 6.5px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px; line-height: 1.3; }
+        .meta-table { display: table; width: 100%; border: 1px solid #004b49; border-radius: 3px; border-collapse: collapse; overflow: hidden; }
         .meta-row { display: table-row; }
         .meta-cell { display: table-cell; padding: 3px 5px; font-size: 7.5px; border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
         .meta-cell:last-child { border-right: none; }
@@ -131,6 +138,26 @@
 
     $logoDataUri = $logoPath ? $toBase64($logoPath) : null;
     $logoExists = (bool) $logoDataUri;
+
+    // Resolve Student Passport Photo as Base64 for DomPDF
+    $studentPhotoDataUri = null;
+    $rawPhoto = trim((string) ($student->passport_photo ?? ''));
+    if ($rawPhoto !== '' && (!method_exists($student, 'hasRealPhoto') || $student->hasRealPhoto())) {
+        $normPhoto = ltrim(str_replace('\\', '/', $rawPhoto), '/');
+        $photoCandidates = [
+            public_path('uploads/' . $normPhoto),
+            public_path($normPhoto),
+            storage_path('app/public/' . $normPhoto),
+        ];
+        foreach ($photoCandidates as $cand) {
+            if (is_file($cand)) {
+                $studentPhotoDataUri = $toBase64($cand);
+                if ($studentPhotoDataUri) {
+                    break;
+                }
+            }
+        }
+    }
     
     $opts = $rcOptions ?? [];
     $showPosition                  = $opts['show_position'] ?? true;
@@ -233,48 +260,66 @@
             </div>
         </div>
 
-        <!-- Student Meta Summary Grid -->
-        <div class="meta-table">
-            <div class="meta-row">
-                <div class="meta-cell">
-                    <span class="meta-label">Student Name:</span>
-                    <span class="meta-value">{{ $student->full_name }}</span>
-                </div>
-                <div class="meta-cell">
-                    <span class="meta-label">Reporting Period:</span>
-                    <span class="meta-value">Term {{ $term }}</span>
-                </div>
-                <div class="meta-cell stat-highlight">
-                    <span class="meta-label">Total Score:</span>
-                    <span class="meta-value">{{ $grandTotal }}</span>
+        <!-- Student Meta Summary Grid + Passport -->
+        <div class="meta-wrapper">
+            <div class="meta-wrapper-main">
+                <div class="meta-table">
+                    <div class="meta-row">
+                        <div class="meta-cell">
+                            <span class="meta-label">Student Name:</span>
+                            <span class="meta-value">{{ $student->full_name }}</span>
+                        </div>
+                        <div class="meta-cell">
+                            <span class="meta-label">Reporting Period:</span>
+                            <span class="meta-value">Term {{ $term }}</span>
+                        </div>
+                        <div class="meta-cell stat-highlight">
+                            <span class="meta-label">Total Score:</span>
+                            <span class="meta-value">{{ $grandTotal }}</span>
+                        </div>
+                    </div>
+                    <div class="meta-row">
+                        <div class="meta-cell">
+                            <span class="meta-label">Grade / Class:</span>
+                            <span class="meta-value">{{ $student->schoolClass?->name ?? 'N/A' }}{{ $student->section?->name ? ' - ' . $student->section->name : '' }}</span>
+                        </div>
+                        <div class="meta-cell">
+                            <span class="meta-label">Academic Year:</span>
+                            <span class="meta-value">{{ $session }}</span>
+                        </div>
+                        <div class="meta-cell stat-highlight">
+                            <span class="meta-label">Average Score:</span>
+                            <span class="meta-value">{{ number_format($average, 1) }}%</span>
+                        </div>
+                    </div>
+                    <div class="meta-row">
+                        <div class="meta-cell">
+                            <span class="meta-label">Student ID:</span>
+                            <span class="meta-value">{{ $student->admission_number }}</span>
+                        </div>
+                        <div class="meta-cell">
+                            <span class="meta-label">Gender:</span>
+                            <span class="meta-value">{{ $student->gender ?? 'N/A' }}</span>
+                        </div>
+                        <div class="meta-cell stat-highlight">
+                            <span class="meta-label">Class Position:</span>
+                            <span class="meta-value">{{ $showPosition ? $position : '-' }}</span>
+                        </div>
+                    </div>
                 </div>
             </div>
-            <div class="meta-row">
-                <div class="meta-cell">
-                    <span class="meta-label">Grade / Class:</span>
-                    <span class="meta-value">{{ $student->schoolClass?->name ?? 'N/A' }}{{ $student->section?->name ? ' - ' . $student->section->name : '' }}</span>
-                </div>
-                <div class="meta-cell">
-                    <span class="meta-label">Academic Year:</span>
-                    <span class="meta-value">{{ $session }}</span>
-                </div>
-                <div class="meta-cell stat-highlight">
-                    <span class="meta-label">Average Score:</span>
-                    <span class="meta-value">{{ number_format($average, 1) }}%</span>
-                </div>
-            </div>
-            <div class="meta-row">
-                <div class="meta-cell">
-                    <span class="meta-label">Student ID:</span>
-                    <span class="meta-value">{{ $student->admission_number }}</span>
-                </div>
-                <div class="meta-cell">
-                    <span class="meta-label">Gender:</span>
-                    <span class="meta-value">{{ $student->gender ?? 'N/A' }}</span>
-                </div>
-                <div class="meta-cell stat-highlight">
-                    <span class="meta-label">Class Position:</span>
-                    <span class="meta-value">{{ $showPosition ? $position : '-' }}</span>
+            <div class="meta-wrapper-photo">
+                <div class="passport-frame">
+                    <div class="passport-inner">
+                        @if($studentPhotoDataUri)
+                            <img src="{{ $studentPhotoDataUri }}" alt="{{ $student->full_name }}" class="passport-img" />
+                        @else
+                            <div class="passport-placeholder">
+                                {{ strtoupper(substr($student->first_name ?? '', 0, 1) . substr($student->last_name ?? '', 0, 1)) ?: 'PHOTO' }}<br>
+                                <span style="font-size: 5px; font-weight: 600; color: #94a3b8;">PASSPORT</span>
+                            </div>
+                        @endif
+                    </div>
                 </div>
             </div>
         </div>
