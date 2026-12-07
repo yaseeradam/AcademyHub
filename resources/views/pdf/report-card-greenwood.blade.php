@@ -13,8 +13,8 @@
         .page-inner { border: 1px solid #c5a059; padding: 5px; position: relative; }
 
         /* Top Header (School Details Centered at Top) */
-        .header-table { display: table; width: 100%; border-bottom: 2px solid #004b49; padding-bottom: 4px; margin-bottom: 4px; table-layout: fixed; }
-        .header-cell { display: table-cell; vertical-align: middle; }
+        .header-table { width: 100%; border-collapse: collapse; border-bottom: 2px solid #004b49; margin-bottom: 4px; }
+        .header-cell { vertical-align: middle; padding-bottom: 4px; }
         .logo-wrap { width: 64px; text-align: left; }
         .logo-box { width: 54px; height: 54px; }
         .logo { max-width: 52px; max-height: 52px; width: auto !important; height: auto !important; display: block; margin: 0 auto; }
@@ -23,24 +23,23 @@
         .school-tagline { font-size: 8px; font-weight: bold; color: #c5a059; font-style: italic; margin-top: 1px; }
         .school-meta { font-size: 7.5px; color: #475569; margin-top: 1.5px; }
 
-        .session-card-wrap { width: 118px; text-align: right; }
+        .session-card-wrap { width: 122px; text-align: right; }
         .session-card { background: #004b49; border: 1px solid #c5a059; border-radius: 4px; padding: 5px 6px; text-align: center; color: #ffffff; }
         .session-title { font-size: 9px; font-weight: 900; text-transform: uppercase; color: #ffffff; letter-spacing: 0.5px; }
         .session-value { font-size: 7.5px; font-weight: bold; color: #c5a059; margin-top: 2px; }
 
-        /* Student Metadata Inline Grid + Passport */
-        .meta-wrapper { display: table; width: 100%; margin-bottom: 4px; table-layout: fixed; }
-        .meta-wrapper-main { display: table-cell; vertical-align: middle; }
-        .meta-wrapper-photo { display: table-cell; width: 62px; padding-left: 5px; vertical-align: middle; }
+        /* Student Metadata Inline Grid + Left Passport */
+        .meta-wrapper { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
+        .meta-wrapper-photo { width: 63px; padding-right: 5px; vertical-align: middle; }
+        .meta-wrapper-main { vertical-align: middle; }
         .passport-frame { width: 57px; height: 57px; border: 1.5px solid #004b49; border-radius: 3px; background: #f8fafc; padding: 2px; text-align: center; }
         .passport-inner { width: 100%; height: 100%; border: 0.75px solid #c5a059; overflow: hidden; background: #f1f5f9; display: block; text-align: center; }
         .passport-img { width: 51px; height: 51px; object-fit: cover; display: block; margin: 0 auto; }
         .passport-placeholder { padding-top: 14px; font-size: 6.5px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px; line-height: 1.3; }
-        .meta-table { display: table; width: 100%; border: 1px solid #004b49; border-radius: 3px; border-collapse: collapse; overflow: hidden; }
-        .meta-row { display: table-row; }
-        .meta-cell { display: table-cell; padding: 4px 6px; font-size: 7.5px; border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; vertical-align: middle; white-space: nowrap; }
+        .meta-table { width: 100%; border: 1px solid #004b49; border-collapse: collapse; }
+        .meta-cell { padding: 4px 6px; font-size: 7.5px; border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
         .meta-cell:last-child { border-right: none; }
-        .meta-row:last-child .meta-cell { border-bottom: none; }
+        .meta-table tr:last-child .meta-cell { border-bottom: none; }
         .meta-label { font-weight: 800; color: #004b49; text-transform: uppercase; font-size: 6.5px; display: inline; margin-right: 3px; }
         .meta-value { font-weight: 700; color: #0f172a; font-size: 7.8px; display: inline; }
         .stat-highlight { background: #f0faf9; text-align: left; }
@@ -232,103 +231,107 @@
     <div class="page-inner">
 
         <!-- Top Header -->
-        <div class="header-table">
-            <div class="header-cell logo-wrap">
-                @if($logoExists)
-                    <table class="logo-box" cellpadding="0" cellspacing="0">
+        <table class="header-table" cellpadding="0" cellspacing="0">
+            <tr>
+                <td class="header-cell logo-wrap" style="width: 64px;">
+                    @if($logoExists)
+                        <table class="logo-box" cellpadding="0" cellspacing="0">
+                            <tr>
+                                <td align="center" valign="middle" style="width: 54px; height: 54px; text-align: center; vertical-align: middle;">
+                                    <img class="logo" src="{{ $logoDataUri }}" alt="Logo">
+                                </td>
+                            </tr>
+                        </table>
+                    @endif
+                </td>
+                <td class="header-cell school-info">
+                    <div class="school-name">{{ $schoolName }}</div>
+                    @if(config('academyhub.school_address'))
+                        <div class="school-meta">{{ config('academyhub.school_address') }}</div>
+                    @endif
+                    @if(config('academyhub.school_phone') || config('academyhub.school_email'))
+                        <div class="school-meta">
+                            @if(config('academyhub.school_phone'))Tel: {{ config('academyhub.school_phone') }}@endif
+                            @if(config('academyhub.school_phone') && config('academyhub.school_email')) &nbsp;•&nbsp; @endif
+                            @if(config('academyhub.school_email')){{ config('academyhub.school_email') }}@endif
+                        </div>
+                    @endif
+                    <div class="school-tagline">{{ config('academyhub.school_motto') ?: 'Learn Today, Lead Tomorrow' }}</div>
+                </td>
+                <td class="header-cell session-card-wrap" style="width: 122px;">
+                    <div class="session-card">
+                        <div class="session-title">REPORT SHEET</div>
+                        <div class="session-value">{{ $session }} • Term {{ $term }}</div>
+                    </div>
+                </td>
+            </tr>
+        </table>
+
+        <!-- Student Passport (Left) + Inline Meta Summary Grid -->
+        <table class="meta-wrapper" cellpadding="0" cellspacing="0">
+            <tr>
+                <td class="meta-wrapper-photo" style="width: 63px;">
+                    <div class="passport-frame">
+                        <div class="passport-inner">
+                            @if($studentPhotoDataUri)
+                                <img src="{{ $studentPhotoDataUri }}" alt="{{ $student->full_name }}" class="passport-img" />
+                            @else
+                                <div class="passport-placeholder">
+                                    {{ strtoupper(substr($student->first_name ?? '', 0, 1) . substr($student->last_name ?? '', 0, 1)) ?: 'PHOTO' }}<br>
+                                    <span style="font-size: 5px; font-weight: 600; color: #94a3b8;">PASSPORT</span>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                </td>
+                <td class="meta-wrapper-main">
+                    <table class="meta-table" cellpadding="0" cellspacing="0">
                         <tr>
-                            <td align="center" valign="middle" style="width: 54px; height: 54px; text-align: center; vertical-align: middle;">
-                                <img class="logo" src="{{ $logoDataUri }}" alt="Logo">
+                            <td class="meta-cell" style="width: 48%;">
+                                <span class="meta-label">Name:</span>
+                                <span class="meta-value">{{ $student->full_name }}</span>
+                            </td>
+                            <td class="meta-cell" style="width: 26%;">
+                                <span class="meta-label">Term:</span>
+                                <span class="meta-value">Term {{ $term }}</span>
+                            </td>
+                            <td class="meta-cell stat-highlight" style="width: 26%;">
+                                <span class="meta-label">Total Score:</span>
+                                <span class="meta-value">{{ $grandTotal }}</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="meta-cell">
+                                <span class="meta-label">Class:</span>
+                                <span class="meta-value">{{ $student->schoolClass?->name ?? 'N/A' }}{{ $student->section?->name ? ' - ' . $student->section->name : '' }}</span>
+                            </td>
+                            <td class="meta-cell">
+                                <span class="meta-label">Session:</span>
+                                <span class="meta-value">{{ $session }}</span>
+                            </td>
+                            <td class="meta-cell stat-highlight">
+                                <span class="meta-label">Average:</span>
+                                <span class="meta-value">{{ number_format($average, 1) }}%</span>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="meta-cell">
+                                <span class="meta-label">Student ID:</span>
+                                <span class="meta-value">{{ $student->admission_number }}</span>
+                            </td>
+                            <td class="meta-cell">
+                                <span class="meta-label">Gender:</span>
+                                <span class="meta-value">{{ $student->gender ?? 'N/A' }}</span>
+                            </td>
+                            <td class="meta-cell stat-highlight">
+                                <span class="meta-label">Position:</span>
+                                <span class="meta-value">{{ $showPosition ? $position : '-' }}</span>
                             </td>
                         </tr>
                     </table>
-                @endif
-            </div>
-            <div class="header-cell school-info">
-                <div class="school-name">{{ $schoolName }}</div>
-                @if(config('academyhub.school_address'))
-                    <div class="school-meta">{{ config('academyhub.school_address') }}</div>
-                @endif
-                @if(config('academyhub.school_phone') || config('academyhub.school_email'))
-                    <div class="school-meta">
-                        @if(config('academyhub.school_phone'))Tel: {{ config('academyhub.school_phone') }}@endif
-                        @if(config('academyhub.school_phone') && config('academyhub.school_email')) &nbsp;•&nbsp; @endif
-                        @if(config('academyhub.school_email')){{ config('academyhub.school_email') }}@endif
-                    </div>
-                @endif
-                <div class="school-tagline">{{ config('academyhub.school_motto') ?: 'Learn Today, Lead Tomorrow' }}</div>
-            </div>
-            <div class="header-cell session-card-wrap">
-                <div class="session-card">
-                    <div class="session-title">REPORT SHEET</div>
-                    <div class="session-value">{{ $session }} • Term {{ $term }}</div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Student Meta Summary Grid + Passport -->
-        <div class="meta-wrapper">
-            <div class="meta-wrapper-main">
-                <div class="meta-table">
-                    <div class="meta-row">
-                        <div class="meta-cell" style="width: 48%;">
-                            <span class="meta-label">Name:</span>
-                            <span class="meta-value">{{ $student->full_name }}</span>
-                        </div>
-                        <div class="meta-cell" style="width: 26%;">
-                            <span class="meta-label">Term:</span>
-                            <span class="meta-value">Term {{ $term }}</span>
-                        </div>
-                        <div class="meta-cell stat-highlight" style="width: 26%;">
-                            <span class="meta-label">Total Score:</span>
-                            <span class="meta-value">{{ $grandTotal }}</span>
-                        </div>
-                    </div>
-                    <div class="meta-row">
-                        <div class="meta-cell">
-                            <span class="meta-label">Class:</span>
-                            <span class="meta-value">{{ $student->schoolClass?->name ?? 'N/A' }}{{ $student->section?->name ? ' - ' . $student->section->name : '' }}</span>
-                        </div>
-                        <div class="meta-cell">
-                            <span class="meta-label">Session:</span>
-                            <span class="meta-value">{{ $session }}</span>
-                        </div>
-                        <div class="meta-cell stat-highlight">
-                            <span class="meta-label">Average:</span>
-                            <span class="meta-value">{{ number_format($average, 1) }}%</span>
-                        </div>
-                    </div>
-                    <div class="meta-row">
-                        <div class="meta-cell">
-                            <span class="meta-label">Student ID:</span>
-                            <span class="meta-value">{{ $student->admission_number }}</span>
-                        </div>
-                        <div class="meta-cell">
-                            <span class="meta-label">Gender:</span>
-                            <span class="meta-value">{{ $student->gender ?? 'N/A' }}</span>
-                        </div>
-                        <div class="meta-cell stat-highlight">
-                            <span class="meta-label">Position:</span>
-                            <span class="meta-value">{{ $showPosition ? $position : '-' }}</span>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <div class="meta-wrapper-photo">
-                <div class="passport-frame">
-                    <div class="passport-inner">
-                        @if($studentPhotoDataUri)
-                            <img src="{{ $studentPhotoDataUri }}" alt="{{ $student->full_name }}" class="passport-img" />
-                        @else
-                            <div class="passport-placeholder">
-                                {{ strtoupper(substr($student->first_name ?? '', 0, 1) . substr($student->last_name ?? '', 0, 1)) ?: 'PHOTO' }}<br>
-                                <span style="font-size: 5px; font-weight: 600; color: #94a3b8;">PASSPORT</span>
-                            </div>
-                        @endif
-                    </div>
-                </div>
-            </div>
-        </div>
+                </td>
+            </tr>
+        </table>
 
         <!-- Academic Performance Table Section -->
         <div class="section-header">ACADEMIC PERFORMANCE</div>
