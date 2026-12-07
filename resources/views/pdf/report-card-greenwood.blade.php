@@ -31,11 +31,11 @@
         /* Student Metadata Inline Grid + Right Passport */
         .meta-wrapper { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
         .meta-wrapper-main { vertical-align: middle; }
-        .meta-wrapper-photo { width: 63px; padding-left: 5px; vertical-align: middle; }
-        .passport-frame { width: 57px; height: 57px; border: 1.5px solid #004b49; border-radius: 3px; background: #f8fafc; padding: 2px; text-align: center; }
+        .meta-wrapper-photo { width: 69px; padding-left: 5px; vertical-align: middle; }
+        .passport-frame { width: 63px; height: 63px; border: 1.5px solid #004b49; border-radius: 3px; background: #f8fafc; padding: 2px; text-align: center; }
         .passport-inner { width: 100%; height: 100%; border: 0.75px solid #c5a059; overflow: hidden; background: #f1f5f9; display: block; text-align: center; }
-        .passport-img { width: 51px; height: 51px; object-fit: cover; display: block; margin: 0 auto; }
-        .passport-placeholder { padding-top: 14px; font-size: 6.5px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px; line-height: 1.3; }
+        .passport-img { width: 56px; height: 56px; object-fit: cover; display: block; margin: 0 auto; }
+        .passport-placeholder { padding-top: 16px; font-size: 6.5px; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: 0.3px; line-height: 1.3; }
         .meta-table { width: 100%; border: 1px solid #004b49; border-collapse: collapse; }
         .meta-cell { padding: 4px 6px; font-size: 7.5px; border-right: 1px solid #e2e8f0; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
         .meta-cell:last-child { border-right: none; }
@@ -317,7 +317,7 @@
                         </tr>
                     </table>
                 </td>
-                <td class="meta-wrapper-photo" style="width: 63px;">
+                <td class="meta-wrapper-photo" style="width: 69px;">
                     <div class="passport-frame">
                         <div class="passport-inner">
                             @if($studentPhotoDataUri)
