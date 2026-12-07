@@ -57,39 +57,44 @@ class HealthController extends Controller
             $cacheLatency = 'N/A';
         }
 
-        // 6. SMTP Email socket ping
+        // 6. SMTP Email socket ping (cached 60s to avoid blocking page loads)
         $mailHost = config('mail.mailers.smtp.host');
         $mailPort = config('mail.mailers.smtp.port', 587);
-        $mailStatus = 'Unconfigured';
-        if ($mailHost) {
+        $mailStatus = Cache::remember('sa_health_smtp_status', 60, function () use ($mailHost, $mailPort) {
+            if (!$mailHost) {
+                return 'Unconfigured';
+            }
             $fp = @fsockopen($mailHost, $mailPort, $errno, $errstr, 1.5);
             if ($fp) {
-                $mailStatus = 'Healthy';
                 fclose($fp);
-            } else {
-                $mailStatus = 'SMTP Connection Refused';
+                return 'Healthy';
             }
-        }
+            return 'SMTP Connection Refused';
+        });
 
-        // 7. Paystack External API latency ping
-        $paystackStart = microtime(true);
-        $paystackStatus = 'Offline';
-        $paystackLatency = 'N/A';
-        try {
-            $ch = curl_init('https://api.paystack.co');
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 2);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            curl_exec($ch);
-            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            if ($httpCode > 0) {
-                $paystackStatus = 'Online';
-                $paystackLatency = round((microtime(true) - $paystackStart) * 1000, 2) . ' ms';
+        // 7. Paystack External API latency ping (cached 60s, TLS verified)
+        $paystackCheck = Cache::remember('sa_health_paystack_status', 60, function () {
+            $paystackStart = microtime(true);
+            $status = 'Offline';
+            $latency = 'N/A';
+            try {
+                $ch = curl_init('https://api.paystack.co');
+                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                curl_setopt($ch, CURLOPT_TIMEOUT, 2);
+                curl_exec($ch);
+                $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                if ($httpCode > 0) {
+                    $status = 'Online';
+                    $latency = round((microtime(true) - $paystackStart) * 1000, 2) . ' ms';
+                }
+                curl_close($ch);
+            } catch (\Exception $e) {
+                $status = 'Offline';
             }
-            curl_close($ch);
-        } catch (\Exception $e) {
-            $paystackStatus = 'Offline';
-        }
+            return ['status' => $status, 'latency' => $latency];
+        });
+        $paystackStatus = $paystackCheck['status'];
+        $paystackLatency = $paystackCheck['latency'];
 
         // 8. Queue diagnostics
         $failedJobsCount = 0;
@@ -141,13 +146,15 @@ class HealthController extends Controller
                   ->orWhere('domain', 'like', "%{$search}%");
             });
         }
-        $tenants = $tenantsQuery->latest()->get()->map(function ($tenant) {
-            // Find school admin user
-            $admin = User::withoutGlobalScopes()
-                ->where('tenant_id', $tenant->id)
-                ->where('role', 'admin')
-                ->first();
-            $tenant->admin_user = $admin;
+        $rawTenants = $tenantsQuery->latest()->get();
+        $adminsByTenant = User::withoutGlobalScopes()
+            ->whereIn('tenant_id', $rawTenants->pluck('id'))
+            ->where('role', 'admin')
+            ->get()
+            ->groupBy('tenant_id');
+
+        $tenants = $rawTenants->map(function ($tenant) use ($adminsByTenant) {
+            $tenant->admin_user = $adminsByTenant->get($tenant->id)?->first();
             return $tenant;
         });
 

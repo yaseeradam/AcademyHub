@@ -23,6 +23,17 @@ class ImpersonationController extends Controller
             'user_id' => $user->id,
         ], now()->addMinutes(2));
 
+        \App\Models\AuditLog::create([
+            'user_id'  => auth()->id() ?? 1,
+            'action'   => 'superadmin_impersonation_started',
+            'model'    => 'User',
+            'model_id' => $user->id,
+            'changes'  => json_encode([
+                'target_email' => $user->email,
+                'tenant_id'    => $user->tenant_id,
+            ]),
+        ]);
+
         // 3. Construct school admin subdomain URL
         $tenant = $user->tenant;
         if (!$tenant) {

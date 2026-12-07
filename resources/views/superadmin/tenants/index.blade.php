@@ -18,7 +18,7 @@
     @php preg_match('/Access it at: (\S+)/', session('status'), $m); $newHost = $m[1] ?? ''; @endphp
     <div style="margin-bottom:20px;padding:14px 18px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:12px;">
         <div style="color:#166534;font-size:13px;font-weight:600;">&#10003; {{ session('status') }}</div>
-        @if($newHost)
+        @if($newHost && (app()->environment('local', 'development') || str_contains(config('app.url'), '.test')))
         <div style="margin-top:10px;padding:10px 14px;background:#1e293b;border-radius:8px;">
             <div style="font-size:11px;color:#94a3b8;margin-bottom:4px;">Add this line to <strong style="color:#e2e8f0;">C:\Windows\System32\drivers\etc\hosts</strong> (open Notepad as Administrator):</div>
             <code style="font-family:monospace;font-size:13px;color:#86efac;">127.0.0.1&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;{{ $newHost }}</code>
@@ -37,7 +37,7 @@
         </div>
         <div class="sa-stat-info">
             <div class="sa-stat-label">Total</div>
-            <div class="sa-stat-value" style="font-size:22px;">{{ $tenants->total() }}</div>
+            <div class="sa-stat-value" style="font-size:22px;">{{ number_format($totalSchools) }}</div>
         </div>
     </div>
     <div class="sa-stat-card emerald" style="padding:14px 18px;">
@@ -48,7 +48,7 @@
         </div>
         <div class="sa-stat-info">
             <div class="sa-stat-label">Active</div>
-            <div class="sa-stat-value" style="font-size:22px;">{{ $tenants->getCollection()->where('status','active')->count() }}</div>
+            <div class="sa-stat-value" style="font-size:22px;">{{ number_format($totalActive) }}</div>
         </div>
     </div>
     <div class="sa-stat-card rose" style="padding:14px 18px;">
@@ -59,9 +59,38 @@
         </div>
         <div class="sa-stat-info">
             <div class="sa-stat-label">Suspended</div>
-            <div class="sa-stat-value" style="font-size:22px;">{{ $tenants->getCollection()->where('status','suspended')->count() }}</div>
+            <div class="sa-stat-value" style="font-size:22px;">{{ number_format($totalSuspended) }}</div>
         </div>
     </div>
+</div>
+
+{{-- Search & Filter Bar --}}
+<div class="sa-panel" style="margin-bottom:20px; padding:14px 18px;">
+    <form method="GET" action="{{ route('superadmin.tenants.index') }}" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+        <input type="text" name="search" value="{{ request('search') }}" placeholder="Search school name, slug, domain, or email..."
+               style="flex:1; min-width:220px; padding:9px 12px; border:1px solid #e2e8f0; border-radius:8px; font-size:13px; color:#1e293b; background:#fff;">
+        <select name="status" style="padding:9px 12px; border:1px solid #e2e8f0; border-radius:8px; font-size:13px; color:#334155; background:#fff;">
+            <option value="">All Statuses</option>
+            <option value="active" {{ request('status') === 'active' ? 'selected' : '' }}>Active</option>
+            <option value="pending" {{ request('status') === 'pending' ? 'selected' : '' }}>Pending</option>
+            <option value="suspended" {{ request('status') === 'suspended' ? 'selected' : '' }}>Suspended</option>
+        </select>
+        <select name="plan" style="padding:9px 12px; border:1px solid #e2e8f0; border-radius:8px; font-size:13px; color:#334155; background:#fff;">
+            <option value="">All Plans</option>
+            <option value="basic" {{ request('plan') === 'basic' ? 'selected' : '' }}>Basic</option>
+            <option value="pro" {{ request('plan') === 'pro' ? 'selected' : '' }}>Pro</option>
+            <option value="enterprise" {{ request('plan') === 'enterprise' ? 'selected' : '' }}>Enterprise</option>
+        </select>
+        <select name="expiry" style="padding:9px 12px; border:1px solid #e2e8f0; border-radius:8px; font-size:13px; color:#334155; background:#fff;">
+            <option value="">All Subscriptions</option>
+            <option value="expiring_soon" {{ request('expiry') === 'expiring_soon' ? 'selected' : '' }}>Expiring in 14 days</option>
+            <option value="expired" {{ request('expiry') === 'expired' ? 'selected' : '' }}>Expired</option>
+        </select>
+        <button type="submit" class="sa-btn sa-btn-primary" style="padding:9px 16px; font-size:13px;">Filter</button>
+        @if(request()->hasAny(['search', 'status', 'plan', 'expiry']))
+            <a href="{{ route('superadmin.tenants.index') }}" class="sa-btn sa-btn-ghost" style="padding:9px 14px; font-size:13px;">Reset</a>
+        @endif
+    </form>
 </div>
 
 {{-- Tenants Table --}}
@@ -110,8 +139,13 @@
                                 </svg>
                             </a>
                         @else
-                            @php $mainHost = parse_url(config('app.url'), PHP_URL_HOST); $subHost = $tenant->slug.'.'.$mainHost; @endphp
-                            <a href="http://{{ $subHost }}" target="_blank"
+                            @php
+                                $appParsed = parse_url(config('app.url'));
+                                $appScheme = $appParsed['scheme'] ?? request()->getScheme();
+                                $mainHost  = $appParsed['host'] ?? request()->getHost();
+                                $subHost   = $tenant->slug . '.' . $mainHost;
+                            @endphp
+                            <a href="{{ $appScheme }}://{{ $subHost }}" target="_blank"
                                style="font-family:monospace;font-size:12px;background:#f1f5f9;padding:2px 8px;border-radius:6px;color:#4f46e5;text-decoration:none;">
                                 {{ $subHost }}
                             </a>
@@ -143,12 +177,16 @@
                         @endif
                     </td>
                     <td>
+                        @php
+                            $stuUsed = (int) ($studentCounts[$tenant->id] ?? 0);
+                            $teaUsed = (int) ($teacherCounts[$tenant->id] ?? 0);
+                        @endphp
                         <div style="font-size:12.5px;">
-                            <span style="font-weight:700;color:#1e293b;">{{ number_format($tenant->max_students) }}</span>
+                            <span style="font-weight:700;color:#1e293b;">{{ number_format($stuUsed) }} / {{ number_format($tenant->max_students) }}</span>
                             <span style="color:#94a3b8;"> students</span>
                         </div>
                         <div style="font-size:12.5px;">
-                            <span style="font-weight:700;color:#1e293b;">{{ number_format($tenant->max_teachers) }}</span>
+                            <span style="font-weight:700;color:#1e293b;">{{ number_format($teaUsed) }} / {{ number_format($tenant->max_teachers) }}</span>
                             <span style="color:#94a3b8;"> teachers</span>
                         </div>
                     </td>
@@ -187,8 +225,13 @@
                                         Visit Portal
                                     </a>
                                 @else
-                                    @php $mainHost = parse_url(config('app.url'), PHP_URL_HOST); $subHost = $tenant->slug.'.'.$mainHost; @endphp
-                                    <a href="http://{{ $subHost }}" target="_blank" class="sa-dropdown-item">
+                                    @php
+                                        $appParsed = parse_url(config('app.url'));
+                                        $appScheme = $appParsed['scheme'] ?? request()->getScheme();
+                                        $mainHost  = $appParsed['host'] ?? request()->getHost();
+                                        $subHost   = $tenant->slug . '.' . $mainHost;
+                                    @endphp
+                                    <a href="{{ $appScheme }}://{{ $subHost }}" target="_blank" class="sa-dropdown-item">
                                         <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
                                         </svg>
@@ -226,7 +269,7 @@
                 </tr>
                 @empty
                 <tr>
-                    <td colspan="7" style="text-align:center;padding:56px 24px;">
+                    <td colspan="8" style="text-align:center;padding:56px 24px;">
                         <svg style="width:44px;height:44px;color:#cbd5e1;margin:0 auto 14px;display:block;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>
                         </svg>

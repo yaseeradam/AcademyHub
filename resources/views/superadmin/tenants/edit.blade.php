@@ -13,7 +13,7 @@
 
 @section('content')
 <div x-data="{ 
-    activeTab: 'overview',
+    activeTab: (['overview','settings','admins','flags','plugins','billing','payout','backup'].includes(window.location.hash.replace('#','')) ? window.location.hash.replace('#','') : 'overview'),
     dnsLoading: false,
     dnsData: null,
     runDnsCheck() {

@@ -497,7 +497,9 @@ Route::middleware(['auth', 'active'])->group(function () {
 // ══════════════════════════════════════════════════════════════════════
 Route::prefix('superadmin')->name('superadmin.')->group(function () {
     Route::get('/login', [\App\Http\Controllers\SuperAdmin\LoginController::class, 'create'])->name('login');
-    Route::post('/login', [\App\Http\Controllers\SuperAdmin\LoginController::class, 'store'])->name('login.store');
+    Route::post('/login', [\App\Http\Controllers\SuperAdmin\LoginController::class, 'store'])
+        ->middleware('throttle:10,1')
+        ->name('login.store');
     Route::post('/logout', [\App\Http\Controllers\SuperAdmin\LoginController::class, 'destroy'])->name('logout');
 
     Route::middleware(['auth', 'superadmin'])->group(function () {

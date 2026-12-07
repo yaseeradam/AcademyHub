@@ -418,6 +418,59 @@
 </div>
 @endif
 
+{{-- ── Expiring / Expired Subscriptions ────────────────────────── --}}
+@if(isset($expiringTenants) && $expiringTenants->isNotEmpty())
+<div class="sa-panel" style="margin-bottom: 24px; border: 1.5px solid #f59e0b; box-shadow: 0 4px 12px rgba(245,158,11,.08);">
+    <div class="sa-panel-header" style="background: #fffbeb; border-bottom: 1px solid rgba(245,158,11,.2); padding: 14px 20px;">
+        <span class="sa-panel-title" style="color: #b45309; display: flex; align-items: center; gap: 8px;">
+            <svg style="width:18px; height:18px;" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            Expiring &amp; Expired Subscriptions ({{ $expiringTenants->count() }})
+        </span>
+        <a href="{{ route('superadmin.tenants.index', ['expiry' => 'expiring_soon']) }}" class="sa-panel-link">Filter All →</a>
+    </div>
+    <div class="sa-table-responsive">
+        <table class="sa-table">
+            <thead>
+                <tr>
+                    <th>School Name</th>
+                    <th>Plan</th>
+                    <th>Status</th>
+                    <th>Due Date</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($expiringTenants as $tenant)
+                <tr>
+                    <td>
+                        <div style="font-weight:700;color:#1e293b;">{{ $tenant->name }}</div>
+                        <span style="font-family:monospace;font-size:11px;background:#f1f5f9;padding:2px 6px;border-radius:4px;color:#475569;">{{ $tenant->slug }}</span>
+                    </td>
+                    <td><span class="sa-badge {{ $tenant->plan }}">{{ ucfirst($tenant->plan) }}</span></td>
+                    <td><span class="sa-badge {{ $tenant->status }}"><span class="sa-badge-dot"></span>{{ ucfirst($tenant->status) }}</span></td>
+                    <td>
+                        <div style="font-weight:700; color: {{ $tenant->expires_at->isPast() ? '#e11d48' : '#b45309' }};">
+                            {{ $tenant->expires_at->format('M j, Y') }}
+                        </div>
+                        <div style="font-size:11px; color:{{ $tenant->expires_at->isPast() ? '#ef4444' : '#d97706' }}; font-weight:600;">
+                            {{ $tenant->expires_at->isPast() ? 'Expired ' . $tenant->expires_at->diffForHumans() : 'Expires ' . $tenant->expires_at->diffForHumans() }}
+                        </div>
+                    </td>
+                    <td>
+                        <a href="{{ route('superadmin.tenants.edit', $tenant) }}#settings" class="sa-btn sa-btn-ghost" style="padding: 6px 12px; font-size: 12px;">
+                            Manage &rarr;
+                        </a>
+                    </td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+</div>
+@endif
+
 {{-- ── Recent Schools Table ────────────────────────────────────── --}}
 <div class="sa-panel">
     <div class="sa-panel-header">

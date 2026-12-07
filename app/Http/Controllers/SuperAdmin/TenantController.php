@@ -22,13 +22,77 @@ use Illuminate\Validation\Rules\Password;
 
 class TenantController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $tenants = Tenant::withCount(['superadminNotifications as unread_notifications_count' => function ($query) {
-            $query->whereNull('read_at');
-        }])->latest()->paginate(20);
-        
-        return view('superadmin.tenants.index', compact('tenants'));
+        $query = Tenant::withCount(['superadminNotifications as unread_notifications_count' => function ($q) {
+            $q->whereNull('read_at');
+        }]);
+
+        if ($search = trim((string) $request->input('search'))) {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                  ->orWhere('slug', 'like', "%{$search}%")
+                  ->orWhere('domain', 'like', "%{$search}%")
+                  ->orWhere('contact_email', 'like', "%{$search}%");
+            });
+        }
+
+        if ($status = $request->input('status')) {
+            $query->where('status', $status);
+        }
+
+        if ($plan = $request->input('plan')) {
+            $query->where('plan', $plan);
+        }
+
+        if ($expiry = $request->input('expiry')) {
+            if ($expiry === 'expired') {
+                $query->whereNotNull('expires_at')->where('expires_at', '<', now());
+            } elseif ($expiry === 'expiring_soon') {
+                $query->whereNotNull('expires_at')
+                      ->where('expires_at', '>=', now())
+                      ->where('expires_at', '<=', now()->addDays(14));
+            }
+        }
+
+        $tenants = $query->latest()->paginate(20)->withQueryString();
+
+        // Global status counts (not just current page)
+        $statusCounts = Tenant::select('status', DB::raw('count(*) as total'))
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $totalSchools   = (int) $statusCounts->sum();
+        $totalActive    = (int) ($statusCounts['active'] ?? 0);
+        $totalSuspended = (int) ($statusCounts['suspended'] ?? 0);
+
+        // Eagerly fetch student & teacher usage counts for visible tenants
+        $tenantIds = $tenants->getCollection()->pluck('id');
+        $studentCounts = $tenantIds->isNotEmpty()
+            ? Student::withoutGlobalScopes()
+                ->whereIn('tenant_id', $tenantIds)
+                ->select('tenant_id', DB::raw('count(*) as cnt'))
+                ->groupBy('tenant_id')
+                ->pluck('cnt', 'tenant_id')
+            : collect();
+
+        $teacherCounts = $tenantIds->isNotEmpty()
+            ? User::withoutGlobalScopes()
+                ->whereIn('tenant_id', $tenantIds)
+                ->where('role', 'teacher')
+                ->select('tenant_id', DB::raw('count(*) as cnt'))
+                ->groupBy('tenant_id')
+                ->pluck('cnt', 'tenant_id')
+            : collect();
+
+        return view('superadmin.tenants.index', compact(
+            'tenants',
+            'totalSchools',
+            'totalActive',
+            'totalSuspended',
+            'studentCounts',
+            'teacherCounts'
+        ));
     }
 
     public function create()
@@ -236,6 +300,8 @@ class TenantController extends Controller
 
     public function updateAdmin(Request $request, Tenant $tenant, User $admin)
     {
+        abort_unless((int) $admin->tenant_id === (int) $tenant->id, 404);
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email,' . $admin->id],
@@ -252,6 +318,17 @@ class TenantController extends Controller
         }
 
         $admin->update($updateData);
+
+        AuditLog::create([
+            'user_id'  => auth()->id() ?? 1,
+            'action'   => 'tenant_admin_updated_by_superadmin',
+            'model'    => 'User',
+            'model_id' => $admin->id,
+            'changes'  => json_encode([
+                'tenant_id'        => $tenant->id,
+                'password_changed' => $request->filled('password'),
+            ]),
+        ]);
 
         return redirect()->route('superadmin.tenants.edit', $tenant)
             ->with('status', 'Admin user updated successfully.');
@@ -340,6 +417,17 @@ class TenantController extends Controller
         // Check if tenant has a custom domain mapped, otherwise use subdomain
         $host = $tenant->domain ? $tenant->domain : $tenant->slug . '.' . $domain;
         
+        AuditLog::create([
+            'user_id'  => auth()->id() ?? 1,
+            'action'   => 'superadmin_impersonation_started',
+            'model'    => 'User',
+            'model_id' => $admin->id,
+            'changes'  => json_encode([
+                'tenant_id'    => $tenant->id,
+                'target_email' => $admin->email,
+            ]),
+        ]);
+
         $redirectUrl = $scheme . '://' . $host . $port . '/impersonate/login?token=' . $token;
 
         return redirect($redirectUrl);
@@ -554,6 +642,15 @@ class TenantController extends Controller
             'status'  => 'paid',
             'paid_at' => now(),
         ]);
+
+        AuditLog::create([
+            'user_id'  => auth()->id() ?? 1,
+            'action'   => 'tenant_bill_paid_by_superadmin',
+            'model'    => 'TenantPluginBill',
+            'model_id' => $bill->id,
+            'changes'  => json_encode(['tenant_id' => $tenant->id, 'total_due' => $bill->total_due]),
+        ]);
+
         return redirect()->route('superadmin.tenants.edit', $tenant)
             ->with('status', 'Bill marked as Paid successfully.');
     }
@@ -564,6 +661,15 @@ class TenantController extends Controller
         $bill->update([
             'status' => 'void',
         ]);
+
+        AuditLog::create([
+            'user_id'  => auth()->id() ?? 1,
+            'action'   => 'tenant_bill_voided_by_superadmin',
+            'model'    => 'TenantPluginBill',
+            'model_id' => $bill->id,
+            'changes'  => json_encode(['tenant_id' => $tenant->id, 'total_due' => $bill->total_due]),
+        ]);
+
         return redirect()->route('superadmin.tenants.edit', $tenant)
             ->with('status', 'Bill marked as Void successfully.');
     }
@@ -573,10 +679,20 @@ class TenantController extends Controller
         $mainHost   = parse_url(config('app.url'), PHP_URL_HOST);
         $accessHost = $tenant->domain ?: ($mainHost ? ($tenant->slug.'.'.$mainHost) : $tenant->slug);
 
+        AuditLog::create([
+            'user_id'  => auth()->id() ?? 1,
+            'action'   => 'tenant_deleted_by_superadmin',
+            'model'    => 'Tenant',
+            'model_id' => $tenant->id,
+            'changes'  => json_encode(['name' => $tenant->name, 'slug' => $tenant->slug]),
+        ]);
+
         $tenant->delete();
 
-        // Remove from hosts file
-        $this->removeFromHostsFile($accessHost);
+        // Remove from hosts file in local development only
+        if (app()->environment('local', 'development') || str_contains(config('app.url'), '.test')) {
+            $this->removeFromHostsFile($accessHost);
+        }
 
         return redirect()->route('superadmin.tenants.index')
             ->with('status', 'School instance deleted.');
@@ -902,7 +1018,6 @@ class TenantController extends Controller
         // Register subaccount on Paystack
         $secretKey = config('services.paystack.secret_key');
         $response = Http::withToken($secretKey)
-            ->withOptions(['verify' => false])
             ->post('https://api.paystack.co/subaccount', [
                 'business_name' => $tenant->name,
                 'settlement_bank' => $bankCode,
@@ -987,7 +1102,6 @@ class TenantController extends Controller
         try {
             $secretKey = config('services.paystack.secret_key');
             $response = Http::withToken($secretKey)
-                ->withOptions(['verify' => false])
                 ->get('https://api.paystack.co/bank');
 
             if ($response->successful()) {
@@ -1012,6 +1126,14 @@ class TenantController extends Controller
             $settings['payment_gateway']['subaccount_status'] = 'not_submitted';
         }
         $tenant->update(['settings' => $settings]);
+
+        AuditLog::create([
+            'user_id'  => auth()->id() ?? 1,
+            'action'   => 'subaccount_rejected_by_superadmin',
+            'model'    => 'Tenant',
+            'model_id' => $tenant->id,
+            'changes'  => json_encode(['slug' => $tenant->slug]),
+        ]);
 
         return redirect()->route('superadmin.tenants.edit', $tenant)
             ->with('status', 'School settlement account request has been reset.');
