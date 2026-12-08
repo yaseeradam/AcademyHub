@@ -155,7 +155,7 @@ class Broadsheet extends Component
         $subjects = $this->subjects;
 
         $students = Student::query()
-            ->with(['schoolClass', 'section', 'user'])
+            ->with(['schoolClass', 'section', 'user', 'subjectOverrides'])
             ->where('class_id', $this->classId)
             ->where('status', 'Active')
             ->orderBy('last_name')
@@ -178,17 +178,30 @@ class Broadsheet extends Component
 
         $rows = $students->map(function (Student $student) use ($subjectIds, $byStudent, $subjectCount) {
             $map = $byStudent->get($student->id, collect());
+            $removedIds = $student->subjectOverrides
+                ->where('pivot.action', 'remove')
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
             $subjectTotals = [];
             $grandTotal = 0;
+            $assignedSubjectCount = 0;
 
             foreach ($subjectIds as $subjectId) {
+                if (in_array((int) $subjectId, $removedIds, true)) {
+                    $subjectTotals[$subjectId] = null;
+                    continue;
+                }
+                $assignedSubjectCount++;
                 $score = $map->get($subjectId);
                 $subjectTotals[$subjectId] = $score?->total ?? null;
                 $grandTotal += (int) ($score?->total ?? 0);
             }
 
             $actualSubjectsCount = count(array_filter($subjectTotals, fn($v) => $v !== null));
-            $divisor = max(1, $actualSubjectsCount > 0 ? $actualSubjectsCount : $subjectCount);
+            $fallbackCount = max(1, $assignedSubjectCount > 0 ? $assignedSubjectCount : $subjectCount);
+            $divisor = max(1, $actualSubjectsCount > 0 ? $actualSubjectsCount : $fallbackCount);
 
             return [
                 'student'       => $student,

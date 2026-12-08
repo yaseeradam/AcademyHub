@@ -256,16 +256,104 @@
                         <div class="grid grid-cols-2 gap-y-4 gap-x-3 sm:grid-cols-2 sm:gap-y-6 sm:gap-x-4">
                             <div><div class="text-[11px] sm:text-xs font-semibold text-slate-500">Class</div><div class="mt-0.5 sm:mt-1 text-xs sm:text-sm font-bold text-slate-800">{{ $student->schoolClass?->name ?: '—' }}</div></div>
                             <div><div class="text-[11px] sm:text-xs font-semibold text-slate-500">Section</div><div class="mt-0.5 sm:mt-1 text-xs sm:text-sm font-bold text-slate-800">{{ $student->section?->name ?: '—' }}</div></div>
-                            <div class="col-span-2">
-                                <div class="text-[11px] sm:text-xs font-semibold text-slate-500 mb-2">Enrolled Subjects</div>
-                                @if($student->schoolClass && $student->schoolClass->subjects->count() > 0)
-                                    <div class="flex flex-wrap gap-1.5 sm:gap-2">
-                                        @foreach($student->schoolClass->subjects as $subject)
-                                            <span class="inline-flex items-center rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] sm:text-xs font-semibold text-slate-700">{{ $subject->name }}</span>
-                                        @endforeach
+                            @php
+                                $classSubjects = $student->class_id
+                                    ? \App\Models\SchoolClass::allSubjectsForClass((int) $student->class_id)
+                                    : collect();
+                                $assignedSubjects = $student->assigned_subjects;
+                                $assignedIds = $assignedSubjects->pluck('id')->all();
+                                $removedIds = $student->subjectOverrides
+                                    ->where('pivot.action', 'remove')
+                                    ->pluck('id')
+                                    ->all();
+                                $exemptedCount = count($removedIds);
+                            @endphp
+                            <div class="col-span-2" x-data="{ editingSubjects: false }">
+                                <div class="flex items-center justify-between gap-2 mb-2">
+                                    <div class="flex items-center gap-2">
+                                        <span class="text-[11px] sm:text-xs font-semibold text-slate-500">Enrolled Subjects</span>
+                                        @if($exemptedCount > 0)
+                                            <span class="inline-flex items-center rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                                                {{ $exemptedCount }} exempted
+                                            </span>
+                                        @endif
                                     </div>
-                                @else
-                                    <div class="text-xs sm:text-sm text-slate-400">No subjects currently assigned.</div>
+                                    @if($user?->role === 'admin' && $classSubjects->count() > 0)
+                                        <button type="button"
+                                                @click="editingSubjects = !editingSubjects"
+                                                class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-50 transition">
+                                            <span x-text="editingSubjects ? 'Close' : 'Manage Subjects'"></span>
+                                        </button>
+                                    @endif
+                                </div>
+
+                                @if(session('status'))
+                                    <div class="mb-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700">
+                                        {{ session('status') }}
+                                    </div>
+                                @endif
+
+                                <div x-show="!editingSubjects">
+                                    @if($assignedSubjects->count() > 0)
+                                        <div class="flex flex-wrap gap-1.5 sm:gap-2">
+                                            @foreach($assignedSubjects as $subject)
+                                                <span class="inline-flex items-center rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] sm:text-xs font-semibold text-slate-700">{{ $subject->name }}</span>
+                                            @endforeach
+                                        </div>
+                                        @if($exemptedCount > 0)
+                                            <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                                                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Exempted:</span>
+                                                @foreach($classSubjects->whereIn('id', $removedIds) as $exSubj)
+                                                    <span class="inline-flex items-center rounded-lg bg-rose-50 border border-rose-200 px-2 py-0.5 text-[10.5px] font-semibold text-rose-700 line-through">{{ $exSubj->name }}</span>
+                                                @endforeach
+                                            </div>
+                                        @endif
+                                    @else
+                                        <div class="text-xs sm:text-sm text-slate-400">No subjects currently assigned.</div>
+                                    @endif
+                                </div>
+
+                                @if($user?->role === 'admin' && $classSubjects->count() > 0)
+                                    <form x-cloak x-show="editingSubjects"
+                                          method="POST"
+                                          action="{{ route('students.subjects.update', $student) }}"
+                                          class="mt-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 sm:p-4">
+                                        @csrf
+                                        <div class="flex items-center justify-between gap-2 mb-2.5">
+                                            <p class="text-[11px] text-slate-600 font-medium">
+                                                Uncheck any subject this learner does not take (e.g. Islamiyyah subjects for non-Muslim learners). Unchecked subjects are excluded from score entry, broadsheet averages, and report cards.
+                                            </p>
+                                        </div>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1">
+                                            @foreach($classSubjects as $subject)
+                                                @php $isChecked = in_array($subject->id, $assignedIds, true); @endphp
+                                                <label class="flex items-center justify-between gap-2 rounded-lg border {{ $isChecked ? 'border-slate-200 bg-white' : 'border-rose-200 bg-rose-50/60' }} px-3 py-2 cursor-pointer hover:border-orange-300 transition">
+                                                    <span class="flex items-center gap-2 min-w-0">
+                                                        <input type="checkbox"
+                                                               name="subjects[]"
+                                                               value="{{ $subject->id }}"
+                                                               {{ $isChecked ? 'checked' : '' }}
+                                                               class="h-4 w-4 rounded border-slate-300 text-orange-500 focus:ring-orange-400">
+                                                        <span class="text-xs font-semibold text-slate-700 truncate">{{ $subject->name }}</span>
+                                                    </span>
+                                                    @if(!$isChecked)
+                                                        <span class="text-[10px] font-bold uppercase text-rose-600 shrink-0">Exempted</span>
+                                                    @endif
+                                                </label>
+                                            @endforeach
+                                        </div>
+                                        <div class="mt-3 flex items-center justify-end gap-2">
+                                            <button type="button"
+                                                    @click="editingSubjects = false"
+                                                    class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+                                                Cancel
+                                            </button>
+                                            <button type="submit"
+                                                    class="rounded-lg bg-gradient-to-br from-orange-400 to-amber-500 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm hover:opacity-95 transition">
+                                                Save Subjects
+                                            </button>
+                                        </div>
+                                    </form>
                                 @endif
                             </div>
                         </div>

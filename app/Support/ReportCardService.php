@@ -105,7 +105,7 @@ class ReportCardService
         $calcClassId = (int) ($scoreClassId ?: $displayClassId);
         $student->class_id = $calcClassId;
 
-        $subjects = $this->subjectsForClass($student->class_id);
+        $subjects = $this->subjectsForStudent($student);
         $subjectIds = $subjects->pluck('id');
         $subjectCount = max(1, (int) $subjectIds->count());
 
@@ -524,6 +524,34 @@ class ReportCardService
         return $this->subjectsCache[$key] = \App\Models\SchoolClass::allSubjectsForClass($classId);
     }
 
+    private function subjectsForStudent(Student $student): Collection
+    {
+        $classSubjects = $this->subjectsForClass((int) $student->class_id);
+        $overrides = $student->relationLoaded('subjectOverrides')
+            ? $student->subjectOverrides
+            : $student->subjectOverrides()->get();
+
+        if ($overrides->isEmpty()) {
+            return $classSubjects;
+        }
+
+        $removedIds = $overrides->where('pivot.action', 'remove')->pluck('id')->all();
+        $addedIds   = $overrides->where('pivot.action', 'add')->pluck('id')->all();
+
+        $filtered = $classSubjects->reject(fn (Subject $s) => in_array((int) $s->id, $removedIds, true));
+
+        if (! empty($addedIds)) {
+            $existingIds = $filtered->pluck('id')->all();
+            $extraIds = array_diff($addedIds, $existingIds);
+            if (! empty($extraIds)) {
+                $extras = Subject::query()->whereIn('id', $extraIds)->orderBy('name')->get();
+                $filtered = $filtered->concat($extras);
+            }
+        }
+
+        return $filtered->values();
+    }
+
     /**
      * @return array{0:int,1:float} position (1-based) and class average.
      */
@@ -553,6 +581,25 @@ class ReportCardService
 
         if ($scores->isEmpty()) {
             return [1, 0.0];
+        }
+
+        // Exclude any scores belonging to subjects a student is explicitly exempted from
+        $studentIdsInCohort = $scores->pluck('student_id')->unique()->all();
+        $removedByStudent = \Illuminate\Support\Facades\DB::table('student_subject_overrides')
+            ->whereIn('student_id', $studentIdsInCohort)
+            ->where('action', 'remove')
+            ->get(['student_id', 'subject_id'])
+            ->groupBy('student_id')
+            ->map(fn ($rows) => $rows->pluck('subject_id')->map(fn ($id) => (int) $id)->all());
+
+        if ($removedByStudent->isNotEmpty()) {
+            $scores = $scores->reject(function ($row) use ($removedByStudent) {
+                $removed = $removedByStudent->get($row->student_id, []);
+                return in_array((int) $row->subject_id, $removed, true);
+            });
+            if ($scores->isEmpty()) {
+                return [1, 0.0];
+            }
         }
 
         $totalsByStudent = $scores

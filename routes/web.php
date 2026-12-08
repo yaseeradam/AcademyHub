@@ -220,6 +220,7 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         Route::get('/students/create', StudentsForm::class)->name('students.create');
         Route::get('/students/{student}/edit', StudentsForm::class)->name('students.edit')->where('student', '[A-Za-z0-9\/\-\.]+');
+        Route::post('/students/{student}/subjects', [StudentController::class, 'updateSubjects'])->name('students.subjects.update')->where('student', '[A-Za-z0-9\/\-\.]+');
         Route::delete('/students/{student}', [StudentController::class, 'destroy'])->name('students.destroy')->where('student', '[A-Za-z0-9\/\-\.]+');
 
         Route::get('/teachers/create', [TeacherController::class, 'create'])->name('teachers.create');

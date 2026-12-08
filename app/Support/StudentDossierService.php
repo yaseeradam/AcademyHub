@@ -43,8 +43,12 @@ class StudentDossierService
         $classId = (int) ($scoreClassId ?: $displayClassId);
         $sectionId = $displaySectionId;
 
-        // Get all subjects configured or scored for this class
+        // Get all subjects configured or scored for this class, respecting student exemptions
         $subjects = SchoolClass::allSubjectsForClass($classId);
+        $removedIds = $student->subjectOverrides()->wherePivot('action', 'remove')->pluck('subjects.id')->all();
+        if (! empty($removedIds)) {
+            $subjects = $subjects->reject(fn (Subject $s) => in_array((int) $s->id, $removedIds, true))->values();
+        }
         $subjectIds = $subjects->pluck('id');
         $subjectCount = max(1, (int) $subjectIds->count());
 

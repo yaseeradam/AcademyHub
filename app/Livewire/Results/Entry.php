@@ -319,6 +319,15 @@ class Entry extends Component
             $query->where('section_id', (int) $this->sectionId);
         }
 
+        // Exclude learners exempted from the selected subject during academic score entry
+        if ($this->subjectId && ($this->tab ?? 'scores') !== 'psychomotor') {
+            $subjectId = (int) $this->subjectId;
+            $query->whereDoesntHave('subjectOverrides', function ($q) use ($subjectId) {
+                $q->where('subjects.id', $subjectId)
+                  ->where('student_subject_overrides.action', 'remove');
+            });
+        }
+
         return $query->orderBy('last_name')->orderBy('first_name')->get();
     }
 

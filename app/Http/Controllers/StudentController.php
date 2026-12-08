@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\SubjectAllocation;
 use App\Models\AttendanceMark;
 use App\Models\StudentNotification;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -30,11 +32,52 @@ class StudentController extends Controller
             abort_unless($isMyChild, 403, 'Unauthorized access to student record.');
         }
 
-        $student->load(['schoolClass', 'section']);
+        $student->load(['schoolClass.subjects', 'section', 'subjectOverrides']);
 
         return view('pages.students.show', [
             'student' => $student,
         ]);
+    }
+
+    public function updateSubjects(Request $request, Student $student)
+    {
+        abort_unless(auth()->user()?->role === 'admin', 403);
+
+        $data = $request->validate([
+            'subjects'   => ['nullable', 'array'],
+            'subjects.*' => ['integer', 'exists:subjects,id'],
+        ]);
+
+        $selectedIds = collect($data['subjects'] ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values();
+
+        $classSubjectIds = $student->class_id
+            ? SchoolClass::allSubjectsForClass((int) $student->class_id)->pluck('id')
+            : collect();
+
+        $syncPayload = [];
+
+        // Mark unselected class subjects as 'remove' (exempted for this learner)
+        foreach ($classSubjectIds as $classSubjId) {
+            if (! $selectedIds->contains((int) $classSubjId)) {
+                $syncPayload[(int) $classSubjId] = ['action' => 'remove'];
+            }
+        }
+
+        // Mark any extra selected subjects outside the class list as 'add'
+        foreach ($selectedIds as $selectedId) {
+            if (! $classSubjectIds->contains((int) $selectedId)) {
+                $syncPayload[(int) $selectedId] = ['action' => 'add'];
+            }
+        }
+
+        $student->subjectOverrides()->sync($syncPayload);
+
+        return redirect()
+            ->route('students.show', ['student' => $student, 'tab' => 'profile'])
+            ->with('status', 'Learner subjects updated successfully.');
     }
 
     public function destroy(Student $student)
