@@ -10,6 +10,7 @@ use App\Models\Homework;
 use App\Models\ResultPublication;
 use App\Models\SchoolClass;
 use App\Models\Score;
+use App\Models\ScoreSubmission;
 use App\Models\Student;
 use App\Models\Transaction;
 use Illuminate\Support\Carbon;
@@ -138,9 +139,26 @@ class Dashboard extends Component
     }
 
     #[Computed]
+    public function approvedSubjectIds(): array
+    {
+        if (! $this->selectedChild || ! $this->selectedChild->class_id) {
+            return [];
+        }
+
+        $sectionId = $this->selectedChild->section_id ? (int) $this->selectedChild->section_id : null;
+
+        return ScoreSubmission::approvedSubjectIdsForClass(
+            (int) $this->selectedChild->class_id,
+            (int) $this->term,
+            (string) $this->session,
+            $sectionId
+        );
+    }
+
+    #[Computed]
     public function resultsPublished(): bool
     {
-        return (bool) $this->publicationState['any'];
+        return (bool) $this->publicationState['any'] || ! empty($this->approvedSubjectIds);
     }
 
     #[Computed]
@@ -156,10 +174,11 @@ class Dashboard extends Component
             return collect();
         }
 
-        $term    = (int) $this->term;
-        $session = (string) $this->session;
-        $state   = $this->publicationState;
-        $max     = $this->maxMarks;
+        $term        = (int) $this->term;
+        $session     = (string) $this->session;
+        $state       = $this->publicationState;
+        $approvedIds = $this->approvedSubjectIds;
+        $max         = $this->maxMarks;
 
         $isCa1  = (bool) $state['ca1'];
         $isCa2  = (bool) $state['ca2'];
@@ -172,28 +191,43 @@ class Dashboard extends Component
             ($isExam ? $max['exam'] : 0)
         );
 
+        $removedSubjectIds = $this->selectedChild->subjectOverrides()
+            ->wherePivot('action', 'remove')
+            ->pluck('subjects.id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
         $scores = Score::where('student_id', $this->selectedChild->id)
             ->where('term', $term)
             ->where('session', $session)
+            ->when(! empty($removedSubjectIds), fn ($q) => $q->whereNotIn('subject_id', $removedSubjectIds))
+            ->when(! $state['any'] && ! empty($approvedIds), fn ($q) => $q->whereIn('subject_id', $approvedIds))
             ->with('subject')
             ->orderBy('subject_id')
             ->get();
 
-        return $scores->map(function ($score) use ($isCa1, $isCa2, $isExam, $isFull, $visibleMax, $max) {
-            $score->display_ca1  = $isCa1 ? (int) $score->ca1 : null;
-            $score->display_ca2  = $isCa2 ? (int) $score->ca2 : null;
-            $score->display_exam = $isExam ? (int) $score->exam : null;
+        return $scores->map(function ($score) use ($isCa1, $isCa2, $isExam, $isFull, $visibleMax, $max, $approvedIds) {
+            $isApprovedSubject = in_array((int) $score->subject_id, $approvedIds, true);
+            $showCa1  = $isCa1 || $isApprovedSubject;
+            $showCa2  = $isCa2 || $isApprovedSubject;
+            $showExam = $isExam || $isApprovedSubject;
+            $showFull = $isFull || $isApprovedSubject;
+
+            $score->display_ca1  = $showCa1 ? (int) $score->ca1 : null;
+            $score->display_ca2  = $showCa2 ? (int) $score->ca2 : null;
+            $score->display_exam = $showExam ? (int) $score->exam : null;
 
             $caSum = ($score->display_ca1 ?? 0) + ($score->display_ca2 ?? 0);
-            $score->display_ca = ($isCa1 || $isCa2) ? $caSum : null;
+            $score->display_ca = ($showCa1 || $showCa2) ? $caSum : null;
 
             $visibleSum = ($score->display_ca1 ?? 0) + ($score->display_ca2 ?? 0) + ($score->display_exam ?? 0);
+            $rowMax = $showFull ? $max['total'] : $visibleMax;
             $score->visible_score   = $visibleSum;
-            $score->visible_max     = $isFull ? $max['total'] : $visibleMax;
-            $score->visible_percent = round(($visibleSum / max(1, $score->visible_max)) * 100, 1);
-            $score->is_partial      = ! $isFull;
+            $score->visible_max     = $rowMax;
+            $score->visible_percent = round(($visibleSum / max(1, $rowMax)) * 100, 1);
+            $score->is_partial      = ! $showFull;
 
-            if ($isFull) {
+            if ($showFull) {
                 $score->display_total = $visibleSum;
                 $score->display_grade = $score->grade ?: Score::gradeForTotal($visibleSum, $max['total']);
             } else {
@@ -224,7 +258,9 @@ class Dashboard extends Component
 
         $releaseLabel = $state['full']
             ? "Term {$this->term} Published"
-            : (! empty($parts) ? implode(' & ', $parts) . ' Released' : "Term {$this->term} in progress");
+            : (! empty($parts)
+                ? implode(' & ', $parts) . ' Released'
+                : (! empty($this->approvedSubjectIds) ? 'Approved Marks Available' : "Term {$this->term} in progress"));
 
         if ($scores->isEmpty()) {
             return [
@@ -1018,11 +1054,12 @@ class Dashboard extends Component
             $effTotal = max(1, $totalMarks - $excused);
             $attRate = $totalMarks > 0 ? min(100, (int) round(($present / $effTotal) * 100)) : 100;
 
-            // Academic Average (strictly from released/published components only — never leak draft scores)
+            // Academic Average (from released/published components or admin-approved submissions)
             $childSec = $child->section_id ? (int) $child->section_id : null;
             $pubState = ResultPublication::publishedState((int) $child->class_id, (int) $this->term, (string) $this->session, $childSec);
+            $approvedIds = ScoreSubmission::approvedSubjectIdsForClass((int) $child->class_id, (int) $this->term, (string) $this->session, $childSec);
             $avgScore = 0;
-            if ($pubState['any']) {
+            if ($pubState['any'] || ! empty($approvedIds)) {
                 $max = $this->maxMarks;
                 $isFull = $pubState['full'] || ($pubState['ca1'] && $pubState['ca2'] && $pubState['exam']);
                 $visibleMax = $isFull ? $max['total'] : max(1,
@@ -1033,17 +1070,19 @@ class Dashboard extends Component
                 $childScores = Score::where('student_id', $child->id)
                     ->where('term', $this->term)
                     ->where('session', $this->session)
-                    ->get(['ca1', 'ca2', 'exam', 'total']);
+                    ->when(! $pubState['any'] && ! empty($approvedIds), fn ($q) => $q->whereIn('subject_id', $approvedIds))
+                    ->get(['subject_id', 'ca1', 'ca2', 'exam', 'total']);
                 if ($childScores->isNotEmpty()) {
-                    $avgVisible = $childScores->avg(function ($s) use ($pubState, $isFull) {
-                        if ($isFull) {
+                    $avgVisible = $childScores->avg(function ($s) use ($pubState, $isFull, $approvedIds) {
+                        if ($isFull || in_array((int) $s->subject_id, $approvedIds, true)) {
                             return (int) $s->total;
                         }
                         return ($pubState['ca1'] ? (int) $s->ca1 : 0)
                             + ($pubState['ca2'] ? (int) $s->ca2 : 0)
                             + ($pubState['exam'] ? (int) $s->exam : 0);
                     });
-                    $avgScore = round(((float) $avgVisible / $visibleMax) * 100, 1);
+                    $effMax = (! $pubState['any'] && ! empty($approvedIds)) ? $max['total'] : $visibleMax;
+                    $avgScore = round(((float) $avgVisible / max(1, $effMax)) * 100, 1);
                 }
             }
 

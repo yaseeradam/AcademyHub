@@ -298,6 +298,7 @@ class WhatsAppController extends Controller
         }
 
         $stateCache = [];
+        $approvedCache = [];
         $result = [];
 
         foreach ($scores as $score) {
@@ -311,25 +312,29 @@ class WhatsAppController extends Controller
             $key = "{$cId}|{$sectionId}|{$term}|{$sess}";
             if (! isset($stateCache[$key])) {
                 $stateCache[$key] = \App\Models\ResultPublication::publishedState($cId, $term, $sess, $sectionId);
+                $approvedCache[$key] = \App\Models\ScoreSubmission::approvedSubjectIdsForClass($cId, $term, $sess, $sectionId);
             }
             $state = $stateCache[$key];
+            $isApprovedSubject = in_array((int) $score->subject_id, $approvedCache[$key], true);
 
-            if (! $state['any']) {
+            if (! $state['any'] && ! $isApprovedSubject) {
                 continue;
             }
 
             $tk = "{$term}|{$sess}";
             $examsRecorded = (bool) ($termHasExam[$tk] ?? false);
-            $showExam = $state['exam'] && $examsRecorded;
-            $isFull = ($state['full'] || ($state['ca1'] && $state['ca2'] && $state['exam'])) && $examsRecorded;
+            $showCa1  = $state['ca1'] || $isApprovedSubject;
+            $showCa2  = $state['ca2'] || $isApprovedSubject;
+            $showExam = ($state['exam'] && $examsRecorded) || $isApprovedSubject;
+            $isFull   = (($state['full'] || ($state['ca1'] && $state['ca2'] && $state['exam'])) && $examsRecorded) || $isApprovedSubject;
 
-            $ca1  = $state['ca1'] ? (int) $score->ca1 : null;
-            $ca2  = $state['ca2'] ? (int) $score->ca2 : null;
+            $ca1  = $showCa1 ? (int) $score->ca1 : null;
+            $ca2  = $showCa2 ? (int) $score->ca2 : null;
             $exam = $showExam ? (int) $score->exam : null;
             $visibleTotal = ($ca1 ?? 0) + ($ca2 ?? 0) + ($exam ?? 0);
             $visibleMax = max(1,
-                ($state['ca1'] ? $ca1Max : 0) +
-                ($state['ca2'] ? $ca2Max : 0) +
+                ($showCa1 ? $ca1Max : 0) +
+                ($showCa2 ? $ca2Max : 0) +
                 ($showExam ? $examMax : 0)
             );
             $pct = round(($visibleTotal / $visibleMax) * 100, 1);
@@ -337,16 +342,16 @@ class WhatsAppController extends Controller
             $result[] = [
                 'subject'      => $score->subject?->name,
                 'ca1_score'    => $ca1,
-                'ca1_max'      => $state['ca1'] ? $ca1Max : null,
+                'ca1_max'      => $showCa1 ? $ca1Max : null,
                 'ca2_score'    => $ca2,
-                'ca2_max'      => $state['ca2'] ? $ca2Max : null,
+                'ca2_max'      => $showCa2 ? $ca2Max : null,
                 'exam_score'   => $exam,
                 'exam_max'     => $showExam ? $examMax : null,
                 'total_score'  => $visibleTotal,
                 'max_score'    => $visibleMax,
                 'percentage'   => $pct,
                 'grade'        => $isFull ? ($score->grade ?: 'N/A') : 'CA Only (Exams Pending)',
-                'release_mode' => $isFull ? 'full' : ($state['ca1'] || $state['ca2'] ? 'ca_only' : 'partial'),
+                'release_mode' => $isFull ? 'full' : ($showCa1 || $showCa2 ? 'ca_only' : 'partial'),
                 'term'         => $term,
                 'session'      => $sess,
             ];

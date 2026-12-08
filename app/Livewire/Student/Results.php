@@ -57,7 +57,8 @@ class Results extends Component
         $session   = (string) $this->selectedSession;
 
         $pubState      = ResultPublication::publishedState($classId, $term, $session, $sectionId);
-        $published     = (bool) $pubState['any'];
+        $approvedIds   = \App\Models\ScoreSubmission::approvedSubjectIdsForClass($classId, $term, $session, $sectionId);
+        $published     = (bool) $pubState['any'] || ! empty($approvedIds);
         $fullPublished = (bool) $pubState['full'];
 
         $ca1Max  = max(0, (int) config('academyhub.results_ca1_max', 20));
@@ -69,7 +70,7 @@ class Results extends Component
         $isExam = (bool) $pubState['exam'];
         $isFull = $fullPublished || ($isCa1 && $isCa2 && $isExam);
 
-        $maxTotal = $isFull
+        $maxTotal = ($isFull || ! empty($approvedIds))
             ? max(1, $ca1Max + $ca2Max + $examMax)
             : max(1, ($isCa1 ? $ca1Max : 0) + ($isCa2 ? $ca2Max : 0) + ($isExam ? $examMax : 0));
 
@@ -81,15 +82,22 @@ class Results extends Component
             $scores = Score::where('student_id', $student->id)
                 ->where('session', $session)
                 ->where('term', $term)
+                ->when(! $pubState['any'] && ! empty($approvedIds), fn ($q) => $q->whereIn('subject_id', $approvedIds))
                 ->with('subject')
                 ->orderBy('subject_id')
                 ->get()
-                ->map(function ($s) use ($isCa1, $isCa2, $isExam, $isFull) {
-                    $s->ca1  = $isCa1 ? (int) $s->ca1 : null;
-                    $s->ca2  = $isCa2 ? (int) $s->ca2 : null;
-                    $s->exam = $isExam ? (int) $s->exam : null;
+                ->map(function ($s) use ($isCa1, $isCa2, $isExam, $isFull, $approvedIds) {
+                    $isApprovedSubject = in_array((int) $s->subject_id, $approvedIds, true);
+                    $showCa1  = $isCa1 || $isApprovedSubject;
+                    $showCa2  = $isCa2 || $isApprovedSubject;
+                    $showExam = $isExam || $isApprovedSubject;
+                    $showFull = $isFull || $isApprovedSubject;
+
+                    $s->ca1  = $showCa1 ? (int) $s->ca1 : null;
+                    $s->ca2  = $showCa2 ? (int) $s->ca2 : null;
+                    $s->exam = $showExam ? (int) $s->exam : null;
                     $s->total = ($s->ca1 ?? 0) + ($s->ca2 ?? 0) + ($s->exam ?? 0);
-                    if (! $isFull) {
+                    if (! $showFull) {
                         $s->grade = '-';
                     }
                     return $s;

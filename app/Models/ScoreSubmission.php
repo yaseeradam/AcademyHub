@@ -63,4 +63,28 @@ class ScoreSubmission extends Model
     {
         return $this->belongsTo(User::class, 'reviewed_by');
     }
+
+    /**
+     * Subject IDs whose score submissions have been approved by an admin for a given class/term/session.
+     *
+     * @return array<int, int>
+     */
+    public static function approvedSubjectIdsForClass(int $classId, int $term, string $session, ?int $sectionId = null): array
+    {
+        return static::query()
+            ->where('class_id', $classId)
+            ->where('term', $term)
+            ->where('session', $session)
+            ->where('status', 'approved')
+            ->when(
+                $sectionId !== null,
+                fn ($q) => $q->where(fn ($sub) => $sub->where('section_id', $sectionId)->orWhereNull('section_id')),
+                fn ($q) => $q->whereNull('section_id')
+            )
+            ->pluck('subject_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
 }
