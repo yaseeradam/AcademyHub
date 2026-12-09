@@ -4224,38 +4224,93 @@ class WhatsAppController extends Controller
 
             // Natively dispatch each requested PDF payment receipt
             if (!empty($receiptRequests)) {
+                $isMetaProvider = config('services.whatsapp.provider', 'evolution') !== 'evolution';
                 $apiKey = config('services.whatsapp.api_key');
                 foreach ($receiptRequests as $tx) {
-                    $receiptUrl = route('whatsapp.receipt', [
-                        'transaction' => $tx->id,
-                        'key'         => $apiKey,
-                        't'           => time(),
-                    ]);
                     $filename = "receipt-{$tx->receipt_number}.pdf";
                     $studentName = $tx->student?->full_name ?: 'Student';
-                    $this->sendMetaMessage($phone, "🧾 Official Payment Receipt *{$tx->receipt_number}* for *{$studentName}*", $receiptUrl, $filename);
+                    $caption = "🧾 Official Payment Receipt *{$tx->receipt_number}* for *{$studentName}*";
+
+                    if ($isMetaProvider) {
+                        $tx->loadMissing(['student.schoolClass', 'student.section']);
+                        $ledger = $tx->student
+                            ? \App\Support\BillingService::getStudentTermLedger($tx->student, $tx->session ?: null, $tx->term ?: null, $tx->category ?: 'Tuition')
+                            : null;
+                        $pdfBytes = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.receipt', [
+                            'transaction' => $tx,
+                            'ledger'      => $ledger,
+                        ])->setPaper('a4')->output();
+                        $mediaId = $this->uploadMediaToMeta($pdfBytes, $filename, 'application/pdf');
+                        if ($mediaId) {
+                            $this->sendMetaMessage($phone, $caption, 'meta_media_id:' . $mediaId, $filename);
+                        }
+                    } else {
+                        $receiptUrl = route('whatsapp.receipt', [
+                            'transaction' => $tx->id,
+                            'key'         => $apiKey,
+                            't'           => time(),
+                        ]);
+                        $this->sendMetaMessage($phone, $caption, $receiptUrl, $filename);
+                    }
                 }
             }
 
             // Natively dispatch each requested PDF report card
             if (!empty($pdfRequests)) {
+                $isMetaProvider = config('services.whatsapp.provider', 'evolution') !== 'evolution';
                 $apiKey = config('services.whatsapp.api_key');
                 foreach ($pdfRequests as $req) {
                     $studentObj = $req['student'];
-                    $pdfTerm = $req['term'];
-                    $pdfSession = $req['session'];
-
-                    $reportUrl = route('whatsapp.report-card', [
-                        'studentId' => $studentObj->id,
-                        'key'       => $apiKey,
-                        'term'      => $pdfTerm,
-                        'session'   => $pdfSession,
-                        't'         => time()
-                    ]);
-
+                    $pdfTerm = (int) $req['term'];
+                    $pdfSession = (string) $req['session'];
                     $filename = "report-card-{$studentObj->first_name}-{$studentObj->last_name}-Term{$pdfTerm}-" . str_replace('/', '-', $pdfSession) . ".pdf";
-                    
-                    $this->sendMetaMessage($phone, "Official Term {$pdfTerm} ({$pdfSession}) Report Card for *{$studentObj->full_name}*", $reportUrl, $filename);
+                    $caption = "Official Term {$pdfTerm} ({$pdfSession}) Report Card for *{$studentObj->full_name}*";
+
+                    if ($isMetaProvider) {
+                        try {
+                            $studentObj->loadMissing(['schoolClass', 'section']);
+                            $tenantId = $studentObj->tenant_id ?? \App\Support\TenantSettings::tenantId();
+                            $template = ($tenantId ? \App\Support\TenantSettings::getForTenant('report_card_template', $tenantId) : null)
+                                ?: \App\Support\TenantSettings::get('report_card_template', 'elegant');
+                            $safeTemplate = preg_replace('/[^a-z0-9_-]/i', '', $template) ?: 'elegant';
+                            $data = app(\App\Support\ReportCardService::class)->build($studentObj, $pdfTerm, $pdfSession);
+                            $view = \App\Support\ReportCardService::viewForTemplate($safeTemplate);
+                            $pdfBytes = \Barryvdh\DomPDF\Facade\Pdf::loadView($view, [...$data])
+                                ->setPaper('a4', 'portrait')
+                                ->setOptions([
+                                    'dpi' => 72,
+                                    'isHtml5ParserEnabled' => true,
+                                    'isPhpEnabled' => false,
+                                    'defaultFont' => 'dejavu sans',
+                                ])
+                                ->output();
+
+                            $mediaId = $this->uploadMediaToMeta($pdfBytes, $filename, 'application/pdf');
+                            if ($mediaId) {
+                                $this->sendMetaMessage($phone, $caption, 'meta_media_id:' . $mediaId, $filename);
+                            } else {
+                                \Illuminate\Support\Facades\Log::error('WhatsApp Cloud API: Report card media upload returned null', [
+                                    'student_id' => $studentObj->id,
+                                    'term' => $pdfTerm,
+                                    'session' => $pdfSession,
+                                ]);
+                            }
+                        } catch (\Throwable $e) {
+                            \Illuminate\Support\Facades\Log::error('WhatsApp Cloud API: Report card PDF generation/upload failed', [
+                                'student_id' => $studentObj->id,
+                                'error' => $e->getMessage(),
+                            ]);
+                        }
+                    } else {
+                        $reportUrl = route('whatsapp.report-card', [
+                            'studentId' => $studentObj->id,
+                            'key'       => $apiKey,
+                            'term'      => $pdfTerm,
+                            'session'   => $pdfSession,
+                            't'         => time()
+                        ]);
+                        $this->sendMetaMessage($phone, $caption, $reportUrl, $filename);
+                    }
                 }
             }
         } else {
@@ -4477,12 +4532,32 @@ class WhatsAppController extends Controller
                     ]
                 ];
             } elseif ($mediaUrl) {
-                $payload['type'] = 'document';
-                $payload['document'] = [
-                    'link' => $mediaUrl,
-                    'filename' => $filename ?: 'document.pdf',
-                    'caption' => $messageText
-                ];
+                $isImage = $filename && preg_match('/\.(jpe?g|png|webp)$/i', $filename);
+                $mediaId = null;
+
+                if (str_starts_with($mediaUrl, 'meta_media_id:')) {
+                    $mediaId = substr($mediaUrl, strlen('meta_media_id:'));
+                } elseif (!preg_match('#^https?://#i', $mediaUrl)) {
+                    $decoded = base64_decode($mediaUrl, true);
+                    if ($decoded !== false && strlen($decoded) > 0) {
+                        $mime = $isImage
+                            ? (str_ends_with(strtolower((string) $filename), '.png') ? 'image/png' : 'image/jpeg')
+                            : 'application/pdf';
+                        $mediaId = $this->uploadMediaToMeta($decoded, $filename ?: ($isImage ? 'photo.jpg' : 'document.pdf'), $mime);
+                    }
+                }
+
+                if ($isImage) {
+                    $payload['type'] = 'image';
+                    $payload['image'] = $mediaId
+                        ? ['id' => $mediaId, 'caption' => $messageText]
+                        : ['link' => $mediaUrl, 'caption' => $messageText];
+                } else {
+                    $payload['type'] = 'document';
+                    $payload['document'] = $mediaId
+                        ? ['id' => $mediaId, 'filename' => $filename ?: 'document.pdf', 'caption' => $messageText]
+                        : ['link' => $mediaUrl, 'filename' => $filename ?: 'document.pdf', 'caption' => $messageText];
+                }
             } else {
                 $payload['type'] = 'text';
                 $payload['text'] = [
@@ -4512,6 +4587,40 @@ class WhatsAppController extends Controller
                 'error' => $e->getMessage()
             ]);
             return false;
+        }
+    }
+
+    private function uploadMediaToMeta(string $bytes, string $filename, string $mimeType = 'application/pdf'): ?string
+    {
+        try {
+            $token = config('services.whatsapp.token');
+            $phoneNumberId = config('services.whatsapp.phone_number_id');
+            if (empty($token) || empty($phoneNumberId)) {
+                return null;
+            }
+
+            $response = \Illuminate\Support\Facades\Http::withOptions(['verify' => false, 'timeout' => 30])
+                ->withToken($token)
+                ->attach('file', $bytes, $filename, ['Content-Type' => $mimeType])
+                ->post("https://graph.facebook.com/v19.0/{$phoneNumberId}/media", [
+                    'messaging_product' => 'whatsapp',
+                    'type'              => $mimeType,
+                ]);
+
+            if ($response->failed()) {
+                \Illuminate\Support\Facades\Log::error('WhatsApp Cloud API: Media upload failed', [
+                    'status' => $response->status(),
+                    'body'   => $response->body(),
+                ]);
+                return null;
+            }
+
+            return $response->json('id') ?: null;
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('WhatsApp Cloud API: Media upload exception', [
+                'error' => $e->getMessage(),
+            ]);
+            return null;
         }
     }
 }
