@@ -2375,19 +2375,56 @@ class WhatsAppController extends Controller
                 } elseif ($messageData['type'] === 'audio') {
                     $mediaId = $messageData['audio']['id'] ?? null;
                     if ($mediaId) {
-                        $this->sendMetaMessage($from, "🎙️ _Processing voice note, please wait..._");
                         $transcribedText = $this->transcribeAudio($mediaId);
                         if (!empty($transcribedText)) {
-                            $this->sendMetaMessage($from, "🗣️ *You said:* \"{$transcribedText}\"");
                             $text = $transcribedText;
                         } else {
-                            $this->sendMetaMessage($from, "⚠️ Sorry, I couldn't transcribe that voice note. Please try typing your request.");
+                            $this->sendMetaMessage($from, "🎙️ Sorry, I couldn't catch that voice note clearly. Please try sending it again or type your message.");
                             return response()->json(['status' => 'success']);
                         }
                     }
                 }
 
                 if (!empty($text)) {
+                    // Ignore automated WhatsApp Business away/greeting auto-responders
+                    if (preg_match('/^(thank you for contacting|thanks for contacting|we\'re unavailable right now|we are currently unavailable|this is an automated (reply|message))/i', $text)) {
+                        return response()->json(['status' => 'ignored_auto_reply']);
+                    }
+
+                    // Ignore trivial acknowledgments (ok, thanks, 👍, nagode) when not in an active flow to save Meta credits
+                    $inActiveFlow = \Illuminate\Support\Facades\Cache::has("whatsapp_state_{$from}");
+                    if (! $inActiveFlow && $this->isTrivialAcknowledgment($text)) {
+                        $this->logWhatsAppChat('in', $from, $text);
+                        return response()->json(['status' => 'ignored_trivial_ack']);
+                    }
+
+                    // Coalesce rapid split messages (within 2.2s) into 1 reply to save Meta credits
+                    $lowerTrim = strtolower(trim($text));
+                    $skipCoalesce = !empty($buttonId)
+                        || in_array($lowerTrim, ['login', 'logout', 'cancel', 'back', 'menu', 'help'], true)
+                        || $inActiveFlow;
+
+                    if (! $skipCoalesce) {
+                        $bufKey = "whatsapp_coalesce_buf_{$from}";
+                        $tsKey  = "whatsapp_coalesce_ts_{$from}";
+                        $stamp  = (string) microtime(true);
+
+                        $buf = \Illuminate\Support\Facades\Cache::get($bufKey, []);
+                        $buf[] = $text;
+                        \Illuminate\Support\Facades\Cache::put($bufKey, $buf, now()->addSeconds(15));
+                        \Illuminate\Support\Facades\Cache::put($tsKey, $stamp, now()->addSeconds(15));
+
+                        usleep(2200000);
+
+                        if (\Illuminate\Support\Facades\Cache::get($tsKey) !== $stamp) {
+                            return response()->json(['status' => 'coalesced_into_next']);
+                        }
+
+                        $merged = \Illuminate\Support\Facades\Cache::pull($bufKey, [$text]);
+                        \Illuminate\Support\Facades\Cache::forget($tsKey);
+                        $text = implode("\n", array_filter(array_map('trim', is_array($merged) ? $merged : [$text])));
+                    }
+
                     $this->processIncomingWebhookMessage($from, $text, $buttonId);
                 }
             }
@@ -3493,6 +3530,25 @@ class WhatsAppController extends Controller
         ->where('whatsapp_verified', true)
         ->first();
 
+        // 2.1 One-step auto-link for known parent numbers (saves 3-4 login round-trip messages on Meta)
+        if (!$user && strlen($last10) >= 10 && $textLower !== 'logout') {
+            $autoTenant = $this->resolveGuestTenant();
+            if ($autoTenant) {
+                $matchedParent = $this->findParentByPhone($last10);
+                if ($matchedParent) {
+                    $existingDigits = preg_replace('/\D/', '', (string) $matchedParent->whatsapp_phone);
+                    $existingLast10 = strlen($existingDigits) >= 10 ? substr($existingDigits, -10) : $existingDigits;
+                    if (!$matchedParent->whatsapp_verified || $existingLast10 === '' || $existingLast10 === $last10) {
+                        $matchedParent->whatsapp_phone = $phone;
+                        $matchedParent->whatsapp_verified = true;
+                        $matchedParent->whatsapp_subscribed = true;
+                        $matchedParent->save();
+                        $user = $matchedParent;
+                    }
+                }
+            }
+        }
+
         // 2.5 Entry 'login' command (only when not already connected, or explain if already connected)
         if ($textLower === 'login') {
             if ($user) {
@@ -4204,9 +4260,14 @@ class WhatsAppController extends Controller
             }
             \Illuminate\Support\Facades\Cache::put($historyKey, $history, now()->addMinutes(60));
 
-            // Send the text answer first
-            if (!empty($answer)) {
+            // Combine AI text into the first attachment's caption when attachments exist (1 message instead of 2!)
+            $hasAttachments = !empty($photoRequests) || !empty($receiptRequests) || !empty($pdfRequests);
+            $mergeAnswerIntoCaption = $hasAttachments && !empty($answer) && mb_strlen($answer) <= 950;
+            $answerDispatched = false;
+
+            if (!empty($answer) && !$mergeAnswerIntoCaption) {
                 $this->sendMetaMessage($phone, $answer);
+                $answerDispatched = true;
             }
 
             // Natively dispatch any requested student passport photos
@@ -4217,7 +4278,12 @@ class WhatsAppController extends Controller
                     if ($rawBytes) {
                         $ext = strtolower(pathinfo($pr['path'], PATHINFO_EXTENSION)) ?: 'jpg';
                         $fname = 'student-' . $stObj->id . '.' . $ext;
-                        $this->sendMetaMessage($phone, "📸 *{$stObj->full_name}* (" . ($stObj->schoolClass?->name ?? 'Student') . ")", base64_encode($rawBytes), $fname);
+                        $caption = ($mergeAnswerIntoCaption && !$answerDispatched)
+                            ? $answer
+                            : "📸 *{$stObj->full_name}* (" . ($stObj->schoolClass?->name ?? 'Student') . ")";
+                        if ($this->sendMetaMessage($phone, $caption, base64_encode($rawBytes), $fname)) {
+                            $answerDispatched = true;
+                        }
                     }
                 }
             }
@@ -4229,7 +4295,9 @@ class WhatsAppController extends Controller
                 foreach ($receiptRequests as $tx) {
                     $filename = "receipt-{$tx->receipt_number}.pdf";
                     $studentName = $tx->student?->full_name ?: 'Student';
-                    $caption = "🧾 Official Payment Receipt *{$tx->receipt_number}* for *{$studentName}*";
+                    $caption = ($mergeAnswerIntoCaption && !$answerDispatched)
+                        ? $answer
+                        : "🧾 Official Payment Receipt *{$tx->receipt_number}* for *{$studentName}*";
 
                     if ($isMetaProvider) {
                         $tx->loadMissing(['student.schoolClass', 'student.section']);
@@ -4241,8 +4309,8 @@ class WhatsAppController extends Controller
                             'ledger'      => $ledger,
                         ])->setPaper('a4')->output();
                         $mediaId = $this->uploadMediaToMeta($pdfBytes, $filename, 'application/pdf');
-                        if ($mediaId) {
-                            $this->sendMetaMessage($phone, $caption, 'meta_media_id:' . $mediaId, $filename);
+                        if ($mediaId && $this->sendMetaMessage($phone, $caption, 'meta_media_id:' . $mediaId, $filename)) {
+                            $answerDispatched = true;
                         }
                     } else {
                         $receiptUrl = route('whatsapp.receipt', [
@@ -4250,7 +4318,9 @@ class WhatsAppController extends Controller
                             'key'         => $apiKey,
                             't'           => time(),
                         ]);
-                        $this->sendMetaMessage($phone, $caption, $receiptUrl, $filename);
+                        if ($this->sendMetaMessage($phone, $caption, $receiptUrl, $filename)) {
+                            $answerDispatched = true;
+                        }
                     }
                 }
             }
@@ -4264,7 +4334,9 @@ class WhatsAppController extends Controller
                     $pdfTerm = (int) $req['term'];
                     $pdfSession = (string) $req['session'];
                     $filename = "report-card-{$studentObj->first_name}-{$studentObj->last_name}-Term{$pdfTerm}-" . str_replace('/', '-', $pdfSession) . ".pdf";
-                    $caption = "Official Term {$pdfTerm} ({$pdfSession}) Report Card for *{$studentObj->full_name}*";
+                    $caption = ($mergeAnswerIntoCaption && !$answerDispatched)
+                        ? $answer
+                        : "Official Term {$pdfTerm} ({$pdfSession}) Report Card for *{$studentObj->full_name}*";
 
                     if ($isMetaProvider) {
                         try {
@@ -4286,8 +4358,8 @@ class WhatsAppController extends Controller
                                 ->output();
 
                             $mediaId = $this->uploadMediaToMeta($pdfBytes, $filename, 'application/pdf');
-                            if ($mediaId) {
-                                $this->sendMetaMessage($phone, $caption, 'meta_media_id:' . $mediaId, $filename);
+                            if ($mediaId && $this->sendMetaMessage($phone, $caption, 'meta_media_id:' . $mediaId, $filename)) {
+                                $answerDispatched = true;
                             } else {
                                 \Illuminate\Support\Facades\Log::error('WhatsApp Cloud API: Report card media upload returned null', [
                                     'student_id' => $studentObj->id,
@@ -4309,9 +4381,16 @@ class WhatsAppController extends Controller
                             'session'   => $pdfSession,
                             't'         => time()
                         ]);
-                        $this->sendMetaMessage($phone, $caption, $reportUrl, $filename);
+                        if ($this->sendMetaMessage($phone, $caption, $reportUrl, $filename)) {
+                            $answerDispatched = true;
+                        }
                     }
                 }
+            }
+
+            // Fallback: if merged caption wasn't sent because attachment upload failed, send the text reply
+            if (!empty($answer) && !$answerDispatched) {
+                $this->sendMetaMessage($phone, $answer);
             }
         } else {
             $schoolPhone = config('academyhub.school_phone');
@@ -4494,6 +4573,31 @@ class WhatsAppController extends Controller
                 return false;
             }
 
+            // Monthly Meta free-tier soft cap (default 950/1,000) to avoid unexpected billing
+            $monthlyLimit = (int) config('services.whatsapp.monthly_free_limit', 950);
+            $monthKey = 'whatsapp_meta_monthly_out_' . now()->format('Y-m');
+            $monthlyCount = \Illuminate\Support\Facades\Cache::remember($monthKey, now()->addMinutes(10), function () {
+                return (int) \Illuminate\Support\Facades\DB::table('whatsapp_chat_logs')
+                    ->where('direction', 'out')
+                    ->where('created_at', '>=', now()->startOfMonth())
+                    ->count();
+            });
+
+            if ($monthlyLimit > 0 && $monthlyCount >= $monthlyLimit) {
+                $cleanTo = preg_replace('/\D/', '', $toPhone);
+                $noticeKey = "whatsapp_quota_notice_{$cleanTo}_" . now()->format('Y-m-d');
+                \Illuminate\Support\Facades\Log::warning("WhatsApp Cloud API: Monthly free quota soft-cap reached ({$monthlyCount}/{$monthlyLimit}).");
+                if (!\Illuminate\Support\Facades\Cache::add($noticeKey, true, now()->addHours(24))) {
+                    return false;
+                }
+                // Send one polite portal notice for today and skip media/buttons
+                $portalUrl = $this->resolveTenantPortalUrl(app()->bound('currentTenant') ? app('currentTenant') : null);
+                $messageText = "Our WhatsApp assistant has reached its monthly message limit. Please check results, fees, and report cards directly on the school portal: {$portalUrl}";
+                $mediaUrl = null;
+                $buttons = null;
+                $listSections = null;
+            }
+
             $url = "https://graph.facebook.com/v19.0/{$phoneNumberId}/messages";
 
             $payload = [
@@ -4581,6 +4685,8 @@ class WhatsAppController extends Controller
                 return false;
             }
 
+            \Illuminate\Support\Facades\Cache::put($monthKey, $monthlyCount + 1, now()->addMinutes(10));
+
             return true;
         } catch (\Exception $e) {
             \Illuminate\Support\Facades\Log::error('WhatsApp Cloud API: Exception during message send', [
@@ -4622,6 +4728,23 @@ class WhatsAppController extends Controller
             ]);
             return null;
         }
+    }
+
+    private function isTrivialAcknowledgment(string $text): bool
+    {
+        $clean = trim(mb_strtolower(preg_replace('/[.!,?]+$/u', '', trim($text))));
+        if ($clean === '') {
+            return true;
+        }
+
+        $trivial = [
+            'ok', 'okay', 'k', 'kk', 'oki', 'okie', 'alright', 'noted', 'got it', 'cool',
+            'thanks', 'thank you', 'thank u', 'thx', 'tnx', 'ty', 'thanks a lot', 'thank you so much',
+            'nagode', 'na gode', 'mungode', 'mun gode', 'toh', 'to', 'madalla', 'alhamdulillah', 'alhamdullilah',
+            '👍', '👍🏽', '👍🏾', '👍🏿', '🙏', '🙏🏽', '🙏🏾', '🙏🏿', '👌', '✅', '❤️', '👏', '😊',
+        ];
+
+        return in_array($clean, $trivial, true);
     }
 }
 
