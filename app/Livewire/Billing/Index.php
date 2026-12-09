@@ -1241,7 +1241,7 @@ class Index extends Component
     #[Computed]
     public function pluginBills()
     {
-        $tenant = auth()->user()?->tenant;
+        $tenant = auth()->user()?->tenant ?? (app()->bound('currentTenant') ? app('currentTenant') : null);
         if (!$tenant) {
             return collect();
         }
@@ -1257,7 +1257,7 @@ class Index extends Component
         $user = auth()->user();
         abort_unless($user && in_array($user->role, ['admin', 'proprietor'], true), 403);
 
-        $tenant = $user->tenant;
+        $tenant = $user?->tenant ?? (app()->bound('currentTenant') ? app('currentTenant') : null);
         abort_unless($tenant, 404);
 
         $bill = \App\Models\TenantPluginBill::where('tenant_id', $tenant->id)->findOrFail($billId);

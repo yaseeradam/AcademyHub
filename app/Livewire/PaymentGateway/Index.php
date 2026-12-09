@@ -63,7 +63,8 @@ class Index extends Component
         $user = auth()->user();
         abort_unless($user?->role === 'admin' || $user?->role === 'bursar', 403);
 
-        $tenant = $user->tenant;
+        $tenant = $user?->tenant ?? (app()->bound('currentTenant') ? app('currentTenant') : null);
+        abort_unless($tenant, 404);
         
         $gatewayActive = $tenant->activeMarketplaceComponents()->where('slug', 'payment-gateway')->exists();
         abort_unless($gatewayActive, 403, 'Payment Gateway plugin is not active for this school.');

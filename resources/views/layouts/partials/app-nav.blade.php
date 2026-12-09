@@ -318,7 +318,8 @@ HTML;
 @elseif($user?->role === 'bursar')
     {{-- Dedicated Finance & Operations Sidebar for Bursars (All items always visible from Dashboard) --}}
     @php
-        $bursarComponents = $user?->tenant?->activeMarketplaceComponents()->pluck('slug')->flip() ?? collect();
+        $bursarTenant = $user?->tenant ?? (app()->bound('currentTenant') ? app('currentTenant') : null);
+        $bursarComponents = $bursarTenant?->activeMarketplaceComponents()->pluck('slug')->flip() ?? collect();
     @endphp
 
     {!! $navLink(route('billing.index'), 'Billing & Fees',
@@ -326,10 +327,12 @@ HTML;
         '<path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>',
         request()->routeIs('billing.*')) !!}
 
-    {!! $navLink(route('whatsapp.desk'), 'WhatsApp Desk',
-        'bg-green-100', 'text-green-600',
-        '<path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>',
-        request()->routeIs('whatsapp.desk')) !!}
+    @if($bursarComponents->has('whatsapp-bot'))
+        {!! $navLink(route('whatsapp.desk'), 'WhatsApp Desk',
+            'bg-green-100', 'text-green-600',
+            '<path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>',
+            request()->routeIs('whatsapp.desk')) !!}
+    @endif
 
     @if($user?->hasPermission('billing.transactions'))
         {!! $navLink(route('accounts'), 'Accounts Overview',
@@ -659,7 +662,7 @@ HTML;
     {{-- Dropdown 4: System Administration & Finance --}}
     @php
         $isSystemActive = request()->routeIs('settings.index') || request()->routeIs('settings.subscription') || request()->routeIs('more-features') || request()->routeIs('timetable*') || request()->routeIs('billing.*') || request()->routeIs('profile');
-        $hasSystemAccess = in_array($user?->role, ['admin', 'bursar'], true);
+        $hasSystemAccess = $user?->role === 'admin';
     @endphp
     @if($hasSystemAccess)
         <div x-data="{ open: {{ $isSystemActive ? 'true' : 'false' }} }" class="mb-1">

@@ -7,13 +7,14 @@
 
     $todayLabel = now()->format('l, F j, Y');
     $user = auth()->user();
-    $schoolName = config('academyhub.school_name', config('app.name', 'AcademyHub'));
+    $tenant = $user?->tenant ?? (app()->bound('currentTenant') ? app('currentTenant') : null);
+    $schoolName = config('academyhub.school_name') ?: ($tenant?->name ?? config('app.name', 'AcademyHub'));
     $currentTerm = AcademicTerm::active();
 
     // Check if savings-loan plugin is installed for this tenant
     $hasSavingsLoan = false;
-    if ($user->tenant) {
-        $hasSavingsLoan = $user->tenant->activeMarketplaceComponents()
+    if ($tenant) {
+        $hasSavingsLoan = $tenant->activeMarketplaceComponents()
             ->where('slug', 'savings-loan')
             ->exists();
     }
@@ -44,7 +45,7 @@
         ->whereDate('date', today())
         ->count();
 
-    $tenantId = $user?->tenant_id ?? (app()->bound('currentTenant') ? app('currentTenant')->id : 1);
+    $tenantId = $user?->tenant_id ?? $tenant?->id ?? \App\Support\TenantSettings::tenantId() ?? 0;
 
     $financeData = \Illuminate\Support\Facades\Cache::remember('tenant_' . $tenantId . '_bursar_dashboard_finance', \DateInterval::createFromDateString('15 minutes'), function () {
         $activeTermNumber = AcademicTerm::activeTermNumber();
@@ -365,9 +366,7 @@
                         <div class="flex items-start justify-between gap-3">
                             <div>
                                 <div class="text-xs font-medium uppercase tracking-wide text-teal-700">Total Savings</div>
-                                <div class="mt-2 text-2xl font-bold text-slate-900">
-                                    @livewire('savings-loan.index', ['summaryOnly' => 'savings'], key('sl-savings'))
-                                </div>
+                                <div class="mt-2 text-2xl font-bold text-slate-900">—</div>
                                 <div class="mt-1 text-xs text-slate-500">staff contributions</div>
                             </div>
                             <div class="h-12 w-12 rounded-xl bg-gradient-to-br from-teal-400 to-teal-600 flex items-center justify-center text-white shadow-lg shadow-teal-500/30">
@@ -418,11 +417,17 @@
                             <div class="text-sm font-bold text-slate-900">Savings & Loan Management</div>
                             <div class="mt-1 text-xs text-slate-600">Track staff savings contributions, manage loan applications, and automate interest calculations. Install the plugin to unlock this module.</div>
                         </div>
-                        <a href="{{ route('marketplace.show', 'savings-loan') }}"
-                           class="flex-shrink-0 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 transition w-full sm:w-auto">
-                            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
-                            Install Plugin
-                        </a>
+                        @if($user?->role === 'admin')
+                            <a href="{{ route('marketplace.show', 'savings-loan') }}"
+                               class="flex-shrink-0 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-emerald-700 transition w-full sm:w-auto">
+                                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+                                Install Plugin
+                            </a>
+                        @else
+                            <span class="flex-shrink-0 inline-flex items-center justify-center rounded-xl bg-emerald-100 px-3.5 py-2 text-xs font-bold text-emerald-700">
+                                Contact school admin to enable
+                            </span>
+                        @endif
                     </div>
                 </div>
             @endif
