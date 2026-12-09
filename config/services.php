@@ -37,7 +37,7 @@ return [
     ],
 
     'whatsapp' => [
-        'provider'           => env('WHATSAPP_PROVIDER', 'evolution'), // 'evolution' (free QR gateway) or 'meta' (paid Cloud API)
+        'provider'           => (env('WHATSAPP_TOKEN') && env('WHATSAPP_PHONE_NUMBER_ID')) ? 'meta' : env('WHATSAPP_PROVIDER', 'evolution'),
         'evolution_url'      => env('WHATSAPP_EVOLUTION_URL', 'http://whatsapp:8080'),
         'evolution_api_key'  => env('WHATSAPP_EVOLUTION_KEY', 'academyhub-wa-secret-key'),
         'evolution_instance' => env('WHATSAPP_EVOLUTION_INSTANCE', 'academyhub'),
