@@ -61,7 +61,10 @@ return [
     ],
 
     'gemini' => [
-        'key' => env('GEMINI_API_KEY'),
+        'key' => env('GEMINI_API_KEYS') ?: env('GEMINI_API_KEY'),
+        'keys' => env('GEMINI_API_KEYS'),
+        'fallback_key' => env('GEMINI_API_KEY'),
+        'model' => env('GEMINI_MODEL', 'gemini-2.5-flash'),
     ],
 
     'openrouter' => [

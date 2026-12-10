@@ -1874,54 +1874,107 @@ class WhatsAppController extends Controller
         return $this->tryGeminiAPI($prompt, $history);
     }
 
+    private function getGeminiApiKeys(): array
+    {
+        $rawList = array_filter([
+            config('services.gemini.keys'),
+            config('services.gemini.key'),
+            config('services.gemini.fallback_key'),
+        ]);
+
+        $keys = [];
+        foreach ($rawList as $raw) {
+            foreach (explode(',', (string) $raw) as $part) {
+                $k = trim($part);
+                if ($k !== '') {
+                    $keys[] = $k;
+                }
+            }
+        }
+
+        return array_values(array_unique($keys));
+    }
+
     private function tryGeminiAPI(string $prompt, array $history = []): ?string
     {
-        try {
-            $apiKey = config('services.gemini.key');
-            if (empty($apiKey)) {
-                \Illuminate\Support\Facades\Log::warning('WhatsApp AI: Gemini API key not configured.');
-                return null;
-            }
+        $keys = $this->getGeminiApiKeys();
+        if (empty($keys)) {
+            \Illuminate\Support\Facades\Log::warning('WhatsApp AI: Gemini API key not configured.');
+            return $this->tryOpenRouterAPI($prompt, $history);
+        }
 
-            $contents = [];
-            foreach ($history as $msg) {
-                $role = ($msg['role'] ?? 'user') === 'assistant' ? 'model' : 'user';
-                $contents[] = [
-                    'role' => $role,
-                    'parts' => [['text' => $msg['content'] ?? '']]
-                ];
-            }
+        $contents = [];
+        foreach (array_slice($history, -6) as $msg) {
+            $role = ($msg['role'] ?? 'user') === 'assistant' ? 'model' : 'user';
             $contents[] = [
-                'role' => 'user',
-                'parts' => [['text' => $prompt]]
+                'role' => $role,
+                'parts' => [['text' => mb_substr((string) ($msg['content'] ?? ''), 0, 600)]],
             ];
+        }
+        $contents[] = [
+            'role' => 'user',
+            'parts' => [['text' => $prompt]],
+        ];
 
-            $response = \Illuminate\Support\Facades\Http::withOptions(['verify' => false])
-                ->timeout(20)
-                ->withHeaders([
-                    'Content-Type' => 'application/json',
-                ])->post("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" . $apiKey, [
-                    'contents' => $contents,
-                    'systemInstruction' => [
-                        'parts' => [['text' => 'You are a warm, attentive, real-life school coordinator chatting on WhatsApp. Strictly use the verified school records provided in the prompt. Sound genuinely human and conversational — never use AI filler ("Great question!", "Certainly!", "How else can I assist you?") and never call yourself HubGenie, an AI, or a bot. Match the user\'s language (English, Hausa, or Pidgin). Format bold text with single asterisks (*bold*) and lists with literal bullets (•). NEVER use double asterisks (**) or markdown headings.']]
-                    ],
-                    'generationConfig' => [
-                        'temperature' => 0.7,
-                        'maxOutputTokens' => 2200,
-                    ]
-                ]);
+        $models = array_values(array_filter(array_unique([
+            config('services.gemini.model', 'gemini-2.5-flash'),
+            'gemini-2.5-flash',
+            'gemini-2.0-flash',
+        ])));
 
-            if ($response->successful()) {
-                $ans = $response->json()['candidates'][0]['content']['parts'][0]['text'] ?? null;
-                if ($ans) return $ans;
+        $shuffledKeys = $keys;
+        shuffle($shuffledKeys);
+
+        $payload = [
+            'contents' => $contents,
+            'systemInstruction' => [
+                'parts' => [['text' => 'You are a warm, attentive, real-life school coordinator chatting on WhatsApp. Strictly use the verified school records provided in the prompt. Sound genuinely human and conversational — never use AI filler ("Great question!", "Certainly!", "How else can I assist you?") and never call yourself HubGenie, an AI, or a bot. Match the user\'s language (English, Hausa, or Pidgin). Format bold text with single asterisks (*bold*) and lists with literal bullets (•). NEVER use double asterisks (**) or markdown headings.']],
+            ],
+            'generationConfig' => [
+                'temperature' => 0.7,
+                'maxOutputTokens' => 2200,
+            ],
+        ];
+
+        foreach ($models as $model) {
+            foreach ($shuffledKeys as $apiKey) {
+                $cooldownKey = 'gemini_cooldown_' . md5($apiKey . '|' . $model);
+                if (\Illuminate\Support\Facades\Cache::has($cooldownKey)) {
+                    continue;
+                }
+
+                $endpoint = str_starts_with($apiKey, 'AQ.')
+                    ? "https://aiplatform.googleapis.com/v1/publishers/google/models/{$model}:generateContent?key=" . urlencode($apiKey)
+                    : "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=" . urlencode($apiKey);
+
+                try {
+                    $response = \Illuminate\Support\Facades\Http::withOptions(['verify' => false])
+                        ->timeout(20)
+                        ->withHeaders(['Content-Type' => 'application/json'])
+                        ->post($endpoint, $payload);
+
+                    if ($response->successful()) {
+                        $ans = $response->json()['candidates'][0]['content']['parts'][0]['text'] ?? null;
+                        if (!empty($ans)) {
+                            return trim($ans);
+                        }
+                    }
+
+                    $status = $response->status();
+                    if ($status === 429) {
+                        \Illuminate\Support\Facades\Cache::put($cooldownKey, true, now()->addMinutes(5));
+                    } elseif (in_array($status, [401, 403], true)) {
+                        \Illuminate\Support\Facades\Cache::put($cooldownKey, true, now()->addMinutes(60));
+                    }
+
+                    \Illuminate\Support\Facades\Log::warning("WhatsApp AI: Gemini API ({$model}) failed", [
+                        'status' => $status,
+                        'body'   => substr($response->body(), 0, 300),
+                    ]);
+                } catch (\Exception $e) {
+                    \Illuminate\Support\Facades\Log::error("WhatsApp AI: Gemini API ({$model}) error", ['error' => $e->getMessage()]);
+                }
             }
-
-            \Illuminate\Support\Facades\Log::error('WhatsApp AI: Gemini API failed', [
-                'status' => $response->status(),
-                'body' => $response->body()
-            ]);
-        } catch (\Exception $e) {
-            \Illuminate\Support\Facades\Log::error('WhatsApp AI: Gemini API error', ['error' => $e->getMessage()]);
         }
 
         // Fallback to OpenRouter
