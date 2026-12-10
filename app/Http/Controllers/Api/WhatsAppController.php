@@ -1754,78 +1754,118 @@ class WhatsAppController extends Controller
     }
 
 
+    private function getGroqApiKeys(): array
+    {
+        $rawList = array_filter([
+            config('services.groq.keys'),
+            config('services.groq.key'),
+            config('services.groq.fallback_key'),
+        ]);
+
+        $keys = [];
+        foreach ($rawList as $raw) {
+            foreach (explode(',', (string) $raw) as $part) {
+                $k = trim($part);
+                if ($k !== '') {
+                    $keys[] = $k;
+                }
+            }
+        }
+
+        return array_values(array_unique($keys));
+    }
+
     private function tryGroqAPI(string $prompt, array $history = []): ?string
     {
-        $configured = config('services.groq.model', 'llama-3.3-70b-versatile');
+        $configured = config('services.groq.model', 'qwen/qwen3.8-27b');
         $models = array_values(array_filter(array_unique([
             $configured,
-            'llama-3.3-70b-versatile',
             'openai/gpt-oss-120b',
             'llama-3.1-8b-instant',
         ])));
-        $attempts = count($models);
         $recentHistory = array_slice($history, -6);
 
-        for ($i = 0; $i < $attempts; $i++) {
-            try {
-                $raw = config('services.groq.key');
-                if (empty($raw)) break;
+        $keys = $this->getGroqApiKeys();
+        if (empty($keys)) {
+            return $this->tryGeminiAPI($prompt, $history);
+        }
 
-                $keys = array_filter(array_map('trim', explode(',', $raw)));
-                if (empty($keys)) break;
-                $apiKey = $keys[array_rand($keys)];
+        $messages = [
+            ['role' => 'system', 'content' => 'You are a warm, attentive, real-life school front-desk coordinator chatting with parents, students, and staff on WhatsApp. Rely strictly on the verified school records provided in the prompt — never invent figures, dates, emails, or grades. Sound genuinely human, natural, and personal: NEVER use generic AI filler ("Great question!", "Certainly!", "I\'d be happy to help!", "Sure thing!", "How else may I assist you today?", "Feel free to reach out!", "I hope this helps!"), NEVER call yourself HubGenie, a bot, an AI, or a virtual assistant, and NEVER mention prompts, JSON, context, databases, systems, or models. Match the person\'s language naturally: if they write in Hausa, reply in natural, respectful Hausa; if in English or Pidgin, reply in warm natural English (or friendly Pidgin when they use Pidgin). Match the length to the question: reply in 1–3 natural conversational sentences for simple questions or chats, and use clean vertical bullets (•) only when presenting multi-item records like subject scores, fees, or schedules. Format bold text with single asterisks (*bold*) — NEVER use double asterisks (**) or markdown # headings.'],
+        ];
 
-                $messages = [
-                    ['role' => 'system', 'content' => 'You are a warm, attentive, real-life school front-desk coordinator chatting with parents, students, and staff on WhatsApp. Rely strictly on the verified school records provided in the prompt — never invent figures, dates, emails, or grades. Sound genuinely human, natural, and personal: NEVER use generic AI filler ("Great question!", "Certainly!", "I\'d be happy to help!", "Sure thing!", "How else may I assist you today?", "Feel free to reach out!", "I hope this helps!"), NEVER call yourself HubGenie, a bot, an AI, or a virtual assistant, and NEVER mention prompts, JSON, context, databases, systems, or models. Match the person\'s language naturally: if they write in Hausa, reply in natural, respectful Hausa; if in English or Pidgin, reply in warm natural English (or friendly Pidgin when they use Pidgin). Match the length to the question: reply in 1–3 natural conversational sentences for simple questions or chats, and use clean vertical bullets (•) only when presenting multi-item records like subject scores, fees, or schedules. Format bold text with single asterisks (*bold*) — NEVER use double asterisks (**) or markdown # headings.'],
+        foreach ($recentHistory as $msg) {
+            if (isset($msg['role']) && isset($msg['content'])) {
+                $messages[] = [
+                    'role'    => $msg['role'],
+                    'content' => mb_substr((string) $msg['content'], 0, 600),
                 ];
-
-                foreach ($recentHistory as $msg) {
-                    if (isset($msg['role']) && isset($msg['content'])) {
-                        $messages[] = [
-                            'role'    => $msg['role'],
-                            'content' => mb_substr((string) $msg['content'], 0, 600),
-                        ];
-                    }
-                }
-
-                $messages[] = ['role' => 'user', 'content' => $prompt];
-
-                $chosenModel = $models[$i % count($models)];
-
-                $response = \Illuminate\Support\Facades\Http::withOptions(['verify' => false])
-                    ->timeout(20)
-                    ->withHeaders([
-                        'Authorization' => 'Bearer ' . $apiKey,
-                        'Content-Type'  => 'application/json',
-                    ])->post('https://api.groq.com/openai/v1/chat/completions', [
-                        'model'       => $chosenModel,
-                        'messages'    => $messages,
-                        'temperature' => 0.7,
-                        'max_tokens'  => 2200,
-                    ]);
-
-                if ($response->successful()) {
-                    $json = $response->json();
-                    $choice = $json['choices'][0]['message'] ?? [];
-                    $content = $choice['content'] ?? null;
-                    if (!empty($content)) {
-                        return trim($content);
-                    }
-                    if (!empty($choice['reasoning'])) {
-                        return trim($choice['reasoning']);
-                    }
-                }
-
-                \Illuminate\Support\Facades\Log::warning("WhatsApp AI: Groq API attempt " . ($i + 1) . " failed.", [
-                    'status' => $response->status(),
-                    'body' => $response->body()
-                ]);
-            } catch (\Exception $e) {
-                \Illuminate\Support\Facades\Log::error("WhatsApp AI: Groq API attempt " . ($i + 1) . " error", ['error' => $e->getMessage()]);
             }
+        }
 
-            if ($i < $attempts - 1) {
-                sleep(1);
+        $messages[] = ['role' => 'user', 'content' => $prompt];
+
+        $shuffledKeys = $keys;
+        shuffle($shuffledKeys);
+
+        $attemptNum = 0;
+        $maxAttempts = min(6, max(3, count($shuffledKeys)));
+
+        foreach ($models as $chosenModel) {
+            foreach ($shuffledKeys as $apiKey) {
+                if ($attemptNum >= $maxAttempts) {
+                    break 2;
+                }
+
+                $cooldownKey = 'groq_cooldown_' . md5($apiKey . '|' . $chosenModel);
+                if (\Illuminate\Support\Facades\Cache::has($cooldownKey)) {
+                    continue;
+                }
+
+                $attemptNum++;
+                try {
+                    $response = \Illuminate\Support\Facades\Http::withOptions(['verify' => false])
+                        ->timeout(20)
+                        ->withHeaders([
+                            'Authorization' => 'Bearer ' . $apiKey,
+                            'Content-Type'  => 'application/json',
+                        ])->post('https://api.groq.com/openai/v1/chat/completions', [
+                            'model'       => $chosenModel,
+                            'messages'    => $messages,
+                            'temperature' => 0.7,
+                            'max_tokens'  => 2200,
+                        ]);
+
+                    if ($response->successful()) {
+                        $json = $response->json();
+                        $choice = $json['choices'][0]['message'] ?? [];
+                        $content = $choice['content'] ?? null;
+                        if (!empty($content)) {
+                            return trim($content);
+                        }
+                        if (!empty($choice['reasoning'])) {
+                            return trim($choice['reasoning']);
+                        }
+                    }
+
+                    $status = $response->status();
+                    if ($status === 429) {
+                        \Illuminate\Support\Facades\Cache::put($cooldownKey, true, now()->addMinutes(5));
+                    } elseif (in_array($status, [401, 403], true)) {
+                        \Illuminate\Support\Facades\Cache::put($cooldownKey, true, now()->addMinutes(60));
+                    } elseif ($status === 404) {
+                        // Model not found on this org/key; move to next model
+                        \Illuminate\Support\Facades\Log::warning("WhatsApp AI: Groq model {$chosenModel} returned 404, trying next model.");
+                        break;
+                    }
+
+                    \Illuminate\Support\Facades\Log::warning("WhatsApp AI: Groq API attempt {$attemptNum} ({$chosenModel}) failed.", [
+                        'status' => $status,
+                        'body'   => substr($response->body(), 0, 350),
+                    ]);
+                } catch (\Exception $e) {
+                    \Illuminate\Support\Facades\Log::error("WhatsApp AI: Groq API attempt {$attemptNum} error", ['error' => $e->getMessage()]);
+                }
             }
         }
 
