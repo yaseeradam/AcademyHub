@@ -230,6 +230,10 @@ class ReportCardService
             ];
         }
 
+        $showPosition = isset($optionsOverrides['show_position'])
+            ? (bool) $optionsOverrides['show_position']
+            : $this->settingBool('rc_show_position', true);
+
         $principalRemarks = $this->generateAIRemarks(
             $student,
             $rows,
@@ -239,7 +243,8 @@ class ReportCardService
             $timesOpened,
             $timesPresent,
             $timesAbsent,
-            'principal'
+            'principal',
+            $showPosition
         ) ?? $this->generatePrincipalRemarks($average, $position, $totalStudents);
 
         $teacherRemarks = $this->generateAIRemarks(
@@ -251,13 +256,14 @@ class ReportCardService
             $timesOpened,
             $timesPresent,
             $timesAbsent,
-            'teacher'
+            'teacher',
+            $showPosition
         ) ?? $this->generateTeacherRemarksFallback($average, $position, $totalStudents);
 
         // Report card display options — read directly from settings.json to avoid
         // stale in-process config cache (config() is populated once at boot).
         $rcOptions = [
-            'show_position'                  => isset($optionsOverrides['show_position']) ? (bool) $optionsOverrides['show_position'] : $this->settingBool('rc_show_position', true),
+            'show_position'                  => $showPosition,
             'show_attendance'                => isset($optionsOverrides['show_attendance']) ? (bool) $optionsOverrides['show_attendance'] : $this->settingBool('rc_show_attendance', true),
             'show_grading_key'               => isset($optionsOverrides['show_grading_key']) ? (bool) $optionsOverrides['show_grading_key'] : $this->settingBool('rc_show_grading_key', true),
             'show_class_average'             => isset($optionsOverrides['show_class_average']) ? (bool) $optionsOverrides['show_class_average'] : $this->settingBool('rc_show_class_average', true),
@@ -753,7 +759,8 @@ class ReportCardService
         ?int $timesOpened,
         ?int $timesPresent,
         ?int $timesAbsent,
-        string $role
+        string $role,
+        bool $showPosition = true
     ): ?string {
         $raw = config('services.groq.key');
         if (empty($raw)) {
@@ -780,15 +787,22 @@ class ReportCardService
         $attendanceText = $opened > 0 ? "Present {$present} days out of {$opened} school days opened." : "Attendance not recorded.";
 
         if ($role === 'teacher') {
-            $systemInstruction = "You are a class teacher. Write a very brief, concise, and encouraging comment (exactly 1 short sentence, maximum 15 words) for a student's terminal report card. Highlight their key performance. Output ONLY the plain comment, no prefixes, no quotation marks.";
+            $posRule = $showPosition ? '' : ' Do NOT mention any class position, rank, or standing among classmates.';
+            $systemInstruction = "You are a class teacher. Write a very brief, concise, and encouraging comment (exactly 1 short sentence, maximum 15 words) for a student's terminal report card. Highlight their key performance.{$posRule} Output ONLY the plain comment, no prefixes, no quotation marks.";
             $prompt = "Student: {$student->full_name}\n" .
                       "Grades: {$subjectsList}\n" .
                       "Attendance: {$attendanceText}";
         } else {
-            $systemInstruction = "You are a school principal. Write a concise, authoritative, and encouraging remark (exactly 1-2 sentences) for a student's terminal report card. Reference their overall academic performance (average score {$average}%, position {$position} out of {$totalStudents} students). Output ONLY the plain remark, no prefixes, no quotation marks.";
-            $prompt = "Student: {$student->full_name}\n" .
-                      "Overall Average: {$average}%\n" .
-                      "Class Position: {$position} out of {$totalStudents} students";
+            if ($showPosition) {
+                $systemInstruction = "You are a school principal. Write a concise, authoritative, and encouraging remark (exactly 1-2 sentences) for a student's terminal report card. Reference their overall academic performance (average score {$average}%, position {$position} out of {$totalStudents} students). Output ONLY the plain remark, no prefixes, no quotation marks.";
+                $prompt = "Student: {$student->full_name}\n" .
+                          "Overall Average: {$average}%\n" .
+                          "Class Position: {$position} out of {$totalStudents} students";
+            } else {
+                $systemInstruction = "You are a school principal. Write a concise, authoritative, and encouraging remark (exactly 1-2 sentences) for a student's terminal report card. Reference their overall academic performance (average score {$average}%). Do NOT mention any class position, rank, or standing among classmates. Output ONLY the plain remark, no prefixes, no quotation marks.";
+                $prompt = "Student: {$student->full_name}\n" .
+                          "Overall Average: {$average}%";
+            }
         }
 
         try {

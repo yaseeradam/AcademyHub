@@ -280,6 +280,18 @@ class WhatsAppController extends Controller
         $ca2Max  = max(0, (int) config('academyhub.results_ca2_max', 20));
         $examMax = max(0, (int) config('academyhub.results_exam_max', 60));
 
+        // Exclude any subjects the learner is explicitly exempted from
+        $removedSubjectIds = $student->subjectOverrides()
+            ->wherePivot('action', 'remove')
+            ->pluck('subjects.id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+        if (! empty($removedSubjectIds)) {
+            $scores = collect($scores)->reject(
+                fn ($s) => in_array((int) ($s->subject_id ?? 0), $removedSubjectIds, true)
+            )->values();
+        }
+
         // Detect per (term|session) whether ANY subject has a non-zero exam score
         $termHasExam = [];
         foreach ($scores as $score) {
@@ -586,8 +598,15 @@ class WhatsAppController extends Controller
                 // Compute accurate academic summary from visible scores (respecting CA-only vs Full Term)
                 $academicSummary = null;
                 if (!empty($visibleScores)) {
-                    $latestTerm = max(array_column($visibleScores, 'term'));
-                    $latestScores = array_values(array_filter($visibleScores, fn ($s) => (int) $s['term'] === (int) $latestTerm));
+                    $activeSession = \App\Models\AcademicTerm::activeSessionName();
+                    $sessionScoped = $activeSession
+                        ? array_values(array_filter($visibleScores, fn ($s) => ($s['session'] ?? '') === $activeSession))
+                        : $visibleScores;
+                    if (empty($sessionScoped)) {
+                        $sessionScoped = $visibleScores;
+                    }
+                    $latestTerm = max(array_column($sessionScoped, 'term'));
+                    $latestScores = array_values(array_filter($sessionScoped, fn ($s) => (int) $s['term'] === (int) $latestTerm));
                     $pctSum = array_sum(array_column($latestScores, 'percentage'));
                     $avgPct = count($latestScores) > 0 ? round($pctSum / count($latestScores), 1) : 0.0;
                     $isCaOnly = collect($latestScores)->every(fn ($s) => ($s['release_mode'] ?? '') === 'ca_only');
