@@ -26,20 +26,36 @@
                 Real-time institutional oversight across student enrollment, academic performance, tuition recovery, and staff punctuality.
             </p>
             
-            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
-                <div class="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/10 backdrop-blur-sm px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] font-bold text-white shadow-sm">
-                    <svg class="h-3.5 w-3.5 text-blue-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                    {{ $session }} Session
-                </div>
-                <div class="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/10 backdrop-blur-sm px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] font-bold text-white shadow-sm">
-                    <svg class="h-3.5 w-3.5 text-amber-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
-                    Term {{ $term }}
-                </div>
+            <form method="GET" action="{{ route('dashboard') }}" class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <select name="session" onchange="this.form.submit()" class="rounded-lg border border-white/15 bg-white/10 backdrop-blur-sm px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] font-bold text-white shadow-sm focus:outline-none">
+                    @foreach(($availableSessions ?? [$session]) as $sessOption)
+                        <option value="{{ $sessOption }}" class="text-slate-900" {{ $session === $sessOption ? 'selected' : '' }}>{{ $sessOption }} Session</option>
+                    @endforeach
+                </select>
+                <select name="term" onchange="this.form.submit()" class="rounded-lg border border-white/15 bg-white/10 backdrop-blur-sm px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] font-bold text-white shadow-sm focus:outline-none">
+                    @foreach([1 => 'Term 1', 2 => 'Term 2', 3 => 'Term 3'] as $tNum => $tLbl)
+                        <option value="{{ $tNum }}" class="text-slate-900" {{ (int) $term === $tNum ? 'selected' : '' }}>{{ $tLbl }}</option>
+                    @endforeach
+                </select>
                 <div class="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/10 backdrop-blur-sm px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] font-bold text-white shadow-sm">
                     <svg class="h-3.5 w-3.5 text-blue-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                     {{ now()->format('l, F j') }}
                 </div>
-            </div>
+            </form>
+            @if(($pendingSubmissionsCount ?? 0) > 0 || ($pendingExcusesCount ?? 0) > 0)
+                <div class="mt-3 flex flex-wrap items-center gap-2">
+                    @if(($pendingSubmissionsCount ?? 0) > 0)
+                        <a href="{{ route('results.broadsheet') }}" class="inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 border border-amber-300/40 px-3 py-1 text-[11px] font-bold text-amber-200 hover:bg-amber-400/30 transition">
+                            <span>{{ $pendingSubmissionsCount }} Pending Score Approval(s)</span>
+                        </a>
+                    @endif
+                    @if(($pendingExcusesCount ?? 0) > 0)
+                        <a href="{{ route('parents.excuse-requests') }}" class="inline-flex items-center gap-1.5 rounded-full bg-sky-400/20 border border-sky-300/40 px-3 py-1 text-[11px] font-bold text-sky-200 hover:bg-sky-400/30 transition">
+                            <span>{{ $pendingExcusesCount }} Pending Absence Excuse(s)</span>
+                        </a>
+                    @endif
+                </div>
+            @endif
         </div>
 
         {{-- Right Content: Mini "Institutional Pulse" Widget & 3D Admin Avatar --}}
@@ -105,14 +121,14 @@
         </div>
 
         {{-- 2. Staff & Punctuality (Purple to Violet with 3D Teacher Avatar) --}}
-        <div class="rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#a855f7] to-[#7e22ce] p-4 sm:p-5 shadow-sm sm:shadow-md relative overflow-hidden flex flex-col justify-between min-h-[125px] sm:min-h-[145px] group text-white">
+        <a href="{{ route('teachers') }}" class="group block rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#a855f7] to-[#7e22ce] p-4 sm:p-5 shadow-sm sm:shadow-md relative overflow-hidden flex flex-col justify-between min-h-[125px] sm:min-h-[145px] text-white hover:scale-[1.02] transition-transform">
             <div class="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-white/10 mix-blend-overlay"></div>
             
             <div class="relative z-10">
                 <div class="flex items-start justify-between">
                     <div>
                         <h3 class="text-2xl sm:text-3xl font-black text-white drop-shadow-sm tracking-tight leading-none">{{ number_format($totalTeachers) }}</h3>
-                        <p class="text-white/90 font-bold text-xs sm:text-sm mt-1 tracking-wide">Teaching Staff</p>
+                        <p class="text-white/90 font-bold text-xs sm:text-sm mt-1 tracking-wide">Teaching Staff &rarr;</p>
                     </div>
                     <div class="bg-white/20 p-2 rounded-xl backdrop-blur-[2px]">
                         <svg class="h-4 w-4 sm:h-5 sm:w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -127,7 +143,7 @@
                 </div>
             </div>
             <img src="{{ asset('avatars/girl student pink.png') }}" class="absolute bottom-0 right-1 sm:right-2 h-[80%] sm:h-[110%] object-contain scale-90 translate-x-2 z-0 opacity-75 sm:opacity-95 pointer-events-none" alt="Teacher">
-        </div>
+        </a>
 
         {{-- 3. Total Fees Collected (Emerald to Teal with 3D Avatar) --}}
         <a href="{{ route('billing.index', ['tab' => 'debtors']) }}" class="group block rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#10b981] to-[#047857] p-4 sm:p-5 shadow-sm sm:shadow-md relative overflow-hidden flex flex-col justify-between min-h-[125px] sm:min-h-[145px] text-white hover:scale-[1.02] transition-transform">
@@ -136,15 +152,19 @@
             <div class="relative z-10">
                 <div class="flex items-start justify-between">
                     <div>
-                        <h3 class="text-xl sm:text-2xl font-black text-white drop-shadow-sm tracking-tight leading-none">₦{{ number_format($totalCollected, 0) }}</h3>
-                        <p class="text-white/90 font-bold text-xs sm:text-sm mt-1 tracking-wide">Fees Collected &rarr;</p>
+                        <h3 class="text-xl sm:text-2xl font-black text-white drop-shadow-sm tracking-tight leading-none">{{ $currencySymbol ?? '₦' }}{{ number_format($tuitionCollected ?? $totalCollected, 0) }}</h3>
+                        <p class="text-white/90 font-bold text-xs sm:text-sm mt-1 tracking-wide">Tuition Collected &rarr;</p>
                     </div>
                     <div class="bg-white/20 p-2 rounded-xl backdrop-blur-[2px]">
                         <svg class="h-4 w-4 sm:h-5 sm:w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-1.5 text-[9px] sm:text-[10px] font-bold text-white/95">
-                    <span class="bg-white/20 px-2 py-0.5 rounded-full backdrop-blur-sm ring-1 ring-white/25">{{ $collectionRate }}% of ₦{{ number_format($totalExpected, 0) }}</span>
+                    @if(!empty($feeStructuresConfigured))
+                        <span class="bg-white/20 px-2 py-0.5 rounded-full backdrop-blur-sm ring-1 ring-white/25">{{ $collectionRate }}% of {{ $currencySymbol ?? '₦' }}{{ number_format($totalExpected, 0) }}</span>
+                    @else
+                        <span class="bg-white/20 px-2 py-0.5 rounded-full backdrop-blur-sm ring-1 ring-white/25">Fee structure not set</span>
+                    @endif
                 </div>
             </div>
             <img src="{{ asset('avatars/student yellow.png') }}" class="absolute bottom-0 right-1 sm:right-2 h-[75%] sm:h-[105%] object-contain scale-90 translate-x-2 z-0 opacity-75 sm:opacity-90 pointer-events-none" alt="Finance">
@@ -157,7 +177,7 @@
             <div class="relative z-10">
                 <div class="flex items-start justify-between">
                     <div>
-                        <h3 class="text-xl sm:text-2xl font-black text-white drop-shadow-sm tracking-tight leading-none">₦{{ number_format($outstandingDebt, 0) }}</h3>
+                        <h3 class="text-xl sm:text-2xl font-black text-white drop-shadow-sm tracking-tight leading-none">{{ $currencySymbol ?? '₦' }}{{ number_format($outstandingDebt, 0) }}</h3>
                         <p class="text-white/90 font-bold text-xs sm:text-sm mt-1 tracking-wide">Uncollected Debt &rarr;</p>
                     </div>
                     <div class="bg-white/20 p-2 rounded-xl backdrop-blur-[2px]">
@@ -165,30 +185,30 @@
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-1.5 text-[9px] sm:text-[10px] font-bold text-white/95">
-                    <span class="bg-white/20 px-2 py-0.5 rounded-full backdrop-blur-sm ring-1 ring-white/25">Pending tuition recovery</span>
+                    <span class="bg-white/20 px-2 py-0.5 rounded-full backdrop-blur-sm ring-1 ring-white/25">{{ !empty($feeStructuresConfigured) ? 'Pending tuition recovery' : 'Configure class fees in Billing' }}</span>
                 </div>
             </div>
         </a>
 
         {{-- 5. Net Operating Position (Cyan to Teal Gradient Card) --}}
-        <div class="col-span-2 sm:col-span-1 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#06b6d4] to-[#0e7490] p-4 sm:p-5 shadow-sm sm:shadow-md relative overflow-hidden flex flex-col justify-between min-h-[125px] sm:min-h-[145px] text-white">
+        <a href="{{ route('billing.index') }}" class="group col-span-2 sm:col-span-1 block rounded-2xl sm:rounded-3xl bg-gradient-to-br from-[#06b6d4] to-[#0e7490] p-4 sm:p-5 shadow-sm sm:shadow-md relative overflow-hidden flex flex-col justify-between min-h-[125px] sm:min-h-[145px] text-white hover:scale-[1.02] transition-transform">
             <div class="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-white/10 mix-blend-overlay"></div>
             
             <div class="relative z-10">
                 <div class="flex items-start justify-between">
                     <div>
-                        <h3 class="text-xl sm:text-2xl font-black text-white drop-shadow-sm tracking-tight leading-none">₦{{ number_format($netPosition, 0) }}</h3>
-                        <p class="text-white/90 font-bold text-xs sm:text-sm mt-1 tracking-wide">Operating Net</p>
+                        <h3 class="text-xl sm:text-2xl font-black text-white drop-shadow-sm tracking-tight leading-none">{{ $currencySymbol ?? '₦' }}{{ number_format($netPosition, 0) }}</h3>
+                        <p class="text-white/90 font-bold text-xs sm:text-sm mt-1 tracking-wide">Operating Net &rarr;</p>
                     </div>
                     <div class="bg-white/20 p-2 rounded-xl backdrop-blur-[2px]">
                         <svg class="h-4 w-4 sm:h-5 sm:w-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                     </div>
                 </div>
                 <div class="mt-3 flex items-center gap-1.5 text-[9px] sm:text-[10px] font-bold text-white/95">
-                    <span class="bg-white/20 px-2 py-0.5 rounded-full backdrop-blur-sm ring-1 ring-white/25">Less ₦{{ number_format($totalExpenses, 0) }} costs</span>
+                    <span class="bg-white/20 px-2 py-0.5 rounded-full backdrop-blur-sm ring-1 ring-white/25">Less {{ $currencySymbol ?? '₦' }}{{ number_format($totalExpenses, 0) }} costs</span>
                 </div>
             </div>
-        </div>
+        </a>
 
     </div>
 
@@ -223,7 +243,7 @@
                                 #{{ $index + 1 }}
                             </div>
                             <div class="min-w-0">
-                                <div class="font-extrabold text-sm text-slate-900 truncate">{{ $student['name'] }}</div>
+                                <a href="{{ route('students.show', $student['id']) }}" class="font-extrabold text-sm text-slate-900 hover:text-indigo-600 truncate block">{{ $student['name'] }}</a>
                                 <div class="text-[11px] font-semibold text-slate-400">
                                     {{ $student['class_name'] }} &bull; ADM: {{ $student['adm_no'] }}
                                 </div>
@@ -267,7 +287,7 @@
                                 !
                             </div>
                             <div class="min-w-0">
-                                <div class="font-extrabold text-sm text-slate-900 truncate">{{ $student['name'] }}</div>
+                                <a href="{{ route('students.show', $student['id']) }}" class="font-extrabold text-sm text-slate-900 hover:text-indigo-600 truncate block">{{ $student['name'] }}</a>
                                 <div class="text-[11px] font-semibold text-slate-400">
                                     {{ $student['class_name'] }} &bull; ADM: {{ $student['adm_no'] }}
                                 </div>
@@ -313,7 +333,7 @@
             @if($classRankings->isNotEmpty())
                 <div class="space-y-3 max-h-[440px] overflow-y-auto pr-1">
                     @foreach($classRankings as $rank => $cls)
-                        <div class="flex items-center gap-4 p-3 rounded-2xl bg-slate-50/70 border border-slate-100 hover:border-slate-200 transition-colors">
+                        <a href="{{ route('results.broadsheet', ['class' => $cls['id']]) }}" class="flex items-center gap-4 p-3 rounded-2xl bg-slate-50/70 border border-slate-100 hover:border-indigo-200 hover:bg-indigo-50/30 transition-colors">
                             <span class="font-black text-xs text-slate-400 w-5 text-center">{{ $rank + 1 }}</span>
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center justify-between mb-1.5">
@@ -327,7 +347,7 @@
                                          style="width: {{ min(100, $cls['average']) }}%"></div>
                                 </div>
                             </div>
-                        </div>
+                        </a>
                     @endforeach
                 </div>
             @else
@@ -400,10 +420,10 @@
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <span class="px-3 py-1 rounded-full text-xs font-bold bg-sky-50 text-sky-700 border border-sky-200">
-                    Western: {{ $westernStaffCount }} Teachers (7:00–12:30)
+                    Western: {{ $westernStaffCount }} Teachers ({{ $westernShiftWindow ?? '07:00–12:30' }})
                 </span>
                 <span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    Islamic: {{ $islamicStaffCount }} Teachers (12:30–5:00)
+                    Islamic: {{ $islamicStaffCount }} Teachers ({{ $islamicShiftWindow ?? '12:30–17:00' }})
                 </span>
             </div>
         </div>
@@ -481,7 +501,13 @@
         @endif
 
         <div class="mt-4 pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <span class="text-xs font-medium text-slate-400">Timesheets track detailed payroll deductions for unexcused lateness and absence.</span>
+            <span class="text-xs font-medium text-slate-400">
+                @if(($totalMarksCount ?? 0) > $recentMarks->count())
+                    Showing {{ $recentMarks->count() }} of {{ $totalMarksCount }} clock-ins today.
+                @else
+                    Timesheets track detailed payroll deductions for unexcused lateness and absence.
+                @endif
+            </span>
             <a href="{{ route('attendance.staff-timesheet') }}" class="text-xs font-bold text-amber-600 hover:text-amber-700 transition">
                 Open Full Staff Timesheets &rarr;
             </a>

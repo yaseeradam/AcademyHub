@@ -91,7 +91,14 @@
                     </button>
                 </div>
 
-                @if (empty($childrenCards))
+                @if (! $this->studentDashboardEnabled)
+                    <div class="flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-amber-200 bg-amber-50/40 py-14 px-6 text-center shadow-xs">
+                        <h3 class="text-base font-black text-amber-900">Parent &amp; Student Portal Not Activated</h3>
+                        <p class="mt-1.5 max-w-md text-xs font-medium text-amber-800">
+                            Your school administration has not enabled the Student/Parent Dashboard module yet. Please contact the school office for assistance.
+                        </p>
+                    </div>
+                @elseif (empty($childrenCards))
                     <div class="flex flex-col items-center justify-center rounded-3xl border-2 border-dashed border-slate-200 bg-white py-16 text-center shadow-xs">
                         <div class="flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
                             <svg class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -373,9 +380,16 @@
 
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1">Student Admission Number</label>
-                            <input type="text" wire:model="addChildAdmissionNumber" placeholder="e.g. ADM/2026/001"
+                            <input type="text" wire:model="addChildAdmissionNumber" placeholder="e.g. AIAA-B26-028"
                                    class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-bold text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" required />
-                            <span class="text-[10px] text-slate-400 mt-1 block">Enter the official student admission number issued by the school.</span>
+                            <span class="text-[10px] text-slate-400 mt-1 block">Enter the exact official student admission number issued by the school.</span>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 mb-1">Guardian Phone (Verification)</label>
+                            <input type="text" wire:model="addChildVerificationPhone" placeholder="Full phone or last 4 digits on file"
+                                   class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-bold text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" required />
+                            <span class="text-[10px] text-slate-400 mt-1 block">Must match the parent/guardian phone number registered with the school.</span>
                         </div>
 
                         <div class="pt-2 flex items-center justify-end gap-2.5 border-t border-slate-100">
@@ -1619,6 +1633,23 @@
                     </div>
                 @endif
 
+                @if ($this->childRemarks && ($this->childRemarks->teacher_remark || $this->childRemarks->principal_remark))
+                    <div class="border-t border-slate-100 px-6 py-5 grid grid-cols-1 sm:grid-cols-2 gap-4 bg-white">
+                        @if($this->childRemarks->teacher_remark)
+                            <div class="rounded-2xl border border-indigo-100 bg-indigo-50/40 p-4">
+                                <div class="text-[10px] font-black uppercase tracking-wider text-indigo-700">Class Teacher's Remark</div>
+                                <p class="mt-1.5 text-xs font-semibold text-slate-700 leading-relaxed">{{ $this->childRemarks->teacher_remark }}</p>
+                            </div>
+                        @endif
+                        @if($this->childRemarks->principal_remark)
+                            <div class="rounded-2xl border border-emerald-100 bg-emerald-50/40 p-4">
+                                <div class="text-[10px] font-black uppercase tracking-wider text-emerald-700">Principal's Remark</div>
+                                <p class="mt-1.5 text-xs font-semibold text-slate-700 leading-relaxed">{{ $this->childRemarks->principal_remark }}</p>
+                            </div>
+                        @endif
+                    </div>
+                @endif
+
                 {{-- Grading Scheme Key --}}
                 @if ($published && $scores->isNotEmpty())
                     <div class="border-t border-slate-100 bg-slate-50/50 px-6 py-4 flex flex-wrap gap-4 items-center justify-center text-xs font-bold text-slate-500">
@@ -2159,31 +2190,29 @@
                         {{-- Mobile Transaction Cards (block md:hidden) --}}
                         <div class="block md:hidden p-4 space-y-3">
                             @foreach ($txs as $tx)
+                                @php $isIncome = in_array($tx->type, ['Income', 'Payment'], true); @endphp
                                 <div class="rounded-2xl border border-slate-150 bg-slate-50/40 p-4 space-y-2.5 shadow-2xs">
                                     <div class="flex items-start justify-between gap-2">
                                         <div>
                                             <span class="text-xs font-black text-slate-800 tracking-wide">{{ $tx->receipt_number ?? 'INVOICE' }}</span>
                                             <span class="block text-[10px] font-semibold text-slate-400 mt-0.5">{{ $tx->date?->format('M d, Y') }}</span>
                                         </div>
-                                        <span class="text-sm font-black {{ $tx->type === 'Payment' ? 'text-emerald-600' : 'text-rose-600' }}">
-                                            {{ $tx->type === 'Payment' ? '-' : '+' }}₦{{ number_format($tx->amount, 2) }}
+                                        <span class="text-sm font-black {{ $isIncome ? 'text-emerald-600' : 'text-rose-600' }}">
+                                            {{ $isIncome ? '+' : '-' }}{{ config('academyhub.currency_symbol', '₦') }}{{ number_format((float) ($tx->amount_paid ?? $tx->amount ?? 0), 2) }}
                                         </span>
                                     </div>
 
                                     <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
                                         <span class="font-bold text-slate-600 text-xs">{{ $tx->category }}</span>
                                         <div class="flex items-center gap-1.5">
-                                            <span class="rounded-lg px-2 py-0.5 text-[9px] font-black uppercase tracking-wider {{ $tx->type === 'Payment' ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-rose-50 text-rose-700 border border-rose-100' }}">
+                                            <span class="rounded-lg px-2 py-0.5 text-[9px] font-black uppercase tracking-wider {{ $isIncome ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-rose-50 text-rose-700 border border-rose-100' }}">
                                                 {{ $tx->type }}
                                             </span>
-                                            @if($tx->installment_plan && $tx->installment_plan !== 'full')
-                                                <span class="text-[9px] font-bold bg-violet-50 text-violet-700 border border-violet-200 px-2 py-0.5 rounded-full">
-                                                    @if($tx->installment_plan === 'two_installments')
-                                                        2-Part #{{ $tx->installment_number }}
-                                                    @elseif($tx->installment_plan === 'monthly')
-                                                        Monthly #{{ $tx->installment_number }}
-                                                    @endif
-                                                </span>
+                                            @if($isIncome && $tx->receipt_number)
+                                                <a href="{{ route('parents.receipt', $tx) }}" target="_blank"
+                                                   class="rounded-lg bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[10px] font-bold text-indigo-700 hover:bg-indigo-100">
+                                                    Receipt PDF
+                                                </a>
                                             @endif
                                         </div>
                                     </div>
@@ -2202,15 +2231,17 @@
                                         <th class="px-6 py-4">Category</th>
                                         <th class="px-6 py-4">Plan</th>
                                         <th class="px-6 py-4 text-right">Amount</th>
+                                        <th class="px-6 py-4 text-right">Receipt</th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-slate-50">
                                     @foreach ($txs as $tx)
+                                        @php $isIncome = in_array($tx->type, ['Income', 'Payment'], true); @endphp
                                         <tr class="hover:bg-slate-50 transition-colors">
                                             <td class="px-6 py-4 font-bold text-slate-500 text-xs">{{ $tx->date?->format('M d, Y') }}</td>
                                             <td class="px-6 py-4 font-black text-slate-800 text-xs">{{ $tx->receipt_number ?? 'INVOICE' }}</td>
                                             <td class="px-6 py-4">
-                                                <span class="rounded-lg px-2 py-0.5 text-[9px] font-black uppercase tracking-wider {{ $tx->type === 'Payment' ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-rose-50 text-rose-700 border border-rose-100' }}">
+                                                <span class="rounded-lg px-2 py-0.5 text-[9px] font-black uppercase tracking-wider {{ $isIncome ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-rose-50 text-rose-700 border border-rose-100' }}">
                                                     {{ $tx->type }}
                                                 </span>
                                             </td>
@@ -2228,8 +2259,18 @@
                                                     <span class="text-[9px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full">Full</span>
                                                 @endif
                                             </td>
-                                            <td class="px-6 py-4 text-right font-black text-sm {{ $tx->type === 'Payment' ? 'text-emerald-600' : 'text-rose-600' }}">
-                                                {{ $tx->type === 'Payment' ? '-' : '+' }}₦{{ number_format($tx->amount, 2) }}
+                                            <td class="px-6 py-4 text-right font-black text-sm {{ $isIncome ? 'text-emerald-600' : 'text-rose-600' }}">
+                                                {{ $isIncome ? '+' : '-' }}{{ config('academyhub.currency_symbol', '₦') }}{{ number_format((float) ($tx->amount_paid ?? $tx->amount ?? 0), 2) }}
+                                            </td>
+                                            <td class="px-6 py-4 text-right">
+                                                @if($isIncome && $tx->receipt_number)
+                                                    <a href="{{ route('parents.receipt', $tx) }}" target="_blank"
+                                                       class="inline-flex items-center gap-1 rounded-lg bg-indigo-50 border border-indigo-200 px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100">
+                                                        PDF
+                                                    </a>
+                                                @else
+                                                    <span class="text-xs text-slate-300">—</span>
+                                                @endif
                                             </td>
                                         </tr>
                                     @endforeach

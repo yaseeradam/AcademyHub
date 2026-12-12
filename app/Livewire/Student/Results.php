@@ -77,11 +77,20 @@ class Results extends Component
         $scores = collect();
         $classSize = 0;
         $overallPosition = null;
+        $showPosition = (bool) \App\Support\TenantSettings::get('rc_show_position', true);
+        $savedRemarks = null;
 
         if ($published) {
+            $removedSubjectIds = $student->subjectOverrides()
+                ->wherePivot('action', 'remove')
+                ->pluck('subjects.id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
             $scores = Score::where('student_id', $student->id)
                 ->where('session', $session)
                 ->where('term', $term)
+                ->when(! empty($removedSubjectIds), fn ($q) => $q->whereNotIn('subject_id', $removedSubjectIds))
                 ->when(! $pubState['any'] && ! empty($approvedIds), fn ($q) => $q->whereIn('subject_id', $approvedIds))
                 ->with('subject')
                 ->orderBy('subject_id')
@@ -103,8 +112,8 @@ class Results extends Component
                     return $s;
                 });
 
-            // Overall position: rank only when full results are published, scoped to student's arm/section
-            if ($fullPublished && $scores->isNotEmpty()) {
+            // Overall position: rank only when full results are published & rc_show_position is enabled
+            if ($showPosition && $fullPublished && $scores->isNotEmpty()) {
                 $classSize = Student::where('class_id', $student->class_id)
                     ->when($sectionId, fn ($q) => $q->where('section_id', $sectionId))
                     ->where('status', 'Active')
@@ -128,6 +137,14 @@ class Results extends Component
 
                 $overallPosition = $higherCount + 1;
             }
+
+            if ($fullPublished && \App\Support\ReportCardService::hasRemarksTable()) {
+                $savedRemarks = \App\Models\ReportCardRemark::query()
+                    ->where('student_id', $student->id)
+                    ->where('term', $term)
+                    ->where('session', $session)
+                    ->first();
+            }
         }
 
         // Stats
@@ -135,13 +152,13 @@ class Results extends Component
         $average        = $totalSubjects > 0 ? round($scores->avg('total'), 1) : 0;
         $highest        = $scores->max('total');
         $lowest         = $scores->min('total');
-        $passed         = $isFull ? $scores->whereNotIn('grade', ['F', 'E', '-'])->count() : 0;
-        $failed         = $isFull ? $scores->whereIn('grade', ['F', 'E'])->count() : 0;
+        $passed         = ($isFull || ! empty($approvedIds)) ? $scores->whereNotIn('grade', ['F', 'E', '-'])->count() : 0;
+        $failed         = ($isFull || ! empty($approvedIds)) ? $scores->whereIn('grade', ['F', 'E'])->count() : 0;
 
         return view('livewire.student.results', compact(
             'student', 'sessions', 'scores', 'published', 'fullPublished',
             'totalSubjects', 'average', 'highest', 'lowest',
-            'passed', 'failed', 'classSize', 'overallPosition', 'maxTotal'
+            'passed', 'failed', 'classSize', 'overallPosition', 'maxTotal', 'showPosition', 'savedRemarks'
         ))->layout('layouts.student');
     }
 }

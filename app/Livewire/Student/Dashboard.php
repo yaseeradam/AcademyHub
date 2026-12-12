@@ -38,31 +38,51 @@ class Dashboard extends Component
         $this->stats['current_session'] = $currentSession;
         $this->stats['current_term'] = $currentTerm;
 
-        // Attendance stats
-        $totalAttendance = AttendanceMark::where('student_id', $this->student->id)
-            ->whereHas('sheet', function($query) use ($currentSession, $currentTerm) {
+        // Attendance stats (count Present + Late, exclude Excused from denominator)
+        $marks = AttendanceMark::where('student_id', $this->student->id)
+            ->whereHas('sheet', function ($query) use ($currentSession, $currentTerm) {
                 $query->where('session', $currentSession)
-                      ->where('term', $currentTerm);
+                      ->where('term', $currentTerm)
+                      ->whereYear('date', '>=', 2024)
+                      ->whereDate('date', '<=', now()->toDateString());
             })
-            ->count();
+            ->with('sheet:id,date')
+            ->get()
+            ->groupBy(fn ($m) => $m->sheet?->date?->format('Y-m-d'))
+            ->map(function ($dayMarks) {
+                $best = $dayMarks->first();
+                foreach ($dayMarks as $dm) {
+                    $norm = strtolower(trim((string) $dm->status));
+                    if (in_array($norm, ['present', 'p'], true)) {
+                        return 'Present';
+                    }
+                    if (in_array($norm, ['late', 'l'], true)) {
+                        $best = $dm;
+                    }
+                }
+                return ucfirst(strtolower((string) $best->status));
+            });
 
-        $presentCount = AttendanceMark::where('student_id', $this->student->id)
-            ->where('status', 'Present')
-            ->whereHas('sheet', function($query) use ($currentSession, $currentTerm) {
-                $query->where('session', $currentSession)
-                      ->where('term', $currentTerm);
-            })
-            ->count();
+        $totalAttendance = $marks->count();
+        $presentCount    = $marks->filter(fn ($st) => in_array($st, ['Present', 'Late'], true))->count();
+        $excusedCount    = $marks->filter(fn ($st) => $st === 'Excused')->count();
+        $effectiveTotal  = max(1, $totalAttendance - $excusedCount);
 
-        $this->stats['attendance_rate'] = $totalAttendance > 0 
-            ? round(($presentCount / $totalAttendance) * 100, 1) 
+        $this->stats['attendance_rate'] = $totalAttendance > 0
+            ? min(100, round(($presentCount / $effectiveTotal) * 100, 1))
             : 0;
-        $this->stats['total_days'] = $totalAttendance;
+        $this->stats['total_days']   = max(0, $totalAttendance - $excusedCount);
         $this->stats['present_days'] = $presentCount;
 
-        // Academic performance — strictly gated by ResultPublication for this student's class & arm
+        // Academic performance — published components OR admin-approved ScoreSubmissions
         $sectionId = $this->student->section_id ? (int) $this->student->section_id : null;
         $pubState = \App\Models\ResultPublication::publishedState(
+            (int) $this->student->class_id,
+            (int) $currentTerm,
+            (string) $currentSession,
+            $sectionId
+        );
+        $approvedIds = \App\Models\ScoreSubmission::approvedSubjectIdsForClass(
             (int) $this->student->class_id,
             (int) $currentTerm,
             (string) $currentSession,
@@ -74,8 +94,9 @@ class Dashboard extends Component
         $this->stats['grades']         = [];
         $this->stats['position']       = null;
         $this->stats['total_students'] = 0;
+        $this->stats['show_position']  = (bool) \App\Support\TenantSettings::get('rc_show_position', true);
 
-        if ($pubState['any']) {
+        if ($pubState['any'] || ! empty($approvedIds)) {
             $ca1Max  = max(0, (int) config('academyhub.results_ca1_max', 20));
             $ca2Max  = max(0, (int) config('academyhub.results_ca2_max', 20));
             $examMax = max(0, (int) config('academyhub.results_exam_max', 60));
@@ -85,30 +106,40 @@ class Dashboard extends Component
                 ($pubState['ca2'] ? $ca2Max : 0) +
                 ($pubState['exam'] ? $examMax : 0)
             );
+            $fullMax = max(1, $ca1Max + $ca2Max + $examMax);
+
+            $removedSubjectIds = $this->student->subjectOverrides()
+                ->wherePivot('action', 'remove')
+                ->pluck('subjects.id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
 
             $scores = Score::where('student_id', $this->student->id)
                 ->where('session', $currentSession)
                 ->where('term', $currentTerm)
+                ->when(! empty($removedSubjectIds), fn ($q) => $q->whereNotIn('subject_id', $removedSubjectIds))
+                ->when(! $pubState['any'] && ! empty($approvedIds), fn ($q) => $q->whereIn('subject_id', $approvedIds))
                 ->get();
 
             $this->stats['total_subjects'] = $scores->count();
             if ($scores->isNotEmpty()) {
-                $avgVisible = $scores->avg(function ($s) use ($pubState, $isFull) {
-                    if ($isFull) {
-                        return (int) $s->total;
+                $avgPct = $scores->avg(function ($s) use ($pubState, $isFull, $approvedIds, $visibleMax, $fullMax) {
+                    if ($isFull || in_array((int) $s->subject_id, $approvedIds, true)) {
+                        return ((int) $s->total / $fullMax) * 100;
                     }
-                    return ($pubState['ca1'] ? (int) $s->ca1 : 0)
+                    $vis = ($pubState['ca1'] ? (int) $s->ca1 : 0)
                         + ($pubState['ca2'] ? (int) $s->ca2 : 0)
                         + ($pubState['exam'] ? (int) $s->exam : 0);
+                    return ($vis / $visibleMax) * 100;
                 });
-                $this->stats['average_score'] = round(((float) $avgVisible / $visibleMax) * 100, 1);
+                $this->stats['average_score'] = round((float) $avgPct, 1);
             }
 
-            if ($isFull) {
+            if ($isFull || ! empty($approvedIds)) {
                 $this->stats['grades'] = $scores->groupBy('grade')->map->count()->toArray();
             }
 
-            if ($pubState['full'] && $scores->isNotEmpty()) {
+            if ($this->stats['show_position'] && $pubState['full'] && $scores->isNotEmpty()) {
                 $classScores = Score::where('class_id', $this->student->class_id)
                     ->where('session', $currentSession)
                     ->where('term', $currentTerm)
@@ -131,6 +162,16 @@ class Dashboard extends Component
                     ->where('status', 'Active')
                     ->count();
             }
+        }
+
+        // Fee status summary
+        $this->stats['fee_balance'] = 0.0;
+        $this->stats['fee_due']     = 0.0;
+        try {
+            $ledger = \App\Support\BillingService::getStudentTermLedger($this->student, $currentSession, (int) $currentTerm, 'Tuition');
+            $this->stats['fee_balance'] = (float) ($ledger['total_balance'] ?? 0.0);
+            $this->stats['fee_due']     = (float) ($ledger['total_due'] ?? 0.0);
+        } catch (\Throwable) {
         }
 
         // Homework stats

@@ -39,4 +39,13 @@ class BillingReceiptController extends Controller
             'Expires' => '0',
         ]);
     }
+
+    public function downloadForParent(Transaction $transaction): Response
+    {
+        $user = auth()->user();
+        abort_unless($user && $user->role === 'parent', 403);
+        abort_unless($transaction->student_id && $user->students()->where('students.id', $transaction->student_id)->exists(), 403);
+
+        return $this->download($transaction);
+    }
 }

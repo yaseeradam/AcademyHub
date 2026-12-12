@@ -311,6 +311,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/parents/dashboard', \App\Livewire\Parents\Dashboard::class)->name('parents.dashboard');
         Route::get('/parents/performance', \App\Livewire\Student\Performance::class)->name('parents.performance');
         Route::get('/parents/excuse-requests', \App\Livewire\Parents\ExcuseRequest::class)->name('parents.excuse-requests');
+        Route::get('/parents/receipt/{transaction}', [BillingReceiptController::class, 'downloadForParent'])->name('parents.receipt');
     });
 
     // Payment Gateway — only accessible after purchasing/installing the Payment Gateway plugin

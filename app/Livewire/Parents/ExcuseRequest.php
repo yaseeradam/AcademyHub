@@ -90,10 +90,17 @@ class ExcuseRequest extends Component
                 ->get();
         }
 
-        // For teachers/admins: return students in scope
+        // For teachers: scope to students in classes they are allocated to
         if ($user->role === 'teacher') {
+            $classIds = \App\Models\SubjectAllocation::query()
+                ->where('teacher_id', $user->id)
+                ->pluck('class_id')
+                ->unique()
+                ->all();
+
             return Student::query()
                 ->with(['schoolClass', 'section'])
+                ->whereIn('class_id', $classIds ?: [0])
                 ->orderBy('first_name')
                 ->limit(200)
                 ->get();
@@ -122,6 +129,13 @@ class ExcuseRequest extends Component
         if ($this->isParent) {
             $childIds = $this->children->pluck('id')->all();
             $query->whereIn('student_id', $childIds);
+        } elseif ($user->role === 'teacher') {
+            $teacherClassIds = \App\Models\SubjectAllocation::query()
+                ->where('teacher_id', $user->id)
+                ->pluck('class_id')
+                ->unique()
+                ->all();
+            $query->whereHas('student', fn ($sq) => $sq->whereIn('class_id', $teacherClassIds ?: [0]));
         }
 
         if ($this->selectedStudentId) {

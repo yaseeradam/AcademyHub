@@ -98,18 +98,31 @@ class Homework extends Component
             'attachment' => 'nullable|file|max:10240',
         ]);
 
+        $hw = $this->selectedHomework;
+        if (! $hw) {
+            $this->dispatch('alert', message: 'Selected homework could not be found.', type: 'error');
+            return;
+        }
+
+        $alreadySubmitted = HomeworkSubmission::where('homework_id', $hw->id)
+            ->where('student_id', $this->student->id)
+            ->exists();
+        if ($alreadySubmitted) {
+            $this->dispatch('alert', message: 'You have already submitted this homework.', type: 'info');
+            $this->closePanel();
+            return;
+        }
+
         $attachmentPath = null;
         if ($this->attachment) {
             $attachmentPath = $this->attachment->store('homework-submissions', 'public');
         }
 
-        $hw = $this->selectedHomework;
-
         HomeworkSubmission::create([
-            'homework_id' => $hw->id,
-            'student_id'  => $this->student->id,
-            'submission'  => $this->submission,
-            'attachment'  => $attachmentPath,
+            'homework_id'  => $hw->id,
+            'student_id'   => $this->student->id,
+            'submission'   => $this->submission,
+            'attachment'   => $attachmentPath,
             'submitted_at' => now(),
         ]);
 

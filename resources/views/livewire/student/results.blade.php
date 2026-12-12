@@ -247,5 +247,22 @@
             </div>
         @endif
 
+        @if(!empty($savedRemarks) && ($savedRemarks->teacher_remark || $savedRemarks->principal_remark))
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                @if($savedRemarks->teacher_remark)
+                    <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-100">
+                        <div class="text-xs font-bold uppercase tracking-wider text-indigo-600">Class Teacher's Remark</div>
+                        <p class="mt-2 text-sm font-medium text-gray-700 leading-relaxed">{{ $savedRemarks->teacher_remark }}</p>
+                    </div>
+                @endif
+                @if($savedRemarks->principal_remark)
+                    <div class="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-gray-100">
+                        <div class="text-xs font-bold uppercase tracking-wider text-emerald-600">Principal's Remark</div>
+                        <p class="mt-2 text-sm font-medium text-gray-700 leading-relaxed">{{ $savedRemarks->principal_remark }}</p>
+                    </div>
+                @endif
+            </div>
+        @endif
+
     @endif
 </div>

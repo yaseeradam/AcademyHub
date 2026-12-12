@@ -98,11 +98,24 @@
             <div class="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-white/10"></div>
             <div class="absolute right-4 bottom-4 h-16 w-16 rounded-full bg-white/10"></div>
             <div class="relative flex items-start justify-between gap-2">
-                <div class="min-w-0 flex-1">
-                    <div class="text-xl sm:text-3xl lg:text-4xl font-black tracking-tight truncate">{{ $stats['position'] ? '#'.$stats['position'] : 'N/A' }}</div>
-                    <div class="mt-1 text-xs sm:text-sm font-semibold text-white/90 truncate">Class Position</div>
-                    <div class="mt-0.5 text-[10px] sm:text-xs text-white/70 truncate">of {{ $stats['total_students'] }}</div>
-                </div>
+                @if(!empty($stats['show_position']) || $stats['fee_due'] <= 0)
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xl sm:text-3xl lg:text-4xl font-black tracking-tight truncate">{{ (!empty($stats['show_position']) && $stats['position']) ? '#'.$stats['position'] : 'N/A' }}</div>
+                        <div class="mt-1 text-xs sm:text-sm font-semibold text-white/90 truncate">Class Position</div>
+                        <div class="mt-0.5 text-[10px] sm:text-xs text-white/70 truncate">{{ !empty($stats['show_position']) ? 'of '.$stats['total_students'] : 'School policy' }}</div>
+                    </div>
+                @else
+                    @php $currency = config('academyhub.currency_symbol', '₦'); @endphp
+                    <div class="min-w-0 flex-1">
+                        <div class="text-lg sm:text-2xl lg:text-3xl font-black tracking-tight truncate">
+                            {{ $stats['fee_balance'] > 0 ? $currency . number_format($stats['fee_balance'], 0) : 'Settled' }}
+                        </div>
+                        <div class="mt-1 text-xs sm:text-sm font-semibold text-white/90 truncate">Term Fees</div>
+                        <div class="mt-0.5 text-[10px] sm:text-xs text-white/70 truncate">
+                            {{ $stats['fee_balance'] > 0 ? 'Outstanding balance' : 'Fully paid' }}
+                        </div>
+                    </div>
+                @endif
                 <div class="grid h-8 w-8 sm:h-11 sm:w-11 lg:h-12 lg:w-12 place-items-center rounded-lg sm:rounded-xl bg-white/20 shrink-0">
                     <svg class="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
                 </div>

@@ -41,6 +41,7 @@ class Dashboard extends Component
     // Add Child Modal State
     public bool $showAddChildModal = false;
     public string $addChildAdmissionNumber = '';
+    public string $addChildVerificationPhone = '';
     public string $addChildErrorMessage = '';
 
     public function mount(): void
@@ -59,6 +60,31 @@ class Dashboard extends Component
         if (request()->has('child')) {
             $this->selectedChildId = (int) request('child');
         }
+    }
+
+    #[Computed]
+    public function studentDashboardEnabled(): bool
+    {
+        $tenant = auth()->user()?->tenant;
+        if (! $tenant) {
+            return false;
+        }
+
+        return $tenant->activeMarketplaceComponents()->where('slug', 'student-dashboard')->exists();
+    }
+
+    #[Computed]
+    public function childRemarks(): ?\App\Models\ReportCardRemark
+    {
+        if (! $this->selectedChild || ! $this->fullResultsPublished || ! \App\Support\ReportCardService::hasRemarksTable()) {
+            return null;
+        }
+
+        return \App\Models\ReportCardRemark::query()
+            ->where('student_id', $this->selectedChild->id)
+            ->where('term', (int) $this->term)
+            ->where('session', (string) $this->session)
+            ->first();
     }
 
     #[Computed]
@@ -291,9 +317,10 @@ class Dashboard extends Component
             ->where('status', 'Active')
             ->count();
 
-        // Only rank terminal class position once full results are published
+        // Only rank terminal class position once full results are published & rc_show_position is enabled
         $position = null;
-        if ($state['full']) {
+        $showPosition = (bool) \App\Support\TenantSettings::get('rc_show_position', true);
+        if ($showPosition && $state['full']) {
             $myTotal = (int) $scores->sum('visible_score');
             $higher = Score::where('class_id', $this->selectedChild->class_id)
                 ->where('session', $this->session)
@@ -774,6 +801,7 @@ class Dashboard extends Component
     public function openAddChildModal(): void
     {
         $this->addChildAdmissionNumber = '';
+        $this->addChildVerificationPhone = '';
         $this->addChildErrorMessage = '';
         $this->showAddChildModal = true;
     }
@@ -787,7 +815,8 @@ class Dashboard extends Component
     public function submitAddChild(): void
     {
         $this->validate([
-            'addChildAdmissionNumber' => 'required|string|min:3',
+            'addChildAdmissionNumber'   => 'required|string|min:3',
+            'addChildVerificationPhone' => 'required|string|min:4|max:25',
         ]);
 
         $tenant = auth()->user()?->tenant;
@@ -796,16 +825,32 @@ class Dashboard extends Component
             return;
         }
 
+        $adm = trim($this->addChildAdmissionNumber);
         $student = Student::where('tenant_id', $tenant->id)
-            ->where(function ($q) {
-                $adm = trim($this->addChildAdmissionNumber);
-                $q->where('admission_number', $adm)
-                  ->orWhere('admission_number', 'like', "%{$adm}%");
-            })
+            ->whereRaw('LOWER(admission_number) = ?', [strtolower($adm)])
             ->first();
 
         if (! $student) {
-            $this->addChildErrorMessage = 'No student found with admission number "' . htmlspecialchars($this->addChildAdmissionNumber) . '" in this school. Please check the spelling or contact administration.';
+            $this->addChildErrorMessage = 'No student found with exact admission number "' . htmlspecialchars($adm) . '" in this school.';
+            return;
+        }
+
+        $inputDigits = preg_replace('/\D+/', '', $this->addChildVerificationPhone);
+        $guardianDigits = preg_replace('/\D+/', '', (string) $student->guardian_phone);
+        $userPhoneDigits = preg_replace('/\D+/', '', (string) (auth()->user()->whatsapp_phone ?? ''));
+
+        if (strlen($guardianDigits) < 4) {
+            $this->addChildErrorMessage = 'This student does not have a guardian phone number on file yet. Please contact school administration to link your child.';
+            return;
+        }
+
+        $inputLast4 = substr($inputDigits, -4);
+        $guardianLast4 = substr($guardianDigits, -4);
+        $matchesInput = strlen($inputDigits) >= 4 && hash_equals($guardianLast4, $inputLast4);
+        $matchesAccountPhone = strlen($userPhoneDigits) >= 7 && substr($userPhoneDigits, -7) === substr($guardianDigits, -7);
+
+        if (! $matchesInput && ! $matchesAccountPhone) {
+            $this->addChildErrorMessage = 'Verification failed: the phone number does not match the guardian phone number on file for this student.';
             return;
         }
 
@@ -1067,9 +1112,17 @@ class Dashboard extends Component
                     ($pubState['ca2'] ? $max['ca2'] : 0) +
                     ($pubState['exam'] ? $max['exam'] : 0)
                 );
+                $removedIds = \Illuminate\Support\Facades\DB::table('student_subject_overrides')
+                    ->where('student_id', $child->id)
+                    ->where('action', 'remove')
+                    ->pluck('subject_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->all();
+
                 $childScores = Score::where('student_id', $child->id)
                     ->where('term', $this->term)
                     ->where('session', $this->session)
+                    ->when(! empty($removedIds), fn ($q) => $q->whereNotIn('subject_id', $removedIds))
                     ->when(! $pubState['any'] && ! empty($approvedIds), fn ($q) => $q->whereIn('subject_id', $approvedIds))
                     ->get(['subject_id', 'ca1', 'ca2', 'exam', 'total']);
                 if ($childScores->isNotEmpty()) {
