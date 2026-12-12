@@ -2,18 +2,84 @@
 
 namespace App\Livewire\Results;
 
+use App\Models\AcademicSession;
+use App\Models\AcademicTerm;
 use App\Models\InAppNotification;
+use App\Models\SchoolClass;
 use App\Models\ScoreSubmission;
 use App\Support\Audit;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 
 #[Layout('layouts.app')]
 #[Title('Score Submissions')]
 class Submissions extends Component
 {
+    #[Url(as: 'status')]
     public string $statusFilter = 'submitted';
+
+    #[Url(as: 'class')]
+    public string $classFilter = '';
+
+    #[Url(as: 'term')]
+    public string $termFilter = '';
+
+    #[Url(as: 'session')]
+    public string $sessionFilter = '';
+
+    public function approveAllFiltered(): void
+    {
+        $user = auth()->user();
+        abort_unless($user && $user->hasPermission('results.review'), 403);
+
+        $pending = $this->filteredQuery()
+            ->whereIn('status', ['submitted', 'pending'])
+            ->get();
+
+        if ($pending->isEmpty()) {
+            $this->dispatch('alert', message: 'No pending score submissions match your current filters.', type: 'info');
+            return;
+        }
+
+        $now = now();
+        $approvedCount = 0;
+        $notifiedTeachers = [];
+
+        foreach ($pending as $submission) {
+            $submission->update([
+                'status'      => 'approved',
+                'reviewed_at' => $now,
+                'reviewed_by' => $user->id,
+                'note'        => null,
+            ]);
+            $approvedCount++;
+
+            if ($submission->teacher_id) {
+                $notifiedTeachers[$submission->teacher_id] = ($notifiedTeachers[$submission->teacher_id] ?? 0) + 1;
+            }
+        }
+
+        Audit::log('results.submissions_bulk_approved', null, [
+            'reviewed_by' => $user->id,
+            'count'       => $approvedCount,
+            'class_id'    => $this->classFilter ?: null,
+            'term'        => $this->termFilter ?: null,
+            'session'     => $this->sessionFilter ?: null,
+        ]);
+
+        foreach ($notifiedTeachers as $teacherId => $cnt) {
+            InAppNotification::query()->create([
+                'user_id' => $teacherId,
+                'title'   => 'Score submissions approved',
+                'body'    => "{$cnt} of your submitted scoresheet(s) have been approved by administration.",
+                'link'    => '/results/entry',
+            ]);
+        }
+
+        $this->dispatch('alert', message: "Approved {$approvedCount} pending submission(s) successfully.", type: 'success');
+    }
 
     public function approve($id)
     {
@@ -113,24 +179,39 @@ class Submissions extends Component
         $this->dispatch('alert', message: $wasApproved ? 'Submission disapproved and returned for revision.' : 'Submission returned for revision.', type: 'warning');
     }
 
-    public function render()
+    protected function filteredQuery()
     {
-        $user = auth()->user();
-        abort_unless($user && $user->hasPermission('results.review'), 403);
-
-        $submissions = ScoreSubmission::query()
-            ->with(['teacher', 'schoolClass', 'subject', 'approver', 'section'])
-            ->when($this->statusFilter, function ($q) {
+        return ScoreSubmission::query()
+            ->when($this->statusFilter !== '', function ($q) {
                 if ($this->statusFilter === 'pending' || $this->statusFilter === 'submitted') {
                     $q->whereIn('status', ['submitted', 'pending']);
                 } else {
                     $q->where('status', $this->statusFilter);
                 }
             })
+            ->when($this->classFilter !== '', fn ($q) => $q->where('class_id', (int) $this->classFilter))
+            ->when($this->termFilter !== '', fn ($q) => $q->where('term', (int) $this->termFilter))
+            ->when($this->sessionFilter !== '', fn ($q) => $q->where('session', $this->sessionFilter));
+    }
+
+    public function render()
+    {
+        $user = auth()->user();
+        abort_unless($user && $user->hasPermission('results.review'), 403);
+
+        $submissions = $this->filteredQuery()
+            ->with(['teacher', 'schoolClass', 'subject', 'approver', 'section'])
             ->orderByDesc('submitted_at')
-            ->limit(100)
+            ->limit(200)
             ->get();
 
-        return view('livewire.results.submissions', compact('submissions'));
+        $pendingCount = (clone $this->filteredQuery())
+            ->whereIn('status', ['submitted', 'pending'])
+            ->count();
+
+        $classes = SchoolClass::query()->orderBy('level')->orderBy('name')->get();
+        $sessions = AcademicSession::listSessions();
+
+        return view('livewire.results.submissions', compact('submissions', 'pendingCount', 'classes', 'sessions'));
     }
 }

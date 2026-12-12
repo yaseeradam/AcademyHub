@@ -13,39 +13,63 @@ class BackupController extends Controller
         $user = auth()->user();
         abort_unless($user && $user->is_super_admin && is_null($user->tenant_id), 403, 'Full database backups are restricted to platform super administrators.');
 
-        // Check mysqldump availability
-        $mysqldump = shell_exec('which mysqldump');
-        if (empty(trim((string)$mysqldump))) {
-            return back()->with('error', 'mysqldump is not available on this server. Please contact your hosting provider.');
+        // Check mariadb-dump / mysqldump availability
+        $dumpBin = trim((string) shell_exec('command -v mariadb-dump || command -v mysqldump'));
+        if (empty($dumpBin)) {
+            return back()->with('error', 'Database dump utility (mysqldump / mariadb-dump) is not available on this server.');
         }
+
+        $versionInfo = strtolower((string) shell_exec(escapeshellcmd($dumpBin) . ' --version 2>&1'));
+        $sslFlag = str_contains($versionInfo, 'mariadb') ? '--skip-ssl' : '--ssl-mode=DISABLED';
 
         $db       = config('database.connections.mysql.database');
         $host     = config('database.connections.mysql.host');
-        $port     = config('database.connections.mysql.port', 3306);
-        $user     = config('database.connections.mysql.username');
-        $password = config('database.connections.mysql.password');
+        $port     = (string) config('database.connections.mysql.port', 3306);
+        $dbUser   = config('database.connections.mysql.username');
+        $password = (string) config('database.connections.mysql.password');
 
-        $filename  = 'backup_' . $db . '_' . date('Y-m-d_His') . '.sql';
-        $tmpPath   = storage_path('app/backups/' . $filename);
+        $filename = 'backup_' . $db . '_' . date('Y-m-d_His') . '.sql';
+        $dir      = storage_path('app/backups');
+        $tmpPath  = $dir . '/' . $filename;
 
-        // Create directory if needed
-        if (!is_dir(storage_path('app/backups'))) {
-            mkdir(storage_path('app/backups'), 0755, true);
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
         }
 
+        $descriptors = [
+            0 => ['pipe', 'r'],
+            1 => ['file', $tmpPath, 'w'],
+            2 => ['pipe', 'w'],
+        ];
+
         $cmd = sprintf(
-            'mysqldump --host=%s --port=%s --user=%s --password=%s %s > %s 2>&1',
+            '%s %s --single-transaction --quick --no-tablespaces --host=%s --port=%s --user=%s %s',
+            escapeshellcmd($dumpBin),
+            $sslFlag,
             escapeshellarg($host),
-            escapeshellarg((string)$port),
-            escapeshellarg($user),
-            escapeshellarg($password),
-            escapeshellarg($db),
-            escapeshellarg($tmpPath)
+            escapeshellarg($port),
+            escapeshellarg($dbUser),
+            escapeshellarg($db)
         );
 
-        shell_exec($cmd);
+        $env = array_merge($_ENV, $_SERVER, ['MYSQL_PWD' => $password]);
+        $process = proc_open($cmd, $descriptors, $pipes, null, $env);
 
-        if (!file_exists($tmpPath) || filesize($tmpPath) === 0) {
+        if (!is_resource($process)) {
+            return back()->with('error', 'Failed to start database backup process.');
+        }
+
+        fclose($pipes[0]);
+        $stderr = stream_get_contents($pipes[2]);
+        fclose($pipes[2]);
+        $exitCode = proc_close($process);
+
+        if ($exitCode !== 0 || !file_exists($tmpPath) || filesize($tmpPath) === 0) {
+            @unlink($tmpPath);
+            \Illuminate\Support\Facades\Log::error('Admin BackupController dump failed', [
+                'exit_code' => $exitCode,
+                'stderr'    => $stderr,
+            ]);
             return back()->with('error', 'Backup failed. Check server permissions or DB credentials.');
         }
 

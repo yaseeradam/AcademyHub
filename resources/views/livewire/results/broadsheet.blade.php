@@ -41,22 +41,20 @@
                     @endif
                 @endif
                 @if ($classId && $isPublished)
-                    <button wire:click="generateBulk" wire:loading.attr="disabled"
-                            class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold text-white transition-all backdrop-blur-md border border-white/10 hover:bg-white/20 disabled:opacity-50" style="background:rgba(255,255,255,0.12);">
+                    <a href="{{ route('results.broadsheet.download-cards', ['class_id' => $classId, 'term' => $term, 'session' => $session]) }}"
+                       class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-2xl px-5 py-3 text-sm font-bold text-white transition-all backdrop-blur-md border border-white/10 hover:bg-white/20" style="background:rgba(255,255,255,0.12);">
                         <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                             <path d="M12 10v6m0 0-3-3m3 3 3-3M3 17a4 4 0 0 1 4-4h.01M17 17a4 4 0 0 0-4-4"/>
                         </svg>
-                        <span wire:loading.remove wire:target="generateBulk">Report Cards</span>
-                        <span wire:loading wire:target="generateBulk">Working...</span>
-                    </button>
-                    <button wire:click="generateBulkBooklets" wire:loading.attr="disabled"
-                            class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-600/90 hover:bg-indigo-600 px-5 py-3 text-sm font-bold text-white transition-all shadow-lg shadow-indigo-950/40 disabled:opacity-50">
+                        <span>Report Cards</span>
+                    </a>
+                    <a href="{{ route('results.broadsheet.download-booklets', ['class_id' => $classId, 'session' => $session]) }}"
+                       class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-600/90 hover:bg-indigo-600 px-5 py-3 text-sm font-bold text-white transition-all shadow-lg shadow-indigo-950/40">
                         <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                             <path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
                         </svg>
-                        <span wire:loading.remove wire:target="generateBulkBooklets">Report Booklets</span>
-                        <span wire:loading wire:target="generateBulkBooklets">Compiling...</span>
-                    </button>
+                        <span>Report Booklets</span>
+                    </a>
                 @endif
             </div>
         </div>
@@ -121,7 +119,55 @@
         <div class="rounded-2xl bg-white p-8 text-center shadow-lg">
             <div class="text-lg font-semibold text-gray-900">No subjects</div>
             <div class="mt-2 text-sm text-gray-600">Allocate subjects to this class to populate the broadsheet.</div>
-        </div>    @else
+        </div>
+    @else
+        {{-- End-of-Term Readiness & Remarks Action Bar --}}
+        <div class="rounded-[1.75rem] bg-white p-5 sm:p-6 shadow-lg ring-1 ring-slate-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
+                <div class="rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-3">
+                    <div class="text-[10px] font-black uppercase tracking-widest text-slate-400">Approved Subjects</div>
+                    <div class="mt-1 flex items-baseline gap-2">
+                        <span class="text-lg font-black text-slate-900">{{ $readiness['approved_subjects'] ?? 0 }} / {{ $readiness['total_subjects'] ?? 0 }}</span>
+                        @if(($readiness['pending_subjects'] ?? 0) > 0)
+                            <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">{{ $readiness['pending_subjects'] }} pending</span>
+                        @endif
+                    </div>
+                </div>
+                <div class="rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-3">
+                    <div class="text-[10px] font-black uppercase tracking-widest text-slate-400">Saved Report Remarks</div>
+                    <div class="mt-1 flex items-baseline gap-2">
+                        <span class="text-lg font-black text-slate-900">{{ $readiness['saved_remarks'] ?? 0 }} / {{ $readiness['total_students'] ?? 0 }}</span>
+                        <span class="text-[11px] font-semibold text-slate-500">learners</span>
+                    </div>
+                </div>
+                <div class="rounded-2xl border {{ $isPublished ? 'border-emerald-200 bg-emerald-50/60' : 'border-amber-200 bg-amber-50/50' }} px-4 py-3">
+                    <div class="text-[10px] font-black uppercase tracking-widest {{ $isPublished ? 'text-emerald-700' : 'text-amber-700' }}">Report Card Status</div>
+                    <div class="mt-1 text-sm font-black {{ $isPublished ? 'text-emerald-900' : 'text-amber-900' }}">
+                        {{ $isPublished ? 'Published (PDFs Live)' : 'Unpublished (PDFs Locked)' }}
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+                <button type="button" wire:click="openRemarksModal"
+                    class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition-all">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    </svg>
+                    Edit Class Remarks
+                </button>
+                @if(auth()->user()?->role === 'admin')
+                    <a href="{{ route('results.submissions', ['class' => $classId, 'term' => $term, 'session' => $session]) }}"
+                       class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-4 py-2.5 text-xs font-extrabold text-slate-700 shadow-xs transition-all">
+                        Review Submissions
+                        @if(($readiness['pending_subjects'] ?? 0) > 0)
+                            <span class="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-black text-white leading-none">{{ $readiness['pending_subjects'] }}</span>
+                        @endif
+                    </a>
+                @endif
+            </div>
+        </div>
+
         <div class="overflow-x-auto rounded-[2rem] bg-white shadow-2xl ring-1 ring-gray-100" 
              wire:key="broadsheet-table-{{ $classId }}-{{ $term }}-{{ $session }}">
             <table class="min-w-full text-xs">
@@ -231,6 +277,72 @@
                 @endforelse
             </tbody>
             </table>
+        </div>
+    @endif
+
+    {{-- Editable Class Remarks Modal --}}
+    @if($showRemarksModal)
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
+            <div class="w-full max-w-5xl max-h-[88vh] rounded-3xl bg-white shadow-2xl border border-slate-100 flex flex-col overflow-hidden">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-6 py-5 border-b border-slate-100 bg-slate-50">
+                    <div>
+                        <h3 class="text-lg font-black text-slate-900">Class Report Card Remarks</h3>
+                        <p class="text-xs font-medium text-slate-500 mt-0.5">
+                            Customize Teacher and Principal remarks for Term {{ $term }} ({{ $session }}). Saved remarks appear directly on Report Card PDFs without re-running AI.
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" wire:click="autoFillMissingRemarks" wire:loading.attr="disabled"
+                            class="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 px-3.5 py-2 text-xs font-extrabold text-indigo-700 transition-all">
+                            Auto-Fill Blank Remarks
+                        </button>
+                        <button type="button" wire:click="closeRemarksModal" class="rounded-xl p-2 text-slate-400 hover:bg-slate-200/60 hover:text-slate-700">
+                            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-6 space-y-4">
+                    @foreach($rows as $row)
+                        @php $sid = (int) $row['student']->id; @endphp
+                        <div class="rounded-2xl border border-slate-200/80 bg-slate-50/40 p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                            <div class="lg:col-span-3">
+                                <div class="text-sm font-black text-slate-900">{{ $row['student']->full_name }}</div>
+                                <div class="text-[11px] font-bold text-slate-400 uppercase">{{ $row['student']->admission_number }}</div>
+                                <div class="mt-2 inline-flex items-center gap-2 rounded-lg bg-white border border-slate-200 px-2.5 py-1 text-xs font-bold text-slate-700">
+                                    <span>Avg: {{ number_format($row['average'], 1) }}%</span>
+                                    <span class="text-slate-300">|</span>
+                                    <span>Total: {{ $row['grandTotal'] }}</span>
+                                </div>
+                            </div>
+                            <div class="lg:col-span-4">
+                                <label class="text-[10px] font-black uppercase tracking-wider text-slate-500">Class Teacher's Remark</label>
+                                <textarea wire:model.defer="remarksForm.{{ $sid }}.teacher_remark" rows="2"
+                                    placeholder="Leave blank to auto-generate on first PDF download..."
+                                    class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"></textarea>
+                            </div>
+                            <div class="lg:col-span-5">
+                                <label class="text-[10px] font-black uppercase tracking-wider text-slate-500">Principal / Head Teacher's Remark</label>
+                                <textarea wire:model.defer="remarksForm.{{ $sid }}.principal_remark" rows="2"
+                                    placeholder="Leave blank to auto-generate on first PDF download..."
+                                    class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15"></textarea>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+
+                <div class="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-100 bg-slate-50">
+                    <button type="button" wire:click="closeRemarksModal"
+                        class="rounded-xl border border-slate-200 bg-white hover:bg-slate-100 px-4 py-2.5 text-xs font-bold text-slate-600">
+                        Cancel
+                    </button>
+                    <button type="button" wire:click="saveClassRemarks" wire:loading.attr="disabled"
+                        class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-5 py-2.5 text-xs font-extrabold text-white shadow-sm">
+                        <span wire:loading.remove wire:target="saveClassRemarks">Save All Remarks</span>
+                        <span wire:loading wire:target="saveClassRemarks">Saving...</span>
+                    </button>
+                </div>
+            </div>
         </div>
     @endif
 

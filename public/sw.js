@@ -1,6 +1,6 @@
-// AcademyHub Progressive Web App Service Worker (v4)
-const CACHE_NAME = 'academyhub-static-v4';
-const DYNAMIC_CACHE = 'academyhub-pages-v4';
+// AcademyHub Progressive Web App Service Worker (v5)
+const CACHE_NAME = 'academyhub-static-v5';
+const DYNAMIC_CACHE = 'academyhub-pages-v5';
 const OFFLINE_URL = '/offline';
 
 // Core assets to pre-cache on install
@@ -11,9 +11,7 @@ const PRECACHE_ASSETS = [
     '/icons/icon-192.png',
     '/icons/icon-512.png',
     '/apple-touch-icon.png',
-    '/full.png',
-    '/build/assets/app-BtCz8vtz.css',
-    '/build/assets/app-CtG3gbz_.js'
+    '/full.png'
 ];
 
 // 1. Install Event: Pre-cache critical offline shell

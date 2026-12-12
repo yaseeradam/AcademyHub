@@ -61,6 +61,73 @@
         </div>
     @endif
 
+    {{-- School Holidays & Attendance Pause Card --}}
+    <div class="card-padded border {{ $attendancePaused ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200 bg-white' }}">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-4 border-b border-slate-100">
+            <div>
+                <div class="flex items-center gap-2">
+                    <span class="text-sm font-bold text-slate-900">School Holidays, Breaks &amp; Attendance Pause</span>
+                    @if($attendancePaused)
+                        <span class="rounded-full bg-amber-500 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-white">School Closed / Paused</span>
+                    @else
+                        <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-emerald-700">Attendance Active</span>
+                    @endif
+                </div>
+                <p class="mt-1 text-xs text-slate-500">
+                    Pause daily auto-absent marking immediately when closing for vacation, or schedule mid-term breaks and public holidays in advance.
+                </p>
+            </div>
+            <button type="button" wire:click="toggleAttendancePause" wire:loading.attr="disabled"
+                class="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold shadow-sm transition-all whitespace-nowrap {{ $attendancePaused ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-amber-500 hover:bg-amber-600 text-white' }}">
+                @if($attendancePaused)
+                    Resume Daily Attendance
+                @else
+                    Pause Attendance (Holiday Mode)
+                @endif
+            </button>
+        </div>
+
+        <div class="mt-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+            <div class="lg:col-span-5">
+                <label class="text-xs font-semibold uppercase tracking-wider text-gray-500">Holiday / Break Title</label>
+                <input wire:model="holidayTitle" type="text" class="mt-1.5 input w-full" placeholder="e.g. Mid-Term Break, Eid Holiday, End-of-Term Vacation" />
+                @error('holidayTitle') <div class="mt-1 text-xs text-orange-700">{{ $message }}</div> @enderror
+            </div>
+            <div class="lg:col-span-3">
+                <label class="text-xs font-semibold uppercase tracking-wider text-gray-500">Start Date</label>
+                <input wire:model="holidayStart" type="date" class="mt-1.5 input w-full" />
+                @error('holidayStart') <div class="mt-1 text-xs text-orange-700">{{ $message }}</div> @enderror
+            </div>
+            <div class="lg:col-span-3">
+                <label class="text-xs font-semibold uppercase tracking-wider text-gray-500">End Date (optional)</label>
+                <input wire:model="holidayEnd" type="date" class="mt-1.5 input w-full" />
+                @error('holidayEnd') <div class="mt-1 text-xs text-orange-700">{{ $message }}</div> @enderror
+            </div>
+            <div class="lg:col-span-1">
+                <button type="button" wire:click="addHoliday" wire:loading.attr="disabled" class="btn-primary w-full justify-center">
+                    Add
+                </button>
+            </div>
+        </div>
+
+        @if(!empty($schoolHolidays))
+            <div class="mt-4 flex flex-wrap gap-2 pt-3 border-t border-slate-100">
+                @foreach($schoolHolidays as $hol)
+                    <div class="inline-flex items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50/70 px-3 py-1.5 text-xs">
+                        <span class="font-bold text-indigo-950">{{ $hol['title'] ?? 'Holiday' }}</span>
+                        <span class="text-indigo-700 font-medium">
+                            {{ $hol['start_date'] ?? '' }}
+                            @if(!empty($hol['end_date']) && ($hol['end_date'] ?? '') !== ($hol['start_date'] ?? ''))
+                                &rarr; {{ $hol['end_date'] }}
+                            @endif
+                        </span>
+                        <button type="button" wire:click="removeHoliday('{{ $hol['id'] ?? '' }}')" class="ml-1 text-rose-500 hover:text-rose-700 font-bold" title="Remove holiday">&times;</button>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+    </div>
+
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {{-- Session Form --}}
         <div class="card-padded">

@@ -41,6 +41,7 @@ RUN apk add --no-cache \
     icu-dev \
     gmp-dev \
     mysql-client \
+    mariadb-connector-c \
     # For Browsershot / Puppeteer PDF generation
     chromium \
     nss \

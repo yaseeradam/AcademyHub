@@ -17,6 +17,20 @@ class ReportCardService
     protected array $classScoresCache = [];
     protected array $subjectsCache = [];
     protected array $studentCountCache = [];
+    protected static ?bool $hasRemarksTableCache = null;
+
+    public static function hasRemarksTable(): bool
+    {
+        if (self::$hasRemarksTableCache !== null) {
+            return self::$hasRemarksTableCache;
+        }
+
+        try {
+            return self::$hasRemarksTableCache = \Illuminate\Support\Facades\Schema::hasTable('report_card_remarks');
+        } catch (\Throwable) {
+            return false;
+        }
+    }
 
     /**
      * Resolve the report card Blade view name for a template key.
@@ -106,17 +120,43 @@ class ReportCardService
         $student->class_id = $calcClassId;
 
         $subjects = $this->subjectsForStudent($student);
-        $subjectIds = $subjects->pluck('id');
-        $subjectCount = max(1, (int) $subjectIds->count());
+        $candidateSubjectIds = $subjects->pluck('id');
 
         $scores = Score::query()
             ->with('subject')
             ->where('student_id', $student->id)
             ->where('term', $term)
             ->where('session', $session)
-            ->whereIn('subject_id', $subjectIds)
+            ->whereIn('subject_id', $candidateSubjectIds)
             ->get()
             ->keyBy('subject_id');
+
+        // Exclude unscored legacy allocated subjects that were removed from class_subject curriculum
+        $defaultSubjectIds = \Illuminate\Support\Facades\DB::table('class_subject')
+            ->where('class_id', $calcClassId)
+            ->pluck('subject_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if (! empty($defaultSubjectIds)) {
+            $addedOverrideIds = ($student->relationLoaded('subjectOverrides')
+                ? $student->subjectOverrides
+                : $student->subjectOverrides()->get())
+                ->where('pivot.action', 'add')
+                ->pluck('id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            $subjects = $subjects->filter(function (Subject $s) use ($defaultSubjectIds, $addedOverrideIds, $scores) {
+                $sid = (int) $s->id;
+                return in_array($sid, $defaultSubjectIds, true)
+                    || in_array($sid, $addedOverrideIds, true)
+                    || $scores->has($sid);
+            })->values();
+        }
+
+        $subjectIds = $subjects->pluck('id');
+        $subjectCount = max(1, (int) $subjectIds->count());
 
         $psychomotor = \App\Models\PsychomotorScore::where('student_id', $student->id)
             ->where('class_id', $student->class_id)
@@ -182,7 +222,9 @@ class ReportCardService
         });
 
         $grandTotal = (int) $rows->sum(fn ($r) => (int) ($r['total'] ?? 0));
-        $average = round($grandTotal / $subjectCount, 2);
+        $scoredSubjectCount = $rows->filter(fn ($r) => $r['total'] !== null)->count();
+        $averageDivisor = max(1, $scoredSubjectCount > 0 ? $scoredSubjectCount : $subjectCount);
+        $average = round($grandTotal / $averageDivisor, 2);
 
         [$position, $classAverage] = $this->positionAndClassAverage(
             studentId: $student->id,
@@ -234,31 +276,86 @@ class ReportCardService
             ? (bool) $optionsOverrides['show_position']
             : $this->settingBool('rc_show_position', true);
 
-        $principalRemarks = $this->generateAIRemarks(
-            $student,
-            $rows,
-            $average,
-            $position,
-            $totalStudents,
-            $timesOpened,
-            $timesPresent,
-            $timesAbsent,
-            'principal',
-            $showPosition
-        ) ?? $this->generatePrincipalRemarks($average, $position, $totalStudents);
+        $savedRemark = null;
+        if (self::hasRemarksTable()) {
+            $savedRemark = \App\Models\ReportCardRemark::query()
+                ->where('student_id', $student->id)
+                ->where('term', $term)
+                ->where('session', $session)
+                ->first();
+        }
 
-        $teacherRemarks = $this->generateAIRemarks(
-            $student,
-            $rows,
-            $average,
-            $position,
-            $totalStudents,
-            $timesOpened,
-            $timesPresent,
-            $timesAbsent,
-            'teacher',
-            $showPosition
-        ) ?? $this->generateTeacherRemarksFallback($average, $position, $totalStudents);
+        $savedPrincipal = trim((string) ($savedRemark?->principal_remark ?? ''));
+        $savedTeacher   = trim((string) ($savedRemark?->teacher_remark ?? ''));
+
+        $aiPrincipal = null;
+        if ($savedPrincipal !== '') {
+            $principalRemarks = $savedPrincipal;
+        } else {
+            $aiPrincipal = $this->generateAIRemarks(
+                $student,
+                $rows,
+                $average,
+                $position,
+                $totalStudents,
+                $timesOpened,
+                $timesPresent,
+                $timesAbsent,
+                'principal',
+                $showPosition
+            );
+            $principalRemarks = $aiPrincipal ?? $this->generatePrincipalRemarks($average, $position, $totalStudents, $showPosition);
+        }
+
+        $aiTeacher = null;
+        if ($savedTeacher !== '') {
+            $teacherRemarks = $savedTeacher;
+        } else {
+            $aiTeacher = $this->generateAIRemarks(
+                $student,
+                $rows,
+                $average,
+                $position,
+                $totalStudents,
+                $timesOpened,
+                $timesPresent,
+                $timesAbsent,
+                'teacher',
+                $showPosition
+            );
+            $teacherRemarks = $aiTeacher ?? $this->generateTeacherRemarksFallback($average, $position, $totalStudents);
+        }
+
+        // Persist newly generated remarks without ever overwriting existing saved remarks
+        if (self::hasRemarksTable() && ($savedPrincipal === '' || $savedTeacher === '')) {
+            try {
+                $tenantId = (int) ($student->tenant_id ?? TenantSettings::tenantId() ?? 1);
+                if ($savedRemark) {
+                    $updates = [];
+                    if ($savedPrincipal === '' && $principalRemarks !== '') {
+                        $updates['principal_remark'] = $principalRemarks;
+                    }
+                    if ($savedTeacher === '' && $teacherRemarks !== '') {
+                        $updates['teacher_remark'] = $teacherRemarks;
+                    }
+                    if (! empty($updates)) {
+                        $savedRemark->update($updates);
+                    }
+                } else {
+                    \App\Models\ReportCardRemark::query()->create([
+                        'tenant_id'        => $tenantId,
+                        'student_id'       => $student->id,
+                        'class_id'         => $displayClassId ?: $student->class_id,
+                        'term'             => $term,
+                        'session'          => $session,
+                        'teacher_remark'   => $teacherRemarks,
+                        'principal_remark' => $principalRemarks,
+                    ]);
+                }
+            } catch (\Throwable) {
+                // Non-fatal if concurrent insert occurs
+            }
+        }
 
         // Report card display options — read directly from settings.json to avoid
         // stale in-process config cache (config() is populated once at boot).
@@ -671,30 +768,48 @@ class ReportCardService
             return [0.0, 0.0];
         }
 
-        $totalsByStudent = $scores
+        $studentIdsInCohort = $scores->pluck('student_id')->unique()->all();
+        $removedByStudent = \Illuminate\Support\Facades\DB::table('student_subject_overrides')
+            ->whereIn('student_id', $studentIdsInCohort)
+            ->where('action', 'remove')
+            ->get(['student_id', 'subject_id'])
             ->groupBy('student_id')
-            ->map(fn ($rows) => (int) $rows->sum('total'));
+            ->map(fn ($rows) => $rows->pluck('subject_id')->map(fn ($id) => (int) $id)->all());
 
-        $subjectCount = max(1, (int) $subjectIds->count());
-        $averages = $totalsByStudent->map(fn ($total) => round($total / $subjectCount, 2));
+        if ($removedByStudent->isNotEmpty()) {
+            $scores = $scores->reject(function ($row) use ($removedByStudent) {
+                $removed = $removedByStudent->get($row->student_id, []);
+                return in_array((int) $row->subject_id, $removed, true);
+            });
+            if ($scores->isEmpty()) {
+                return [0.0, 0.0];
+            }
+        }
+
+        $averages = $scores
+            ->groupBy('student_id')
+            ->map(function ($rows) {
+                $count = max(1, $rows->count());
+                return round($rows->sum('total') / $count, 2);
+            });
 
         return [
-            round($averages->max(), 2),
-            round($averages->min(), 2),
+            round((float) $averages->max(), 2),
+            round((float) $averages->min(), 2),
         ];
     }
 
-    private function generatePrincipalRemarks(float $average, int $position, int $totalStudents): string
+    public function generatePrincipalRemarks(float $average, int $position, int $totalStudents, bool $showPosition = true): string
     {
         if ($average >= 70) {
-            if ($position === 1) {
+            if ($showPosition && $position === 1) {
                 return 'Outstanding performance! Keep up the excellent work and continue to be a role model for others.';
             }
             return 'Excellent performance! Your hard work and dedication are commendable. Keep it up!';
         }
 
         if ($average >= 60) {
-            if ($position <= 3) {
+            if ($showPosition && $position <= 3) {
                 return 'Very good performance! You are doing well. With more effort, you can achieve even greater heights.';
             }
             return 'Good work! You have shown great potential. Keep pushing yourself to reach excellence.';
@@ -762,12 +877,16 @@ class ReportCardService
         string $role,
         bool $showPosition = true
     ): ?string {
-        $raw = config('services.groq.key');
-        if (empty($raw)) {
+        $rawParts = array_filter([
+            config('services.groq.keys'),
+            config('services.groq.key'),
+            config('services.groq.fallback_key'),
+        ]);
+        if (empty($rawParts)) {
             return null;
         }
 
-        $keys = array_filter(array_map('trim', explode(',', $raw)));
+        $keys = array_values(array_unique(array_filter(array_map('trim', explode(',', implode(',', $rawParts))))));
         if (empty($keys)) {
             return null;
         }
@@ -834,7 +953,7 @@ class ReportCardService
         return null;
     }
 
-    private function generateTeacherRemarksFallback(float $average, int $position, int $totalStudents): string
+    public function generateTeacherRemarksFallback(float $average, int $position, int $totalStudents): string
     {
         if ($average >= 70) {
             return 'An exceptionally brilliant term with outstanding work ethic.';

@@ -52,18 +52,9 @@ class TenantDiscovery
         }
 
         if ($tenant) {
-            \Illuminate\Support\Facades\Log::debug('TenantDiscovery: Resolved tenant', [
-                'host' => $host,
-                'tenant_id' => $tenant->id,
-                'tenant_slug' => $tenant->slug,
-            ]);
             app()->instance('currentTenant', $tenant);
             $request->attributes->add(['tenant' => $tenant]);
         } elseif ($mainDomainHost && $host !== $mainDomainHost) {
-            \Illuminate\Support\Facades\Log::debug('TenantDiscovery: Mismatch subdomain', [
-                'host' => $host,
-                'mainDomainHost' => $mainDomainHost,
-            ]);
             // Only skip 404 for bare localhost/127.0.0.1/private network IPs — subdomain mismatches should still 404
             $isLocalIp = filter_var($host, FILTER_VALIDATE_IP) && !filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE);
             $isWebhookRoute = str_contains($request->getPathInfo(), '/api/whatsapp/webhook');
@@ -73,11 +64,6 @@ class TenantDiscovery
             if (!in_array($host, ['localhost', '127.0.0.1']) && !$isLocalIp && !$isWebhookRoute && !$isZkTecoRoute && !$isHealthRoute && !$isTunnelDomain) {
                 abort(404, "School instance '{$host}' not found.");
             }
-        } else {
-            \Illuminate\Support\Facades\Log::debug('TenantDiscovery: Main domain or fallback', [
-                'host' => $host,
-                'mainDomainHost' => $mainDomainHost,
-            ]);
         }
 
         return $next($request);

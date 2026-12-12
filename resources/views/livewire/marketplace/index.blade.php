@@ -378,10 +378,10 @@
                 <div class="bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-8 text-white relative">
                     <div class="absolute right-0 top-0 bottom-0 w-32 bg-white/5 skew-x-[-20deg] translate-x-16"></div>
                     <div class="relative z-10 flex items-center gap-4">
-                        <div class="w-14 h-14 rounded-2xl bg-white/10 text-white flex items-center justify-center text-3xl font-bold border border-white/20 backdrop-blur-md" x-text="component?.icon"></div>
+                        <div class="w-14 h-14 rounded-2xl bg-white/10 text-white flex items-center justify-center text-3xl font-bold border border-white/20 backdrop-blur-md" x-text="component ? component.icon : ''"></div>
                         <div>
                             <span class="text-[10px] font-black uppercase tracking-wider text-blue-200/90 leading-none">Confirm Acquisition</span>
-                            <h3 class="text-xl font-black leading-tight mt-1" x-text="component?.name"></h3>
+                            <h3 class="text-xl font-black leading-tight mt-1" x-text="component ? component.name : ''"></h3>
                         </div>
                     </div>
                 </div>
@@ -389,14 +389,14 @@
                 {{-- Modal Content --}}
                 <div class="p-6">
                     <p class="text-sm text-gray-500 font-semibold leading-relaxed mb-6">
-                        <template x-if="component?.price > 0">
+                        <template x-if="component && component.price > 0">
                             <span>
                                 This is a premium plugin costing
-                                <strong class="text-blue-600 font-black" x-text="component?.priceFormatted"></strong>.
+                                <strong class="text-blue-600 font-black" x-text="component ? component.priceFormatted : ''"></strong>.
                                 Proceeding will securely open a Paystack checkout gateway to finalize your payment transaction.
                             </span>
                         </template>
-                        <template x-if="!component?.price">
+                        <template x-if="!component || !component.price">
                             <span>This is a free plugin. Installing it will instantly register and mount its components into your school portal's dashboard navigation.</span>
                         </template>
                     </p>
@@ -411,7 +411,7 @@
 
                          {{-- Free install button --}}
                          <button
-                             x-show="!component?.price"
+                             x-show="!component || !component.price"
                              @click="handleInstall()"
                              :disabled="processing"
                              class="relative inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-black text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 transition-all focus:outline-none shadow-md shadow-blue-500/20 active:scale-95"
@@ -421,7 +421,7 @@
 
                          {{-- Paid payment button --}}
                          <button
-                             x-show="component?.price > 0"
+                             x-show="component && component.price > 0"
                              @click="handlePayment()"
                              :disabled="processing"
                              class="relative inline-flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-black text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-60 transition-all focus:outline-none shadow-md shadow-blue-500/20 active:scale-95"
@@ -446,7 +446,7 @@
                     warning: 'bg-amber-500 text-white',
                     success: 'bg-green-600 text-white',
                 };
-                const colors = colorMap[type] ?? colorMap.error;
+                const colors = colorMap[type] || colorMap.error;
 
                 const toast = document.createElement('div');
                 toast.className = `pointer-events-auto flex items-center gap-3 rounded-xl px-4 py-3 shadow-xl text-xs font-semibold ${colors} transition-all duration-300 opacity-0 translate-y-2`;
@@ -472,7 +472,7 @@
 
             // Listen for custom network toast events (from Alpine methods)
             window.addEventListener('network-toast', e => {
-                showNetworkToast(e.detail.msg, e.detail.type ?? 'error');
+                showNetworkToast(e.detail.msg, (e.detail && e.detail.type) ? e.detail.type : 'error');
             });
 
             // ── Offline / back-online detection ──────────────────────────────

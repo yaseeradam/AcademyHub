@@ -17,8 +17,6 @@
     return to;
   };
   var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target, mod));
-
-  // node_modules/nprogress/nprogress.js
   var require_nprogress = __commonJS({
     "node_modules/nprogress/nprogress.js"(exports, module) {
       (function(root, factory) {
@@ -213,7 +211,7 @@
           barCSS.transition = "all " + speed + "ms " + ease;
           return barCSS;
         }
-        var queue2 = function() {
+        var queue2 = /* @__PURE__ */ function() {
           var pending = [];
           function next() {
             var fn = pending.shift();
@@ -227,7 +225,7 @@
               next();
           };
         }();
-        var css = function() {
+        var css = /* @__PURE__ */ function() {
           var cssPrefixes = ["Webkit", "O", "Moz", "ms"], cssProps = {};
           function camelCase3(string) {
             return string.replace(/^-ms-/, "ms-").replace(/-([\da-z])/gi, function(match, letter) {
@@ -294,8 +292,6 @@
       });
     }
   });
-
-  // js/utils.js
   var Bag = class {
     constructor() {
       this.arrays = {};
@@ -370,7 +366,7 @@
     if (key === "")
       return object;
     return key.split(".").reduce((carry, i) => {
-      return carry?.[i];
+      return carry == null ? void 0 : carry[i];
     }, object);
   }
   function dataSet(object, key, value) {
@@ -425,22 +421,24 @@
     return Array.isArray(subject) && subject.length === 2 && typeof subject[1] === "object" && Object.keys(subject[1]).includes("s");
   }
   function getCsrfToken() {
+    var _a;
     if (document.querySelector('meta[name="csrf-token"]')) {
       return document.querySelector('meta[name="csrf-token"]').getAttribute("content");
     }
     if (document.querySelector("[data-csrf]")) {
       return document.querySelector("[data-csrf]").getAttribute("data-csrf");
     }
-    if (window.livewireScriptConfig["csrf"] ?? false) {
+    if ((_a = window.livewireScriptConfig["csrf"]) != null ? _a : false) {
       return window.livewireScriptConfig["csrf"];
     }
     throw "Livewire: No CSRF token detected";
   }
   var nonce;
   function getNonce() {
+    var _a;
     if (nonce)
       return nonce;
-    if (window.livewireScriptConfig && (window.livewireScriptConfig["nonce"] ?? false)) {
+    if (window.livewireScriptConfig && ((_a = window.livewireScriptConfig["nonce"]) != null ? _a : false)) {
       nonce = window.livewireScriptConfig["nonce"];
       return nonce;
     }
@@ -452,7 +450,8 @@
     return null;
   }
   function getUpdateUri() {
-    return document.querySelector("[data-update-uri]")?.getAttribute("data-update-uri") ?? window.livewireScriptConfig["uri"] ?? null;
+    var _a, _b, _c;
+    return (_c = (_b = (_a = document.querySelector("[data-update-uri]")) == null ? void 0 : _a.getAttribute("data-update-uri")) != null ? _b : window.livewireScriptConfig["uri"]) != null ? _c : null;
   }
   function contentIsFromDump(content) {
     return !!content.match(/<script>Sfdump\(".+"\)<\/script>/);
@@ -461,8 +460,6 @@
     let dump = content.match(/.*<script>Sfdump\(".+"\)<\/script>/s);
     return [dump, content.replace(dump, "")];
   }
-
-  // js/features/supportFileUploads.js
   var uploadManagers = /* @__PURE__ */ new WeakMap();
   function getUploadManager(component) {
     if (!uploadManagers.has(component)) {
@@ -720,8 +717,6 @@
     let uploadManager = getUploadManager(component);
     uploadManager.cancelUpload(name, cancelledCallback);
   }
-
-  // node_modules/alpinejs/dist/module.esm.js
   var flushPending = false;
   var flushing = false;
   var queue = [];
@@ -882,8 +877,9 @@
     });
   }
   function cleanupElement(el) {
-    el._x_effects?.forEach(dequeueJob);
-    while (el._x_cleanups?.length)
+    var _a, _b;
+    (_a = el._x_effects) == null ? void 0 : _a.forEach(dequeueJob);
+    while ((_b = el._x_cleanups) == null ? void 0 : _b.length)
       el._x_cleanups.pop()();
   }
   var observer = new MutationObserver(onMutate);
@@ -1058,7 +1054,7 @@
       if (!target)
         target = objects[objects.length - 1];
       const descriptor = Object.getOwnPropertyDescriptor(target, name);
-      if (descriptor?.set && descriptor?.get)
+      if ((descriptor == null ? void 0 : descriptor.set) && (descriptor == null ? void 0 : descriptor.get))
         return descriptor.set.call(thisProxy, value) || true;
       return Reflect.set(target, name, value);
     }
@@ -1170,7 +1166,7 @@
     errorHandler = handler4;
   }
   function normalErrorHandler(error2, el, expression = void 0) {
-    error2 = Object.assign(error2 ?? { message: "No error message given." }, { el, expression });
+    error2 = Object.assign(error2 != null ? error2 : { message: "No error message given." }, { el, expression });
     console.warn(`Alpine Expression Error: ${error2.message}
 
 ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
@@ -1283,11 +1279,12 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     return theRawEvaluatorFunction(...args);
   }
   function normalRawEvaluator(el, expression, extras = {}) {
+    var _a, _b;
     let overriddenMagics = {};
     injectMagics(overriddenMagics, el);
     let dataStack = [overriddenMagics, ...closestDataStack(el)];
-    let scope2 = mergeProxies([extras.scope ?? {}, ...dataStack]);
-    let params = extras.params ?? [];
+    let scope2 = mergeProxies([(_a = extras.scope) != null ? _a : {}, ...dataStack]);
+    let params = (_b = extras.params) != null ? _b : [];
     if (expression.includes("await")) {
       let AsyncFunction = Object.getPrototypeOf(async function() {
       }).constructor;
@@ -1866,7 +1863,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
             let carry = Promise.all([
               el2._x_hidePromise,
               ...(el2._x_hideChildren || []).map(hideAfterChildren)
-            ]).then(([i]) => i?.());
+            ]).then(([i]) => i == null ? void 0 : i());
             delete el2._x_hidePromise;
             delete el2._x_hideChildren;
             return carry;
@@ -3664,7 +3661,7 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     effect3(() => {
       evaluate22((value) => {
         mutateDom(() => {
-          el.innerHTML = value ?? "";
+          el.innerHTML = value != null ? value : "";
           el._x_ignoreSelf = true;
           initTree(el);
           delete el._x_ignoreSelf;
@@ -4014,8 +4011,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   alpine_default.setReactivityEngine({ reactive: reactive2, effect: effect2, release: stop, raw: toRaw });
   var src_default = alpine_default;
   var module_default = src_default;
-
-  // js/features/supportEntangle.js
   function generateEntangleFunction(component, cleanup2) {
     if (!cleanup2)
       cleanup2 = () => {
@@ -4061,8 +4056,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   function cloneIfObject2(value) {
     return typeof value === "object" ? JSON.parse(JSON.stringify(value)) : value;
   }
-
-  // js/hooks.js
   var listeners = [];
   function on2(name, callback) {
     if (!listeners[name])
@@ -4106,8 +4099,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     }
     return latest;
   }
-
-  // js/request/modal.js
   function showHtmlModal(html) {
     let page = document.createElement("html");
     page.innerHTML = html;
@@ -4148,8 +4139,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     modal.outerHTML = "";
     document.body.style.overflow = "visible";
   }
-
-  // js/request/pool.js
   var RequestPool = class {
     constructor() {
       this.commits = /* @__PURE__ */ new Set();
@@ -4197,8 +4186,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       return [commitPayloads, succeed, fail];
     }
   };
-
-  // js/request/commit.js
   var Commit = class {
     constructor(component) {
       this.component = component;
@@ -4287,8 +4274,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       return [payload, handleResponse, handleFailure];
     }
   };
-
-  // js/request/bus.js
   var CommitBus = class {
     constructor() {
       this.commits = /* @__PURE__ */ new Set();
@@ -4374,8 +4359,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       buffersByCommit.delete(commit);
     }, 5));
   }
-
-  // js/request/index.js
   var commitBus = new CommitBus();
   async function requestCommit(component) {
     let commit = commitBus.add(component);
@@ -4482,8 +4465,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     let html = content;
     showHtmlModal(html);
   }
-
-  // js/$wire.js
   var properties = {};
   var fallback;
   function wireProperty(name, callback, component = null) {
@@ -4660,8 +4641,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     }
     return await requestCall(component, property, params);
   });
-
-  // js/component.js
   var Component = class {
     constructor(el) {
       if (el.__livewire)
@@ -4786,8 +4765,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       }
     }
   };
-
-  // js/store.js
   var components = {};
   function initComponent(el) {
     let component = new Component(el);
@@ -4841,8 +4818,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   function all() {
     return Object.values(components);
   }
-
-  // js/events.js
   function dispatch3(component, name, params) {
     dispatchEvent(component.el, name, params);
   }
@@ -4882,8 +4857,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     e.__livewire = { name, params, receivedBy: [] };
     target.dispatchEvent(e);
   }
-
-  // js/directives.js
   var customDirectiveNames = /* @__PURE__ */ new Set();
   function matchesForLivewireDirective(attributeName) {
     return attributeName.match(new RegExp("wire:"));
@@ -5050,8 +5023,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       };
     }
   };
-
-  // node_modules/@alpinejs/collapse/dist/module.esm.js
   function src_default2(Alpine3) {
     Alpine3.directive("collapse", collapse);
     collapse.inline = (el, { modifiers }) => {
@@ -5144,8 +5115,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     return rawValue;
   }
   var module_default2 = src_default2;
-
-  // node_modules/@alpinejs/focus/dist/module.esm.js
   var candidateSelectors = ["input:not([inert]):not([inert] *)", "select:not([inert]):not([inert] *)", "textarea:not([inert]):not([inert] *)", "a[href]:not([inert]):not([inert] *)", "button:not([inert]):not([inert] *)", "[tabindex]:not(slot):not([inert]):not([inert] *)", "audio[controls]:not([inert]):not([inert] *)", "video[controls]:not([inert]):not([inert] *)", '[contenteditable]:not([contenteditable="false"]):not([inert]):not([inert] *)', "details>summary:first-of-type:not([inert]):not([inert] *)", "details:not([inert]):not([inert] *)"];
   var candidateSelector = /* @__PURE__ */ candidateSelectors.join(",");
   var NoElement = typeof Element === "undefined";
@@ -6706,8 +6675,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     };
   }
   var module_default3 = src_default3;
-
-  // node_modules/@alpinejs/persist/dist/module.esm.js
   function src_default4(Alpine3) {
     let persist = () => {
       let alias;
@@ -6768,8 +6735,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     storage.setItem(key, JSON.stringify(value));
   }
   var module_default4 = src_default4;
-
-  // node_modules/@alpinejs/intersect/dist/module.esm.js
   function src_default5(Alpine3) {
     Alpine3.directive("intersect", Alpine3.skipDuringClone((el, { value, expression, modifiers }, { evaluateLater: evaluateLater2, cleanup: cleanup2 }) => {
       let evaluate3 = evaluateLater2(expression);
@@ -6823,8 +6788,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     return values.length ? values.join(" ").trim() : fallback2;
   }
   var module_default5 = src_default5;
-
-  // node_modules/@alpinejs/resize/dist/module.esm.js
   function src_default6(Alpine3) {
     Alpine3.directive("resize", Alpine3.skipDuringClone((el, { value, expression, modifiers }, { evaluateLater: evaluateLater2, cleanup: cleanup2 }) => {
       let evaluator = evaluateLater2(expression);
@@ -6868,8 +6831,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     return [width, height];
   }
   var module_default6 = src_default6;
-
-  // node_modules/@alpinejs/anchor/dist/module.esm.js
   var min = Math.min;
   var max = Math.max;
   var round = Math.round;
@@ -8117,8 +8078,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     return { placement, offsetValue, unstyled, strategy, allowFlip };
   }
   var module_default7 = src_default7;
-
-  // js/plugins/navigate/history.js
   var Snapshot = class {
     constructor(url, html) {
       this.url = url;
@@ -8204,8 +8163,9 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     updateUrl("replaceState", url, html);
   }
   function updateUrl(method, url, html) {
+    var _a;
     let key = url.toString() + "-" + Math.random();
-    method === "pushState" ? snapshotCache.push(key, new Snapshot(url, html)) : snapshotCache.replace(key = snapshotCache.currentKey ?? key, new Snapshot(url, html));
+    method === "pushState" ? snapshotCache.push(key, new Snapshot(url, html)) : snapshotCache.replace(key = (_a = snapshotCache.currentKey) != null ? _a : key, new Snapshot(url, html));
     let state = history.state || {};
     if (!state.alpine)
       state.alpine = {};
@@ -8222,8 +8182,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       console.error(error2);
     }
   }
-
-  // js/plugins/navigate/links.js
   function whenThisLinkIsPressed(el, callback) {
     let isProgrammaticClick = (e) => !e.isTrusted;
     let isNotPlainLeftClick = (e) => e.which > 1 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey;
@@ -8281,8 +8239,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   function getUriStringFromUrlObject(urlObject) {
     return urlObject.pathname + urlObject.search + urlObject.hash;
   }
-
-  // js/plugins/navigate/fetch.js
   function fetchHtml(destination, callback) {
     let uri = getUriStringFromUrlObject(destination);
     performFetch(uri, (html, finalDestination, status) => {
@@ -8314,8 +8270,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       callback(html, finalDestination, status);
     });
   }
-
-  // js/plugins/navigate/prefetch.js
   var prefetches = {};
   var cacheDuration = 3e4;
   function prefetchHtml(destination, callback) {
@@ -8353,8 +8307,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       };
     }
   }
-
-  // js/plugins/navigate/teleport.js
   function packUpPersistedTeleports(persistedEl) {
     module_default.mutateDom(() => {
       persistedEl.querySelectorAll("[data-teleport-template]").forEach((i) => i._x_teleport.remove());
@@ -8376,8 +8328,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   function isTeleportTarget(el) {
     return el.hasAttribute("data-teleport-target");
   }
-
-  // js/plugins/navigate/scroll.js
   function storeScrollInformationInHtmlBeforeNavigatingAway() {
     document.body.setAttribute("data-scroll-x", document.body.scrollLeft);
     document.body.setAttribute("data-scroll-y", document.body.scrollTop);
@@ -8407,8 +8357,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       });
     });
   }
-
-  // js/plugins/navigate/persist.js
   var els = {};
   function storePersistantElementsForLater(callback) {
     els = {};
@@ -8443,8 +8391,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   function isPersistedElement(el) {
     return el.hasAttribute("x-persist");
   }
-
-  // js/plugins/navigate/bar.js
   var import_nprogress = __toESM(require_nprogress());
   import_nprogress.default.configure({
     minimum: 0.1,
@@ -8551,8 +8497,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       style.nonce = nonce2;
     document.head.appendChild(style);
   }
-
-  // js/plugins/navigate/popover.js
   function packUpPersistedPopovers(persistedEl) {
     if (!isPopoverSupported())
       return;
@@ -8596,8 +8540,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   function isPopoverSupported() {
     return typeof document.createElement("div").showPopover === "function";
   }
-
-  // js/plugins/navigate/page.js
   var oldBodyScriptTagHashes = [];
   var attributesExemptFromScriptTagHashing = [
     "data-csrf",
@@ -8746,8 +8688,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     result = result.replaceAll(" ", "");
     return result.trim();
   }
-
-  // js/plugins/navigate/index.js
   var enablePersist = true;
   var showProgressBar = true;
   var restoreScroll = true;
@@ -8939,8 +8879,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     };
     Alpine.destroyTree(document.body, walker);
   }
-
-  // js/plugins/history/index.js
   function history2(Alpine3) {
     Alpine3.magic("queryString", (el, { interceptor: interceptor2 }) => {
       let alias;
@@ -9151,8 +9089,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     });
     return data2;
   }
-
-  // node_modules/@alpinejs/morph/dist/module.esm.js
   function morph(from, toHtml, options) {
     monkeyPatchDomSetAttributeToAllowAtSymbols();
     let context = createMorphContext(options);
@@ -9537,8 +9473,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     Alpine3.morphBetween = morphBetween;
   }
   var module_default8 = src_default8;
-
-  // node_modules/@alpinejs/mask/dist/module.esm.js
   function src_default9(Alpine3) {
     Alpine3.directive("mask", (el, { value, expression }, { effect: effect3, evaluateLater: evaluateLater2, cleanup: cleanup2 }) => {
       let templateFn = () => expression;
@@ -9688,8 +9622,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     return template;
   }
   var module_default9 = src_default9;
-
-  // js/lifecycle.js
   function start2() {
     setTimeout(() => ensureLivewireScriptIsntMisplaced());
     dispatch(document, "livewire:init");
@@ -9767,8 +9699,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       console.warn("Livewire: missing closing tags found. Ensure your template elements contain matching closing tags.", livewireEl);
     }
   }
-
-  // js/features/supportListeners.js
   on2("effect", ({ component, effects }) => {
     registerListeners(component, effects.listeners || []);
   });
@@ -9792,8 +9722,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       });
     });
   }
-
-  // js/features/supportScriptsAndAssets.js
   var executedScripts = /* @__PURE__ */ new WeakMap();
   var executedAssets = /* @__PURE__ */ new Set();
   on2("payload.intercept", async ({ assets }) => {
@@ -9892,8 +9820,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     }
     return script;
   }
-
-  // js/features/supportJsEvaluation.js
   module_default.magic("js", (el) => {
     let component = closestComponent(el);
     return component.$wire.js;
@@ -9915,8 +9841,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       });
     }
   });
-
-  // js/morph.js
   function morph2(component, el, html) {
     let wrapperTag = el.parentElement ? el.parentElement.tagName.toLowerCase() : "div";
     let customElement = customElements.get(wrapperTag);
@@ -10010,8 +9934,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   function isComponentRootEl(el) {
     return el.hasAttribute("wire:id");
   }
-
-  // js/features/supportMorphDom.js
   on2("effect", ({ component, effects }) => {
     let html = effects.html;
     if (!html)
@@ -10022,8 +9944,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       });
     });
   });
-
-  // js/features/supportDispatches.js
   on2("effect", ({ component, effects }) => {
     queueMicrotask(() => {
       queueMicrotask(() => {
@@ -10043,8 +9963,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
         dispatch3(component, name, params);
     });
   }
-
-  // js/features/supportDisablingFormsDuringRequest.js
   var cleanups = new Bag();
   on2("directive.init", ({ el, directive: directive3, cleanup: cleanup2, component }) => setTimeout(() => {
     if (directive3.value !== "submit")
@@ -10104,8 +10022,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     el.readOnly = true;
     return undo;
   }
-
-  // js/features/supportPropsAndModelables.js
   on2("commit.pooling", ({ commits }) => {
     commits.forEach((commit) => {
       let component = commit.component;
@@ -10176,8 +10092,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       getDeepChildren(child, callback);
     });
   }
-
-  // js/features/supportFileDownloads.js
   on2("commit", ({ succeed }) => {
     succeed(({ effects }) => {
       let download = effects.download;
@@ -10212,8 +10126,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     }
     return new Blob(byteArrays, { type: contentType });
   }
-
-  // js/features/supportLazyLoading.js
   var componentsThatWantToBeBundled = /* @__PURE__ */ new WeakSet();
   var componentsThatAreLazy = /* @__PURE__ */ new WeakSet();
   on2("component.init", ({ component }) => {
@@ -10238,8 +10150,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       componentsThatAreLazy.delete(commit.component);
     });
   });
-
-  // js/features/supportQueryString.js
   on2("effect", ({ component, effects, cleanup: cleanup2 }) => {
     let queryString = effects["url"];
     if (!queryString)
@@ -10289,8 +10199,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       return { ...fullerDefaults, ...value };
     }
   }
-
-  // js/features/supportLaravelEcho.js
   on2("request", ({ options }) => {
     if (window.Echo) {
       options.headers["X-Socket-ID"] = window.Echo.socketId();
@@ -10348,8 +10256,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       }
     });
   });
-
-  // js/features/supportIsolating.js
   var componentsThatAreIsolated = /* @__PURE__ */ new WeakSet();
   on2("component.init", ({ component }) => {
     let memo = component.snapshot.memo;
@@ -10364,8 +10270,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       commit.isolate = true;
     });
   });
-
-  // js/features/supportNavigate.js
   shouldHideProgressBar() && Alpine.navigate.disableProgressBar();
   document.addEventListener("alpine:navigate", (e) => forwardEvent("livewire:navigate", e));
   document.addEventListener("alpine:navigating", (e) => forwardEvent("livewire:navigating", e));
@@ -10392,8 +10296,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       return true;
     return false;
   }
-
-  // js/features/supportRedirects.js
   on2("effect", ({ effects }) => {
     if (!effects["redirect"])
       return;
@@ -10402,8 +10304,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       window.location.href = url;
     });
   });
-
-  // js/directives/wire-transition.js
   on2("morph.added", ({ el }) => {
     el.__addedByMorph = true;
   });
@@ -10440,8 +10340,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     }));
     cleanup2(() => cleanups2.forEach((i) => i()));
   });
-
-  // js/debounce.js
   var callbacksByComponent = new WeakBag();
   function callAndClearComponentDebounces(component, callback) {
     callbacksByComponent.each(component, (callbackRegister) => {
@@ -10451,8 +10349,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     });
     callback();
   }
-
-  // js/directives/wire-wildcard.js
   on2("directive.init", ({ el, directive: directive3, cleanup: cleanup2, component }) => {
     if (["snapshot", "effects", "model", "init", "loading", "poll", "ignore", "id", "data", "key", "target", "dirty"].includes(directive3.value))
       return;
@@ -10482,8 +10378,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     });
     cleanup2(cleanupBinding);
   });
-
-  // js/directives/wire-navigate.js
   module_default.addInitSelector(() => `[wire\\:navigate]`);
   module_default.addInitSelector(() => `[wire\\:navigate\\.hover]`);
   module_default.addInitSelector(() => `[wire\\:navigate\\.preserve-scroll]`);
@@ -10507,8 +10401,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       component.inscribeSnapshotAndEffectsOnElement();
     });
   });
-
-  // js/directives/wire-confirm.js
   directive2("confirm", ({ el, directive: directive3 }) => {
     let message = directive3.expression;
     let shouldPrompt = directive3.modifiers.includes("prompt");
@@ -10536,8 +10428,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       }
     };
   });
-
-  // js/directives/wire-current.js
   module_default.addInitSelector(() => `[wire\\:current]`);
   var onPageChanges = /* @__PURE__ */ new Map();
   document.addEventListener("livewire:navigated", () => {
@@ -10588,8 +10478,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     }
     return true;
   }
-
-  // js/directives/shared.js
   function toggleBooleanStateDirective(el, directive3, isTruthy, cachedDisplay = null) {
     isTruthy = directive3.modifiers.includes("remove") ? !isTruthy : isTruthy;
     if (directive3.modifiers.includes("class")) {
@@ -10606,14 +10494,12 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
         el.removeAttribute(directive3.expression);
       }
     } else {
-      let cache = cachedDisplay ?? window.getComputedStyle(el, null).getPropertyValue("display");
+      let cache = cachedDisplay != null ? cachedDisplay : window.getComputedStyle(el, null).getPropertyValue("display");
       let display = ["inline", "block", "table", "flex", "grid", "inline-flex"].filter((i) => directive3.modifiers.includes(i))[0] || "inline-block";
       display = directive3.modifiers.includes("remove") && !isTruthy ? cache : display;
       el.style.display = isTruthy ? display : "none";
     }
   }
-
-  // js/directives/wire-offline.js
   var offlineHandlers = /* @__PURE__ */ new Set();
   var onlineHandlers = /* @__PURE__ */ new Set();
   window.addEventListener("offline", () => offlineHandlers.forEach((i) => i()));
@@ -10628,8 +10514,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       onlineHandlers.delete(setOnline);
     });
   });
-
-  // js/directives/wire-loading.js
   directive2("loading", ({ el, directive: directive3, component, cleanup: cleanup2 }) => {
     let { targets, inverted } = getTargets(el);
     let [delay3, abortDelay] = applyDelay(directive3);
@@ -10771,8 +10655,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
   function quickHash(subject) {
     return btoa(encodeURIComponent(subject));
   }
-
-  // js/directives/wire-stream.js
   directive2("stream", ({ el, directive: directive3, cleanup: cleanup2 }) => {
     let { expression, modifiers } = directive3;
     let off = on2("stream", ({ name, content, replace: replace2 }) => {
@@ -10835,8 +10717,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     let remaining = raw2.replace(regex, "");
     return [parsed, remaining];
   }
-
-  // js/directives/wire-replace.js
   directive2("replace", ({ el, directive: directive3 }) => {
     if (directive3.modifiers.includes("self")) {
       el.__livewire_replace_self = true;
@@ -10844,8 +10724,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       el.__livewire_replace = true;
     }
   });
-
-  // js/directives/wire-ignore.js
   directive2("ignore", ({ el, directive: directive3 }) => {
     if (directive3.modifiers.includes("self")) {
       el.__livewire_ignore_self = true;
@@ -10855,15 +10733,11 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       el.__livewire_ignore = true;
     }
   });
-
-  // js/directives/wire-cloak.js
   module_default.interceptInit((el) => {
     if (el.hasAttribute("wire:cloak")) {
       module_default.mutateDom(() => el.removeAttribute("wire:cloak"));
     }
   });
-
-  // js/directives/wire-dirty.js
   var refreshDirtyStatesByComponent = new WeakBag();
   on2("commit", ({ component, respond }) => {
     respond(() => {
@@ -10910,8 +10784,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     }
     return targets;
   }
-
-  // js/directives/wire-model.js
   directive2("model", ({ el, directive: directive3, component, cleanup: cleanup2 }) => {
     let { expression, modifiers } = directive3;
     if (!expression) {
@@ -10983,14 +10855,11 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       timeout = setTimeout(later, wait);
     };
   }
-
-  // js/directives/wire-init.js
   directive2("init", ({ el, directive: directive3 }) => {
-    let fullMethod = directive3.expression ?? "$refresh";
+    var _a;
+    let fullMethod = (_a = directive3.expression) != null ? _a : "$refresh";
     module_default.evaluate(el, `$wire.${fullMethod}`);
   });
-
-  // js/directives/wire-poll.js
   directive2("poll", ({ el, directive: directive3 }) => {
     let interval = extractDurationFrom(directive3.modifiers, 2e3);
     let { start: start3, pauseWhile, throttleWhile, stopWhen } = poll(() => {
@@ -11091,8 +10960,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     }
     return durationInMilliSeconds || defaultDuration;
   }
-
-  // js/directives/wire-show.js
   module_default.interceptInit((el) => {
     for (let i = 0; i < el.attributes.length; i++) {
       if (el.attributes[i].name.startsWith("wire:show")) {
@@ -11107,8 +10974,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       }
     }
   });
-
-  // js/directives/wire-text.js
   module_default.interceptInit((el) => {
     for (let i = 0; i < el.attributes.length; i++) {
       if (el.attributes[i].name.startsWith("wire:text")) {
@@ -11123,8 +10988,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
       }
     }
   });
-
-  // js/index.js
   var Livewire2 = {
     directive: directive2,
     dispatchTo,

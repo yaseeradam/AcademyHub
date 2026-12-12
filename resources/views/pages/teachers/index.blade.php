@@ -283,8 +283,10 @@ document.addEventListener('DOMContentLoaded', function() {
         const statusValue = statusFilter.value;
 
         teacherCards.forEach(card => {
-            const name = card.querySelector('h3')?.textContent.toLowerCase() || '';
-            const email = card.querySelector('p')?.textContent.toLowerCase() || '';
+            const h3Node = card.querySelector('h3');
+            const pNode = card.querySelector('p');
+            const name = h3Node ? h3Node.textContent.toLowerCase() : '';
+            const email = pNode ? pNode.textContent.toLowerCase() : '';
             const statusBadgeNode = card.querySelector('.status-badge');
             const statusBadge = statusBadgeNode ? statusBadgeNode.textContent.trim().toLowerCase() : '';
             
@@ -301,8 +303,8 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
-    searchInput?.addEventListener('input', filterTeachers);
-    statusFilter?.addEventListener('change', filterTeachers);
+    if (searchInput) searchInput.addEventListener('input', filterTeachers);
+    if (statusFilter) statusFilter.addEventListener('change', filterTeachers);
 });
 </script>
 @endpush

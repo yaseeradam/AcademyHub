@@ -25,7 +25,12 @@ class ManageSubjects extends Component
         $this->class = $class;
         $subjectIds = $class->defaultSubjects->pluck('id');
         if ($subjectIds->isEmpty()) {
-            $subjectIds = SchoolClass::allSubjectsForClass($class->id)->pluck('id');
+            $tenantHasAnyCurriculum = \Illuminate\Support\Facades\DB::table('class_subject')
+                ->where('tenant_id', $class->tenant_id)
+                ->exists();
+            if (! $tenantHasAnyCurriculum) {
+                $subjectIds = SchoolClass::allSubjectsForClass($class->id)->pluck('id');
+            }
         }
         // Store as strings so Livewire checkbox wire:model comparison works correctly
         $this->selectedSubjects = $subjectIds->map(fn($id) => (string) $id)->toArray();
@@ -93,9 +98,19 @@ class ManageSubjects extends Component
 
     public function render()
     {
+        $selectedIntIds = array_map('intval', $this->selectedSubjects);
+        $unselectedAllocatedSubjects = Subject::query()
+            ->whereIn('id', \App\Models\SubjectAllocation::query()
+                ->where('class_id', $this->class->id)
+                ->pluck('subject_id'))
+            ->when(! empty($selectedIntIds), fn ($q) => $q->whereNotIn('id', $selectedIntIds))
+            ->orderBy('name')
+            ->get();
+
         return view('livewire.classes.manage-subjects', [
-            'allSubjects'  => Subject::query()->orderBy('name')->get(),
-            'otherClasses' => SchoolClass::query()
+            'allSubjects'                 => Subject::query()->orderBy('name')->get(),
+            'unselectedAllocatedSubjects' => $unselectedAllocatedSubjects,
+            'otherClasses'                => SchoolClass::query()
                 ->where('tenant_id', $this->class->tenant_id)
                 ->where('id', '!=', $this->class->id)
                 ->orderBy('level')

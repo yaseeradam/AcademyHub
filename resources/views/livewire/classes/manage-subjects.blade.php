@@ -53,6 +53,19 @@
     </x-page-header>
  
     {{-- Main Container Card --}}
+    @if(!empty($unselectedAllocatedSubjects) && $unselectedAllocatedSubjects->isNotEmpty())
+        <div class="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 flex items-start gap-3">
+            <svg class="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <div class="text-xs text-amber-900 leading-relaxed">
+                <span class="font-extrabold">Teacher Allocation Notice:</span>
+                {{ $unselectedAllocatedSubjects->pluck('name')->join(', ') }}
+                {{ $unselectedAllocatedSubjects->count() === 1 ? 'is' : 'are' }} unchecked in this class curriculum (so {{ $unselectedAllocatedSubjects->count() === 1 ? 'it is' : 'they are' }} hidden from new Report Cards &amp; Broadsheets unless scores already exist), while still assigned to a teacher under Subject Allocations.
+            </div>
+        </div>
+    @endif
+
     <div class="rounded-3xl border border-slate-100 bg-white p-6 shadow-sm">
         {{-- Toolbar: Search, Select All, Counter --}}
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 border-b border-slate-100 pb-5">

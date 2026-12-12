@@ -1097,16 +1097,16 @@
         <script>
             document.addEventListener('livewire:init', () => {
                 Livewire.on('open-url', (event) => {
-                    const data = event[0] || event;
-                    const url = data?.url || data;
+                    const data = (event && event[0]) || event;
+                    const url = (data && data.url) ? data.url : data;
                     if (url) {
                         window.open(url, '_blank');
                     }
                 });
 
                 Livewire.on('alert', (event) => {
-                    const data = event[0] || event;
-                    if (data?.message) {
+                    const data = (event && event[0]) || event;
+                    if (data && data.message) {
                         alert(data.message);
                     }
                 });

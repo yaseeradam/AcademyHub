@@ -195,6 +195,9 @@ class TenantSettings
                 'allow_weekend_attendance',
                 'k40_ingestion_enabled',
                 'k40_popup_mode',
+                'k40_device_sn',
+                'attendance_paused',
+                'school_holidays',
             ];
 
             return \Illuminate\Support\Arr::only($data, $allowed);
@@ -214,6 +217,7 @@ class TenantSettings
                 'rc_show_class_highest_lowest', 'rc_show_subject_teacher_remarks',
                 'rc_show_qr_code', 'rc_show_cumulative_summary', 'rc_show_color_badges',
                 'rc_block_debtors', 'allow_weekend_attendance', 'k40_ingestion_enabled',
+                'attendance_paused',
             ], true)) {
                 $value = (bool) $value;
             }
@@ -253,6 +257,65 @@ class TenantSettings
         }
 
         return self::get($key, $default);
+    }
+
+    public static function updateForTenant(array $updates, ?int $tenantId = null): void
+    {
+        $tenantId = $tenantId ?? self::tenantId();
+        $path = $tenantId
+            ? storage_path('app/academyhub/tenants/' . $tenantId . '/settings.json')
+            : storage_path('app/academyhub/settings.json');
+
+        $existing = [];
+        if (File::exists($path)) {
+            $decoded = json_decode(File::get($path), true);
+            if (is_array($decoded)) {
+                $existing = $decoded;
+            }
+        }
+
+        $merged = array_merge($existing, $updates);
+        self::persist($path, $merged);
+
+        $tenant = $tenantId ? \App\Models\Tenant::find($tenantId) : null;
+        self::clearCache($tenant);
+        if ($tenantId === self::tenantId()) {
+            self::loadToConfig();
+        }
+    }
+
+    /**
+     * Check whether automatic absent marking should be skipped for a tenant on $dateStr
+     * due to manual pause or a configured holiday/break range.
+     */
+    public static function isHolidayOrPaused(string $dateStr, ?int $tenantId = null): ?string
+    {
+        $paused = (bool) self::getForTenant('attendance_paused', $tenantId, false);
+        if ($paused) {
+            return 'Attendance Paused (School Closed / Vacation Mode)';
+        }
+
+        $holidays = self::getForTenant('school_holidays', $tenantId, []);
+        if (is_string($holidays)) {
+            $holidays = json_decode($holidays, true) ?: [];
+        }
+        if (! is_array($holidays)) {
+            return null;
+        }
+
+        foreach ($holidays as $h) {
+            if (! is_array($h)) {
+                continue;
+            }
+            $start = $h['start_date'] ?? null;
+            $end   = $h['end_date'] ?? $start;
+            if ($start && $end && $dateStr >= $start && $dateStr <= $end) {
+                $title = trim((string) ($h['title'] ?? 'School Holiday'));
+                return "Holiday / Break: {$title} ({$start} to {$end})";
+            }
+        }
+
+        return null;
     }
 }
 

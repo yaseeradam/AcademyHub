@@ -31,7 +31,9 @@ return [
             ],
         ],
 
-        'database_dump_compressor' => null,
+        'database_dump_compressor' => class_exists(\Spatie\DbDumper\Compressors\GzipCompressor::class)
+            ? \Spatie\DbDumper\Compressors\GzipCompressor::class
+            : null,
         'database_dump_file_extension' => '',
 
         'destination' => [
@@ -50,11 +52,11 @@ return [
     'notifications' => [
 
         'notifications' => [
-            \Spatie\Backup\Notifications\Notifications\BackupHasFailedNotification::class         => ['mail'],
-            \Spatie\Backup\Notifications\Notifications\UnhealthyBackupWasFoundNotification::class => ['mail'],
+            \Spatie\Backup\Notifications\Notifications\BackupHasFailedNotification::class         => env('MAIL_USERNAME') ? ['mail'] : [],
+            \Spatie\Backup\Notifications\Notifications\UnhealthyBackupWasFoundNotification::class => env('MAIL_USERNAME') ? ['mail'] : [],
             \Spatie\Backup\Notifications\Notifications\BackupWasSuccessfulNotification::class     => [],
             \Spatie\Backup\Notifications\Notifications\HealthyBackupWasFoundNotification::class   => [],
-            \Spatie\Backup\Notifications\Notifications\CleanupHasFailedNotification::class        => ['mail'],
+            \Spatie\Backup\Notifications\Notifications\CleanupHasFailedNotification::class        => env('MAIL_USERNAME') ? ['mail'] : [],
             \Spatie\Backup\Notifications\Notifications\CleanupWasSuccessfulNotification::class    => [],
         ],
 

@@ -33,10 +33,101 @@ class Sessions extends Component
     public ?string $termStartsOn = null;
     public ?string $termEndsOn = null;
 
+    /* ------------------------------------------------------------------ */
+    /*  Holiday & Attendance Pause Manager                                 */
+    /* ------------------------------------------------------------------ */
+    public bool $attendancePaused = false;
+    public array $schoolHolidays = [];
+    public string $holidayTitle = '';
+    public ?string $holidayStart = null;
+    public ?string $holidayEnd = null;
+
     public function mount(): void
     {
         $user = auth()->user();
         abort_unless($user?->role === 'admin', 403);
+
+        $tenantId = $user->tenant_id ?? \App\Support\TenantSettings::tenantId();
+        $this->attendancePaused = (bool) \App\Support\TenantSettings::getForTenant('attendance_paused', $tenantId, false);
+        $rawHolidays = \App\Support\TenantSettings::getForTenant('school_holidays', $tenantId, []);
+        if (is_string($rawHolidays)) {
+            $rawHolidays = json_decode($rawHolidays, true) ?: [];
+        }
+        $this->schoolHolidays = is_array($rawHolidays) ? array_values($rawHolidays) : [];
+    }
+
+    public function toggleAttendancePause(): void
+    {
+        $user = auth()->user();
+        abort_unless($user?->role === 'admin', 403);
+
+        $this->attendancePaused = ! $this->attendancePaused;
+        $tenantId = $user->tenant_id ?? \App\Support\TenantSettings::tenantId();
+        \App\Support\TenantSettings::updateForTenant([
+            'attendance_paused' => $this->attendancePaused,
+        ], $tenantId);
+
+        $msg = $this->attendancePaused
+            ? 'Holiday / School Closed mode enabled. Daily auto-absent attendance is paused.'
+            : 'School attendance resumed. Daily attendance reconciliation is active.';
+        $this->dispatch('alert', message: $msg, type: 'success');
+    }
+
+    public function addHoliday(): void
+    {
+        $user = auth()->user();
+        abort_unless($user?->role === 'admin', 403);
+
+        $data = $this->validate([
+            'holidayTitle' => ['required', 'string', 'max:80'],
+            'holidayStart' => ['required', 'date'],
+            'holidayEnd'   => ['nullable', 'date'],
+        ]);
+
+        $end = $data['holidayEnd'] ?: $data['holidayStart'];
+        if ($end < $data['holidayStart']) {
+            throw ValidationException::withMessages([
+                'holidayEnd' => 'End date must be on or after start date.',
+            ]);
+        }
+
+        $this->schoolHolidays[] = [
+            'id'         => uniqid('hol_'),
+            'title'      => trim($data['holidayTitle']),
+            'start_date' => $data['holidayStart'],
+            'end_date'   => $end,
+        ];
+
+        usort($this->schoolHolidays, fn ($a, $b) => strcmp($a['start_date'] ?? '', $b['start_date'] ?? ''));
+
+        $tenantId = $user->tenant_id ?? \App\Support\TenantSettings::tenantId();
+        \App\Support\TenantSettings::updateForTenant([
+            'school_holidays' => array_values($this->schoolHolidays),
+        ], $tenantId);
+
+        $this->holidayTitle = '';
+        $this->holidayStart = null;
+        $this->holidayEnd = null;
+
+        $this->dispatch('alert', message: 'Holiday / break added. Attendance will automatically pause on those dates.', type: 'success');
+    }
+
+    public function removeHoliday(string $holidayId): void
+    {
+        $user = auth()->user();
+        abort_unless($user?->role === 'admin', 403);
+
+        $this->schoolHolidays = array_values(array_filter(
+            $this->schoolHolidays,
+            fn ($h) => ($h['id'] ?? '') !== $holidayId
+        ));
+
+        $tenantId = $user->tenant_id ?? \App\Support\TenantSettings::tenantId();
+        \App\Support\TenantSettings::updateForTenant([
+            'school_holidays' => $this->schoolHolidays,
+        ], $tenantId);
+
+        $this->dispatch('alert', message: 'Holiday removed.', type: 'success');
     }
 
     /* ================================================================== */

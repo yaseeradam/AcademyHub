@@ -55,7 +55,7 @@ class BulkReportCardsController extends Controller
     public function generate(Request $request, ReportCardService $service): BinaryFileResponse|RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user?->hasPermission('results.publish'), 403);
+        abort_unless($user?->hasPermission('results.publish') || $user?->hasPermission('results.broadsheet'), 403);
 
         if (!class_exists('ZipArchive')) {
             return back()->withErrors(['class_id' => 'The PHP ZipArchive extension is not installed or enabled on this server. Please contact support.']);
@@ -75,6 +75,7 @@ class BulkReportCardsController extends Controller
         ]);
 
         $classId = (int) $data['class_id'];
+        $this->authorizeClassAccess($user, $classId);
         $session = (string) $data['session'];
         $term = (int) $data['term'];
         $studentIds = $data['student_ids'] ?? [];
@@ -223,7 +224,7 @@ class BulkReportCardsController extends Controller
     public function generateBooklets(Request $request): BinaryFileResponse|RedirectResponse
     {
         $user = $request->user();
-        abort_unless($user?->hasPermission('results.publish'), 403);
+        abort_unless($user?->hasPermission('results.publish') || $user?->hasPermission('results.broadsheet'), 403);
 
         if (!class_exists('ZipArchive')) {
             return back()->withErrors(['class_id' => 'The PHP ZipArchive extension is not installed or enabled on this server. Please contact support.']);
@@ -240,6 +241,7 @@ class BulkReportCardsController extends Controller
         ]);
 
         $classId = (int) $data['class_id'];
+        $this->authorizeClassAccess($user, $classId);
         $session = (string) $data['session'];
         $studentIds = $data['student_ids'] ?? [];
         $safeSession = str_replace('/', '-', $session);
@@ -359,5 +361,27 @@ class BulkReportCardsController extends Controller
         }
 
         return $overrides;
+    }
+
+    protected function authorizeClassAccess($user, int $classId): void
+    {
+        if (!$user) {
+            abort(403);
+        }
+
+        // Verify class belongs to active tenant
+        $existsInTenant = SchoolClass::query()->whereKey($classId)->exists();
+        abort_unless($existsInTenant, 403);
+
+        if (in_array($user->role, ['admin', 'proprietor'], true)) {
+            return;
+        }
+
+        $allowed = \App\Models\SubjectAllocation::query()
+            ->where('teacher_id', $user->id)
+            ->where('class_id', $classId)
+            ->exists();
+
+        abort_unless($allowed, 403, 'You do not have access to download bulk report cards for this class.');
     }
 }

@@ -29,6 +29,8 @@ class Broadsheet extends Component
     public ?int $classId = null;
     public ?int $term = null;
     public string $session = '';
+    public bool $showRemarksModal = false;
+    public array $remarksForm = [];
 
     public function mount(): void
     {
@@ -137,7 +139,38 @@ class Broadsheet extends Component
             return collect();
         }
 
-        return SchoolClass::allSubjectsForClass($this->classId);
+        $all = SchoolClass::allSubjectsForClass($this->classId);
+        $defaultIds = \Illuminate\Support\Facades\DB::table('class_subject')
+            ->where('class_id', $this->classId)
+            ->pluck('subject_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        if (empty($defaultIds)) {
+            return $all;
+        }
+
+        $scoredIds = Score::query()
+            ->where('class_id', $this->classId)
+            ->when($this->term, fn ($q) => $q->where('term', $this->term))
+            ->when($this->session, fn ($q) => $q->where('session', $this->session))
+            ->distinct()
+            ->pluck('subject_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $addedOverrideIds = \Illuminate\Support\Facades\DB::table('student_subject_overrides')
+            ->join('students', 'students.id', '=', 'student_subject_overrides.student_id')
+            ->where('students.class_id', $this->classId)
+            ->where('student_subject_overrides.action', 'add')
+            ->distinct()
+            ->pluck('student_subject_overrides.subject_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $keepIds = array_unique(array_merge($defaultIds, $scoredIds, $addedOverrideIds));
+
+        return $all->filter(fn (Subject $s) => in_array((int) $s->id, $keepIds, true))->values();
     }
 
     public function getSubjects()
@@ -242,161 +275,42 @@ class Broadsheet extends Component
         return "{$year}/{$next}";
     }
 
-    public function generateBulk(): BinaryFileResponse
+    public function generateBulk(): void
     {
         $user = auth()->user();
         abort_unless($user && $user->hasPermission('results.broadsheet'), 403);
 
         if (!$this->classId) {
-            session()->flash('error', 'Please select a class.');
-            abort(400, 'Please select a class.');
+            $this->dispatch('alert', message: 'Please select a class.', type: 'error');
+            return;
         }
 
         if (!$this->getIsPublished()) {
-            session()->flash('error', 'Results must be published first.');
-            abort(400, 'Results must be published first.');
+            $this->dispatch('alert', message: 'Results must be published first.', type: 'error');
+            return;
         }
 
-        set_time_limit(0);
-
-        $students = Student::query()
-            ->where('class_id', $this->classId)
-            ->where('status', 'Active')
-            ->orderBy('last_name')
-            ->get();
-
-        if ($students->isEmpty()) {
-            session()->flash('error', 'No active students found.');
-            abort(400, 'No active students found.');
-        }
-
-        $service = app(ReportCardService::class);
-        $safeSession = str_replace('/', '-', $this->session);
-        $tmpDir = storage_path('app/_bulk_report_cards/' . Str::random(12));
-        $pdfDir = $tmpDir . DIRECTORY_SEPARATOR . 'pdfs';
-        File::ensureDirectoryExists($pdfDir);
-
-        $timestamp = now()->format('Y-m-d_H-i-s');
-        $zipDir = storage_path('app/report-cards');
-        File::ensureDirectoryExists($zipDir);
-        $zipPath = $zipDir . DIRECTORY_SEPARATOR . "report_cards_class{$this->classId}_{$safeSession}_T{$this->term}_{$timestamp}.zip";
-
-        $zip = new ZipArchive();
-        if ($zip->open($zipPath, ZipArchive::CREATE) !== true) {
-            File::deleteDirectory($tmpDir);
-            abort(500, 'Unable to create zip archive.');
-        }
-
-        try {
-            foreach ($students as $student) {
-                $payload = $service->build($student, $this->term, $this->session);
-                $tenantId = $student->tenant_id ?? TenantSettings::tenantId();
-                $template = TenantSettings::getForTenant('report_card_template', $tenantId) ?: 'elegant';
-                $view = ReportCardService::viewForTemplate($template);
-                $pdf = Pdf::loadView($view, $payload)->setPaper('a4');
-                $safeAdm = preg_replace('/[^A-Za-z0-9\\-_.]+/', '-', (string) $student->admission_number) ?: (string) $student->id;
-                $filename = "report-card-{$safeAdm}-{$safeSession}-T{$this->term}.pdf";
-                $path = $pdfDir . DIRECTORY_SEPARATOR . $filename;
-                File::put($path, $pdf->output());
-                $zip->addFile($path, $filename);
-            }
-        } finally {
-            $zip->close();
-            File::deleteDirectory($tmpDir);
-        }
-
-        Audit::log('results.bulk_report_cards_generated', null, [
+        $this->redirect(route('results.broadsheet.download-cards', [
             'class_id' => $this->classId,
-            'term' => $this->term,
-            'session' => $this->session,
-            'count' => $students->count(),
-        ]);
-
-        return response()->download($zipPath, null, [
-            'Cache-Control' => 'no-cache, no-store, must-revalidate',
-            'Pragma'        => 'no-cache',
-            'Expires'       => '0',
-        ])->deleteFileAfterSend(true);
+            'term'     => $this->term,
+            'session'  => $this->session,
+        ]));
     }
 
-    public function generateBulkBooklets(): BinaryFileResponse
+    public function generateBulkBooklets(): void
     {
         $user = auth()->user();
         abort_unless($user && $user->hasPermission('results.broadsheet'), 403);
 
         if (!$this->classId) {
-            session()->flash('error', 'Please select a class.');
-            abort(400, 'Please select a class.');
+            $this->dispatch('alert', message: 'Please select a class.', type: 'error');
+            return;
         }
 
-        set_time_limit(0);
-
-        $students = Student::query()
-            ->where('class_id', $this->classId)
-            ->where('status', 'Active')
-            ->orderBy('last_name')
-            ->get();
-
-        if ($students->isEmpty()) {
-            session()->flash('error', 'No active students found.');
-            abort(400, 'No active students found.');
-        }
-
-        $service = app(\App\Support\StudentDossierService::class);
-        $safeSession = str_replace('/', '-', $this->session);
-        $tmpDir = storage_path('app/_bulk_report_booklets/' . \Illuminate\Support\Str::random(12));
-        $pdfDir = $tmpDir . DIRECTORY_SEPARATOR . 'pdfs';
-        File::ensureDirectoryExists($pdfDir);
-
-        $timestamp = now()->format('Y-m-d_H-i-s');
-        $zipDir = storage_path('app/report-booklets');
-        File::ensureDirectoryExists($zipDir);
-        $zipPath = $zipDir . DIRECTORY_SEPARATOR . "academic_booklets_class{$this->classId}_{$safeSession}_{$timestamp}.zip";
-
-        $zip = new ZipArchive();
-        if ($zip->open($zipPath, ZipArchive::CREATE) !== true) {
-            File::deleteDirectory($tmpDir);
-            abort(500, 'Unable to create zip archive.');
-        }
-
-        try {
-            foreach ($students as $student) {
-                $compiledHtml = $service->compileBookletHtml($student, $this->session, [], false);
-                $pdf = Pdf::loadHTML($compiledHtml)
-                    ->setPaper('a4', 'portrait')
-                    ->setOptions([
-                        'dpi' => 72,
-                        'isHtml5ParserEnabled' => true,
-                        'isRemoteEnabled' => true,
-                        'isPhpEnabled' => false,
-                        'defaultFont' => 'dejavu sans',
-                    ]);
-
-                $safeAdm = preg_replace('/[^A-Za-z0-9\\-_.]+/', '-', (string) ($student->admission_number ?? $student->id));
-                $filename = "academic-booklet-{$safeAdm}-{$safeSession}.pdf";
-                $path = $pdfDir . DIRECTORY_SEPARATOR . $filename;
-                File::put($path, $pdf->output());
-                $zip->addFile($path, $filename);
-
-                unset($pdf);
-                gc_collect_cycles();
-            }
-        } finally {
-            $zip->close();
-            File::deleteDirectory($tmpDir);
-        }
-
-        Audit::log('results.bulk_report_booklets_generated', null, [
+        $this->redirect(route('results.broadsheet.download-booklets', [
             'class_id' => $this->classId,
             'session'  => $this->session,
-            'count'    => $students->count(),
-        ]);
-
-        return response()->download($zipPath, null, [
-            'Cache-Control' => 'no-cache, no-store, must-revalidate',
-            'Pragma'        => 'no-cache',
-            'Expires'       => '0',
-        ])->deleteFileAfterSend(true);
+        ]));
     }
 
     public function publish(): void
@@ -475,16 +389,181 @@ class Broadsheet extends Component
         $this->dispatch('alert', message: 'Results unpublished successfully.', type: 'success');
     }
 
+    public function openRemarksModal(): void
+    {
+        $user = auth()->user();
+        abort_unless($user && $user->hasPermission('results.broadsheet'), 403);
+
+        if (!$this->classId || !$this->session || !$this->term) {
+            $this->dispatch('alert', message: 'Select class, session, and term first.', type: 'error');
+            return;
+        }
+
+        $rows = $this->rows;
+        $studentIds = $rows->map(fn ($r) => $r['student']->id)->all();
+
+        $existing = collect();
+        if (ReportCardService::hasRemarksTable() && !empty($studentIds)) {
+            $existing = \App\Models\ReportCardRemark::query()
+                ->whereIn('student_id', $studentIds)
+                ->where('term', $this->term)
+                ->where('session', $this->session)
+                ->get()
+                ->keyBy('student_id');
+        }
+
+        $this->remarksForm = [];
+        foreach ($rows as $row) {
+            $sid = (int) $row['student']->id;
+            $rec = $existing->get($sid);
+            $this->remarksForm[$sid] = [
+                'teacher_remark'   => (string) ($rec?->teacher_remark ?? ''),
+                'principal_remark' => (string) ($rec?->principal_remark ?? ''),
+            ];
+        }
+
+        $this->showRemarksModal = true;
+    }
+
+    public function closeRemarksModal(): void
+    {
+        $this->showRemarksModal = false;
+    }
+
+    public function autoFillMissingRemarks(): void
+    {
+        $user = auth()->user();
+        abort_unless($user && $user->hasPermission('results.broadsheet'), 403);
+
+        if (!$this->classId || !$this->session || !$this->term) {
+            return;
+        }
+
+        $service = app(ReportCardService::class);
+        $rows = $this->rows;
+        $totalStudents = max(1, $rows->count());
+        $showPosition = (bool) TenantSettings::get('rc_show_position', true);
+        $filled = 0;
+
+        foreach ($rows as $row) {
+            $sid = (int) $row['student']->id;
+            $avg = (float) ($row['average'] ?? 0.0);
+            $pos = (int) ($row['position'] ?? 1);
+
+            $curTeacher   = trim((string) ($this->remarksForm[$sid]['teacher_remark'] ?? ''));
+            $curPrincipal = trim((string) ($this->remarksForm[$sid]['principal_remark'] ?? ''));
+
+            if ($curTeacher === '') {
+                $this->remarksForm[$sid]['teacher_remark'] = $service->generateTeacherRemarksFallback($avg, $pos, $totalStudents);
+                $filled++;
+            }
+            if ($curPrincipal === '') {
+                $this->remarksForm[$sid]['principal_remark'] = $service->generatePrincipalRemarks($avg, $pos, $totalStudents, $showPosition);
+                $filled++;
+            }
+        }
+
+        $this->dispatch('alert', message: $filled > 0 ? "Auto-filled {$filled} missing remark field(s). Review and click Save Remarks." : 'All remark fields are already filled.', type: 'info');
+    }
+
+    public function saveClassRemarks(): void
+    {
+        $user = auth()->user();
+        abort_unless($user && $user->hasPermission('results.broadsheet'), 403);
+
+        if (!ReportCardService::hasRemarksTable()) {
+            $this->dispatch('alert', message: 'Remarks table is not yet initialized.', type: 'error');
+            return;
+        }
+
+        $tenantId = (int) ($user->tenant_id ?? TenantSettings::tenantId() ?? 1);
+        $validStudentIds = Student::query()
+            ->where('class_id', $this->classId)
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $savedCount = 0;
+        foreach ($this->remarksForm as $studentId => $vals) {
+            $sid = (int) $studentId;
+            if (!in_array($sid, $validStudentIds, true)) {
+                continue;
+            }
+
+            $teacherRemark   = trim((string) ($vals['teacher_remark'] ?? ''));
+            $principalRemark = trim((string) ($vals['principal_remark'] ?? ''));
+
+            \App\Models\ReportCardRemark::query()->updateOrCreate(
+                [
+                    'tenant_id'  => $tenantId,
+                    'student_id' => $sid,
+                    'term'       => (int) $this->term,
+                    'session'    => (string) $this->session,
+                ],
+                [
+                    'class_id'         => (int) $this->classId,
+                    'teacher_remark'   => $teacherRemark !== '' ? $teacherRemark : null,
+                    'principal_remark' => $principalRemark !== '' ? $principalRemark : null,
+                    'updated_by'       => $user->id,
+                ]
+            );
+            $savedCount++;
+        }
+
+        Audit::log('results.remarks_updated', null, [
+            'class_id' => $this->classId,
+            'term'     => $this->term,
+            'session'  => $this->session,
+            'count'    => $savedCount,
+        ]);
+
+        $this->showRemarksModal = false;
+        $this->dispatch('alert', message: "Saved report card remarks for {$savedCount} student(s).", type: 'success');
+    }
+
     public function render()
     {
         $user = auth()->user();
         abort_unless($user && $user->hasPermission('results.broadsheet'), 403);
 
-        $classes    = $this->getClasses();
-        $subjects   = $this->getSubjects();
-        $rows       = $this->getRows($subjects);
+        $classes     = $this->getClasses();
+        $subjects    = $this->getSubjects();
+        $rows        = $this->getRows($subjects);
         $isPublished = $this->getIsPublished();
 
-        return view('livewire.results.broadsheet', compact('classes', 'subjects', 'rows', 'isPublished'));
+        $readiness = [
+            'approved_subjects' => 0,
+            'pending_subjects'  => 0,
+            'total_subjects'    => $subjects->count(),
+            'saved_remarks'     => 0,
+            'total_students'    => $rows->count(),
+        ];
+
+        if ($this->classId && $this->session && $this->term && $subjects->isNotEmpty()) {
+            $subjIds = $subjects->pluck('id')->all();
+            $subs = \App\Models\ScoreSubmission::query()
+                ->where('class_id', $this->classId)
+                ->where('term', $this->term)
+                ->where('session', $this->session)
+                ->whereIn('subject_id', $subjIds)
+                ->get(['subject_id', 'status']);
+
+            $readiness['approved_subjects'] = $subs->where('status', 'approved')->pluck('subject_id')->unique()->count();
+            $readiness['pending_subjects']  = $subs->whereIn('status', ['submitted', 'pending'])->count();
+
+            if (ReportCardService::hasRemarksTable() && $rows->isNotEmpty()) {
+                $studentIds = $rows->map(fn ($r) => $r['student']->id)->all();
+                $readiness['saved_remarks'] = \App\Models\ReportCardRemark::query()
+                    ->whereIn('student_id', $studentIds)
+                    ->where('term', $this->term)
+                    ->where('session', $this->session)
+                    ->where(function ($q) {
+                        $q->whereNotNull('teacher_remark')->orWhereNotNull('principal_remark');
+                    })
+                    ->count();
+            }
+        }
+
+        return view('livewire.results.broadsheet', compact('classes', 'subjects', 'rows', 'isPublished', 'readiness'));
     }
 }

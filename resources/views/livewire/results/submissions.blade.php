@@ -5,19 +5,64 @@
         accent="results"
     >
         <x-slot:actions>
+            <a href="{{ route('results.broadsheet') }}" class="btn-outline">Broadsheet</a>
             <a href="{{ route('results.entry') }}" class="btn-outline">Score Entry</a>
         </x-slot:actions>
     </x-page-header>
 
     <div class="card-padded">
-        <div class="flex items-center justify-between">
-            <div class="text-sm font-semibold text-gray-900">Filter by Status</div>
-            <select wire:model.live="statusFilter" class="select w-48">
-                <option value="">All</option>
-                <option value="submitted">Submitted / Pending</option>
-                <option value="approved">Approved</option>
-                <option value="rejected">Rejected</option>
-            </select>
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1">
+                <div>
+                    <label class="text-[10px] font-black uppercase tracking-widest text-slate-400">Status</label>
+                    <select wire:model.live="statusFilter" class="select w-full mt-1">
+                        <option value="">All Statuses</option>
+                        <option value="submitted">Submitted / Pending</option>
+                        <option value="approved">Approved</option>
+                        <option value="rejected">Rejected</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-[10px] font-black uppercase tracking-widest text-slate-400">Class</label>
+                    <select wire:model.live="classFilter" class="select w-full mt-1">
+                        <option value="">All Classes</option>
+                        @foreach($classes as $cls)
+                            <option value="{{ $cls->id }}">{{ $cls->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="text-[10px] font-black uppercase tracking-widest text-slate-400">Session</label>
+                    <select wire:model.live="sessionFilter" class="select w-full mt-1">
+                        <option value="">All Sessions</option>
+                        @foreach($sessions as $sess)
+                            <option value="{{ $sess->name }}">{{ $sess->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="text-[10px] font-black uppercase tracking-widest text-slate-400">Term</label>
+                    <select wire:model.live="termFilter" class="select w-full mt-1">
+                        <option value="">All Terms</option>
+                        <option value="1">Term 1</option>
+                        <option value="2">Term 2</option>
+                        <option value="3">Term 3</option>
+                    </select>
+                </div>
+            </div>
+
+            @if(($pendingCount ?? 0) > 0)
+                <button type="button"
+                    wire:click="approveAllFiltered"
+                    wire:confirm="Approve all {{ $pendingCount }} pending score submission(s) matching the current filter?"
+                    wire:loading.attr="disabled"
+                    class="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition-all whitespace-nowrap">
+                    <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                    Approve All Pending ({{ $pendingCount }})
+                </button>
+            @endif
         </div>
     </div>
 
@@ -121,7 +166,7 @@
 
     $wire.on('reject-modal', (event) => {
         const payload = Array.isArray(event) ? event[0] : event;
-        const id = payload?.id || payload;
+        const id = (payload && payload.id) ? payload.id : payload;
         const note = prompt('Enter rejection reason (optional):');
         if (note !== null && id) {
             $wire.call('reject', id, note);

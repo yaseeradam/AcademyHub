@@ -61,6 +61,11 @@ return [
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 (defined('Pdo\Mysql::ATTR_SSL_CA') ? Pdo\Mysql::ATTR_SSL_CA : (defined('PDO::MYSQL_ATTR_SSL_CA') ? PDO::MYSQL_ATTR_SSL_CA : 1012)) => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
+            'dump' => [
+                'skip_ssl' => env('DB_DUMP_SKIP_SSL', true),
+                'useSingleTransaction' => true,
+                'addExtraOption' => '--no-tablespaces',
+            ],
         ],
 
         'pgsql' => [

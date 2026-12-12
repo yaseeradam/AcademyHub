@@ -16,8 +16,6 @@ var __copyProps = (to, from, except, desc) => {
   return to;
 };
 var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target, mod));
-
-// node_modules/alpinejs/dist/module.cjs.js
 var require_module_cjs = __commonJS({
   "node_modules/alpinejs/dist/module.cjs.js"(exports, module) {
     var __create2 = Object.create;
@@ -3943,8 +3941,6 @@ ${expression ? 'Expression: "' + expression + '"\n\n' : ""}`, el);
     var module_default2 = src_default2;
   }
 });
-
-// node_modules/@alpinejs/collapse/dist/module.cjs.js
 var require_module_cjs2 = __commonJS({
   "node_modules/@alpinejs/collapse/dist/module.cjs.js"(exports, module) {
     var __defProp2 = Object.defineProperty;
@@ -4064,8 +4060,6 @@ var require_module_cjs2 = __commonJS({
     var module_default2 = src_default2;
   }
 });
-
-// node_modules/@alpinejs/focus/dist/module.cjs.js
 var require_module_cjs3 = __commonJS({
   "node_modules/@alpinejs/focus/dist/module.cjs.js"(exports, module) {
     var __create2 = Object.create;
@@ -5678,8 +5672,6 @@ var require_module_cjs3 = __commonJS({
     var module_default2 = src_default2;
   }
 });
-
-// node_modules/@alpinejs/intersect/dist/module.cjs.js
 var require_module_cjs4 = __commonJS({
   "node_modules/@alpinejs/intersect/dist/module.cjs.js"(exports, module) {
     var __defProp2 = Object.defineProperty;
@@ -5760,8 +5752,6 @@ var require_module_cjs4 = __commonJS({
     var module_default2 = src_default2;
   }
 });
-
-// node_modules/@alpinejs/resize/dist/module.cjs.js
 var require_module_cjs5 = __commonJS({
   "node_modules/@alpinejs/resize/dist/module.cjs.js"(exports, module) {
     var __defProp2 = Object.defineProperty;
@@ -5832,8 +5822,6 @@ var require_module_cjs5 = __commonJS({
     var module_default2 = src_default2;
   }
 });
-
-// node_modules/@alpinejs/anchor/dist/module.cjs.js
 var require_module_cjs6 = __commonJS({
   "node_modules/@alpinejs/anchor/dist/module.cjs.js"(exports, module) {
     var __defProp2 = Object.defineProperty;
@@ -7108,8 +7096,6 @@ var require_module_cjs6 = __commonJS({
     var module_default2 = src_default2;
   }
 });
-
-// node_modules/nprogress/nprogress.js
 var require_nprogress = __commonJS({
   "node_modules/nprogress/nprogress.js"(exports, module) {
     (function(root, factory) {
@@ -7304,7 +7290,7 @@ var require_nprogress = __commonJS({
         barCSS.transition = "all " + speed + "ms " + ease;
         return barCSS;
       }
-      var queue = function() {
+      var queue = /* @__PURE__ */ function() {
         var pending = [];
         function next() {
           var fn = pending.shift();
@@ -7318,7 +7304,7 @@ var require_nprogress = __commonJS({
             next();
         };
       }();
-      var css = function() {
+      var css = /* @__PURE__ */ function() {
         var cssPrefixes = ["Webkit", "O", "Moz", "ms"], cssProps = {};
         function camelCase(string) {
           return string.replace(/^-ms-/, "ms-").replace(/-([\da-z])/gi, function(match, letter) {
@@ -7385,8 +7371,6 @@ var require_nprogress = __commonJS({
     });
   }
 });
-
-// node_modules/@alpinejs/morph/dist/module.cjs.js
 var require_module_cjs7 = __commonJS({
   "node_modules/@alpinejs/morph/dist/module.cjs.js"(exports, module) {
     var __defProp2 = Object.defineProperty;
@@ -7798,8 +7782,6 @@ var require_module_cjs7 = __commonJS({
     var module_default2 = src_default2;
   }
 });
-
-// node_modules/@alpinejs/mask/dist/module.cjs.js
 var require_module_cjs8 = __commonJS({
   "node_modules/@alpinejs/mask/dist/module.cjs.js"(exports, module) {
     var __defProp2 = Object.defineProperty;
@@ -7977,8 +7959,6 @@ var require_module_cjs8 = __commonJS({
     var module_default2 = src_default2;
   }
 });
-
-// js/utils.js
 var Bag = class {
   constructor() {
     this.arrays = {};
@@ -8053,7 +8033,7 @@ function dataGet(object, key) {
   if (key === "")
     return object;
   return key.split(".").reduce((carry, i) => {
-    return carry?.[i];
+    return carry == null ? void 0 : carry[i];
   }, object);
 }
 function dataSet(object, key, value) {
@@ -8108,22 +8088,24 @@ function isSynthetic(subject) {
   return Array.isArray(subject) && subject.length === 2 && typeof subject[1] === "object" && Object.keys(subject[1]).includes("s");
 }
 function getCsrfToken() {
+  var _a;
   if (document.querySelector('meta[name="csrf-token"]')) {
     return document.querySelector('meta[name="csrf-token"]').getAttribute("content");
   }
   if (document.querySelector("[data-csrf]")) {
     return document.querySelector("[data-csrf]").getAttribute("data-csrf");
   }
-  if (window.livewireScriptConfig["csrf"] ?? false) {
+  if ((_a = window.livewireScriptConfig["csrf"]) != null ? _a : false) {
     return window.livewireScriptConfig["csrf"];
   }
   throw "Livewire: No CSRF token detected";
 }
 var nonce;
 function getNonce() {
+  var _a;
   if (nonce)
     return nonce;
-  if (window.livewireScriptConfig && (window.livewireScriptConfig["nonce"] ?? false)) {
+  if (window.livewireScriptConfig && ((_a = window.livewireScriptConfig["nonce"]) != null ? _a : false)) {
     nonce = window.livewireScriptConfig["nonce"];
     return nonce;
   }
@@ -8135,7 +8117,8 @@ function getNonce() {
   return null;
 }
 function getUpdateUri() {
-  return document.querySelector("[data-update-uri]")?.getAttribute("data-update-uri") ?? window.livewireScriptConfig["uri"] ?? null;
+  var _a, _b, _c;
+  return (_c = (_b = (_a = document.querySelector("[data-update-uri]")) == null ? void 0 : _a.getAttribute("data-update-uri")) != null ? _b : window.livewireScriptConfig["uri"]) != null ? _c : null;
 }
 function contentIsFromDump(content) {
   return !!content.match(/<script>Sfdump\(".+"\)<\/script>/);
@@ -8144,8 +8127,6 @@ function splitDumpFromContent(content) {
   let dump = content.match(/.*<script>Sfdump\(".+"\)<\/script>/s);
   return [dump, content.replace(dump, "")];
 }
-
-// js/features/supportFileUploads.js
 var uploadManagers = /* @__PURE__ */ new WeakMap();
 function getUploadManager(component) {
   if (!uploadManagers.has(component)) {
@@ -8403,8 +8384,6 @@ function cancelUpload(component, name, cancelledCallback = () => {
   let uploadManager = getUploadManager(component);
   uploadManager.cancelUpload(name, cancelledCallback);
 }
-
-// js/features/supportEntangle.js
 var import_alpinejs = __toESM(require_module_cjs());
 function generateEntangleFunction(component, cleanup) {
   if (!cleanup)
@@ -8451,8 +8430,6 @@ function generateEntangleFunction(component, cleanup) {
 function cloneIfObject(value) {
   return typeof value === "object" ? JSON.parse(JSON.stringify(value)) : value;
 }
-
-// js/hooks.js
 var listeners = [];
 function on(name, callback) {
   if (!listeners[name])
@@ -8496,8 +8473,6 @@ function runFinishers(finishers, result) {
   }
   return latest;
 }
-
-// js/request/modal.js
 function showHtmlModal(html) {
   let page = document.createElement("html");
   page.innerHTML = html;
@@ -8538,8 +8513,6 @@ function cleanupModal(modal) {
   modal.outerHTML = "";
   document.body.style.overflow = "visible";
 }
-
-// js/request/pool.js
 var RequestPool = class {
   constructor() {
     this.commits = /* @__PURE__ */ new Set();
@@ -8587,8 +8560,6 @@ var RequestPool = class {
     return [commitPayloads, succeed, fail];
   }
 };
-
-// js/request/commit.js
 var import_alpinejs2 = __toESM(require_module_cjs());
 var Commit = class {
   constructor(component) {
@@ -8678,8 +8649,6 @@ var Commit = class {
     return [payload, handleResponse, handleFailure];
   }
 };
-
-// js/request/bus.js
 var CommitBus = class {
   constructor() {
     this.commits = /* @__PURE__ */ new Set();
@@ -8765,8 +8734,6 @@ function bufferPoolingForFiveMs(commit, callback) {
     buffersByCommit.delete(commit);
   }, 5));
 }
-
-// js/request/index.js
 var commitBus = new CommitBus();
 async function requestCommit(component) {
   let commit = commitBus.add(component);
@@ -8873,8 +8840,6 @@ function showFailureModal(content) {
   let html = content;
   showHtmlModal(html);
 }
-
-// js/$wire.js
 var import_alpinejs3 = __toESM(require_module_cjs());
 var properties = {};
 var fallback;
@@ -9052,8 +9017,6 @@ wireFallback((component) => (property) => async (...params) => {
   }
   return await requestCall(component, property, params);
 });
-
-// js/component.js
 var Component = class {
   constructor(el) {
     if (el.__livewire)
@@ -9178,8 +9141,6 @@ var Component = class {
     }
   }
 };
-
-// js/store.js
 var components = {};
 function initComponent(el) {
   let component = new Component(el);
@@ -9233,8 +9194,6 @@ function first() {
 function all() {
   return Object.values(components);
 }
-
-// js/events.js
 function dispatch2(component, name, params) {
   dispatchEvent(component.el, name, params);
 }
@@ -9274,8 +9233,6 @@ function dispatchEvent(target, name, params, bubbles = true) {
   e.__livewire = { name, params, receivedBy: [] };
   target.dispatchEvent(e);
 }
-
-// js/directives.js
 var customDirectiveNames = /* @__PURE__ */ new Set();
 function matchesForLivewireDirective(attributeName) {
   return attributeName.match(new RegExp("wire:"));
@@ -9442,12 +9399,8 @@ var Directive = class {
     };
   }
 };
-
-// js/lifecycle.js
 var import_collapse = __toESM(require_module_cjs2());
 var import_focus = __toESM(require_module_cjs3());
-
-// node_modules/@alpinejs/persist/dist/module.esm.js
 function src_default(Alpine24) {
   let persist = () => {
     let alias;
@@ -9508,13 +9461,9 @@ function storageSet(key, value, storage) {
   storage.setItem(key, JSON.stringify(value));
 }
 var module_default = src_default;
-
-// js/lifecycle.js
 var import_intersect = __toESM(require_module_cjs4());
 var import_resize = __toESM(require_module_cjs5());
 var import_anchor = __toESM(require_module_cjs6());
-
-// js/plugins/navigate/history.js
 var Snapshot = class {
   constructor(url, html) {
     this.url = url;
@@ -9600,8 +9549,9 @@ function replaceUrl(url, html) {
   updateUrl("replaceState", url, html);
 }
 function updateUrl(method, url, html) {
+  var _a;
   let key = url.toString() + "-" + Math.random();
-  method === "pushState" ? snapshotCache.push(key, new Snapshot(url, html)) : snapshotCache.replace(key = snapshotCache.currentKey ?? key, new Snapshot(url, html));
+  method === "pushState" ? snapshotCache.push(key, new Snapshot(url, html)) : snapshotCache.replace(key = (_a = snapshotCache.currentKey) != null ? _a : key, new Snapshot(url, html));
   let state = history.state || {};
   if (!state.alpine)
     state.alpine = {};
@@ -9618,8 +9568,6 @@ function updateUrl(method, url, html) {
     console.error(error2);
   }
 }
-
-// js/plugins/navigate/links.js
 function whenThisLinkIsPressed(el, callback) {
   let isProgrammaticClick = (e) => !e.isTrusted;
   let isNotPlainLeftClick = (e) => e.which > 1 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey;
@@ -9677,8 +9625,6 @@ function createUrlObjectFromString(urlString) {
 function getUriStringFromUrlObject(urlObject) {
   return urlObject.pathname + urlObject.search + urlObject.hash;
 }
-
-// js/plugins/navigate/fetch.js
 function fetchHtml(destination, callback) {
   let uri = getUriStringFromUrlObject(destination);
   performFetch(uri, (html, finalDestination, status) => {
@@ -9710,8 +9656,6 @@ function performFetch(uri, callback) {
     callback(html, finalDestination, status);
   });
 }
-
-// js/plugins/navigate/prefetch.js
 var prefetches = {};
 var cacheDuration = 3e4;
 function prefetchHtml(destination, callback) {
@@ -9749,8 +9693,6 @@ function getPretchedHtmlOr(destination, receive, ifNoPrefetchExists) {
     };
   }
 }
-
-// js/plugins/navigate/teleport.js
 var import_alpinejs4 = __toESM(require_module_cjs());
 function packUpPersistedTeleports(persistedEl) {
   import_alpinejs4.default.mutateDom(() => {
@@ -9773,8 +9715,6 @@ function unPackPersistedTeleports(persistedEl) {
 function isTeleportTarget(el) {
   return el.hasAttribute("data-teleport-target");
 }
-
-// js/plugins/navigate/scroll.js
 function storeScrollInformationInHtmlBeforeNavigatingAway() {
   document.body.setAttribute("data-scroll-x", document.body.scrollLeft);
   document.body.setAttribute("data-scroll-y", document.body.scrollTop);
@@ -9804,8 +9744,6 @@ function restoreScrollPositionOrScrollToTop() {
     });
   });
 }
-
-// js/plugins/navigate/persist.js
 var import_alpinejs5 = __toESM(require_module_cjs());
 var els = {};
 function storePersistantElementsForLater(callback) {
@@ -9841,8 +9779,6 @@ function putPersistantElementsBack(callback) {
 function isPersistedElement(el) {
   return el.hasAttribute("x-persist");
 }
-
-// js/plugins/navigate/bar.js
 var import_nprogress = __toESM(require_nprogress());
 import_nprogress.default.configure({
   minimum: 0.1,
@@ -9949,8 +9885,6 @@ function injectStyles() {
     style.nonce = nonce2;
   document.head.appendChild(style);
 }
-
-// js/plugins/navigate/popover.js
 function packUpPersistedPopovers(persistedEl) {
   if (!isPopoverSupported())
     return;
@@ -9994,8 +9928,6 @@ function unPackPersistedPopovers(persistedEl) {
 function isPopoverSupported() {
   return typeof document.createElement("div").showPopover === "function";
 }
-
-// js/plugins/navigate/page.js
 var oldBodyScriptTagHashes = [];
 var attributesExemptFromScriptTagHashing = [
   "data-csrf",
@@ -10144,8 +10076,6 @@ function ignoreAttributes(subject, attributesToRemove) {
   result = result.replaceAll(" ", "");
   return result.trim();
 }
-
-// js/plugins/navigate/index.js
 var enablePersist = true;
 var showProgressBar = true;
 var restoreScroll = true;
@@ -10337,8 +10267,6 @@ function cleanupAlpineElementsOnThePageThatArentInsideAPersistedElement() {
   };
   Alpine.destroyTree(document.body, walker);
 }
-
-// js/plugins/history/index.js
 function history2(Alpine24) {
   Alpine24.magic("queryString", (el, { interceptor }) => {
     let alias;
@@ -10549,8 +10477,6 @@ function fromQueryString(search, queryKey) {
   });
   return data;
 }
-
-// js/lifecycle.js
 var import_morph = __toESM(require_module_cjs7());
 var import_mask = __toESM(require_module_cjs8());
 var import_alpinejs6 = __toESM(require_module_cjs());
@@ -10631,11 +10557,7 @@ function ensureLivewireScriptIsntMisplaced() {
     console.warn("Livewire: missing closing tags found. Ensure your template elements contain matching closing tags.", livewireEl);
   }
 }
-
-// js/index.js
 var import_alpinejs22 = __toESM(require_module_cjs());
-
-// js/features/supportListeners.js
 on("effect", ({ component, effects }) => {
   registerListeners(component, effects.listeners || []);
 });
@@ -10659,8 +10581,6 @@ function registerListeners(component, listeners2) {
     });
   });
 }
-
-// js/features/supportScriptsAndAssets.js
 var import_alpinejs7 = __toESM(require_module_cjs());
 var executedScripts = /* @__PURE__ */ new WeakMap();
 var executedAssets = /* @__PURE__ */ new Set();
@@ -10760,8 +10680,6 @@ function cloneScriptTag2(el) {
   }
   return script;
 }
-
-// js/features/supportJsEvaluation.js
 var import_alpinejs8 = __toESM(require_module_cjs());
 import_alpinejs8.default.magic("js", (el) => {
   let component = closestComponent(el);
@@ -10784,8 +10702,6 @@ on("effect", ({ component, effects }) => {
     });
   }
 });
-
-// js/morph.js
 var import_alpinejs9 = __toESM(require_module_cjs());
 function morph2(component, el, html) {
   let wrapperTag = el.parentElement ? el.parentElement.tagName.toLowerCase() : "div";
@@ -10880,8 +10796,6 @@ function isntElement(el) {
 function isComponentRootEl(el) {
   return el.hasAttribute("wire:id");
 }
-
-// js/features/supportMorphDom.js
 on("effect", ({ component, effects }) => {
   let html = effects.html;
   if (!html)
@@ -10892,8 +10806,6 @@ on("effect", ({ component, effects }) => {
     });
   });
 });
-
-// js/features/supportDispatches.js
 on("effect", ({ component, effects }) => {
   queueMicrotask(() => {
     queueMicrotask(() => {
@@ -10913,8 +10825,6 @@ function dispatchEvents(component, dispatches) {
       dispatch2(component, name, params);
   });
 }
-
-// js/features/supportDisablingFormsDuringRequest.js
 var import_alpinejs10 = __toESM(require_module_cjs());
 var cleanups = new Bag();
 on("directive.init", ({ el, directive: directive2, cleanup, component }) => setTimeout(() => {
@@ -10975,8 +10885,6 @@ function markReadOnly(el) {
   el.readOnly = true;
   return undo;
 }
-
-// js/features/supportPropsAndModelables.js
 on("commit.pooling", ({ commits }) => {
   commits.forEach((commit) => {
     let component = commit.component;
@@ -11047,8 +10955,6 @@ function getDeepChildren(component, callback) {
     getDeepChildren(child, callback);
   });
 }
-
-// js/features/supportFileDownloads.js
 on("commit", ({ succeed }) => {
   succeed(({ effects }) => {
     let download = effects.download;
@@ -11083,8 +10989,6 @@ function base64toBlob(b64Data, contentType = "", sliceSize = 512) {
   }
   return new Blob(byteArrays, { type: contentType });
 }
-
-// js/features/supportLazyLoading.js
 var componentsThatWantToBeBundled = /* @__PURE__ */ new WeakSet();
 var componentsThatAreLazy = /* @__PURE__ */ new WeakSet();
 on("component.init", ({ component }) => {
@@ -11109,8 +11013,6 @@ on("commit.pooling", ({ commits }) => {
     componentsThatAreLazy.delete(commit.component);
   });
 });
-
-// js/features/supportQueryString.js
 var import_alpinejs11 = __toESM(require_module_cjs());
 on("effect", ({ component, effects, cleanup }) => {
   let queryString = effects["url"];
@@ -11161,8 +11063,6 @@ function normalizeQueryStringEntry(key, value) {
     return { ...fullerDefaults, ...value };
   }
 }
-
-// js/features/supportLaravelEcho.js
 on("request", ({ options }) => {
   if (window.Echo) {
     options.headers["X-Socket-ID"] = window.Echo.socketId();
@@ -11220,8 +11120,6 @@ on("effect", ({ component, effects }) => {
     }
   });
 });
-
-// js/features/supportIsolating.js
 var componentsThatAreIsolated = /* @__PURE__ */ new WeakSet();
 on("component.init", ({ component }) => {
   let memo = component.snapshot.memo;
@@ -11236,8 +11134,6 @@ on("commit.pooling", ({ commits }) => {
     commit.isolate = true;
   });
 });
-
-// js/features/supportNavigate.js
 shouldHideProgressBar() && Alpine.navigate.disableProgressBar();
 document.addEventListener("alpine:navigate", (e) => forwardEvent("livewire:navigate", e));
 document.addEventListener("alpine:navigating", (e) => forwardEvent("livewire:navigating", e));
@@ -11264,8 +11160,6 @@ function shouldHideProgressBar() {
     return true;
   return false;
 }
-
-// js/features/supportRedirects.js
 on("effect", ({ effects }) => {
   if (!effects["redirect"])
     return;
@@ -11274,8 +11168,6 @@ on("effect", ({ effects }) => {
     window.location.href = url;
   });
 });
-
-// js/directives/wire-transition.js
 var import_alpinejs12 = __toESM(require_module_cjs());
 on("morph.added", ({ el }) => {
   el.__addedByMorph = true;
@@ -11313,8 +11205,6 @@ directive("transition", ({ el, directive: directive2, component, cleanup }) => {
   }));
   cleanup(() => cleanups2.forEach((i) => i()));
 });
-
-// js/debounce.js
 var callbacksByComponent = new WeakBag();
 function callAndClearComponentDebounces(component, callback) {
   callbacksByComponent.each(component, (callbackRegister) => {
@@ -11324,8 +11214,6 @@ function callAndClearComponentDebounces(component, callback) {
   });
   callback();
 }
-
-// js/directives/wire-wildcard.js
 var import_alpinejs13 = __toESM(require_module_cjs());
 on("directive.init", ({ el, directive: directive2, cleanup, component }) => {
   if (["snapshot", "effects", "model", "init", "loading", "poll", "ignore", "id", "data", "key", "target", "dirty"].includes(directive2.value))
@@ -11356,8 +11244,6 @@ on("directive.init", ({ el, directive: directive2, cleanup, component }) => {
   });
   cleanup(cleanupBinding);
 });
-
-// js/directives/wire-navigate.js
 var import_alpinejs14 = __toESM(require_module_cjs());
 import_alpinejs14.default.addInitSelector(() => `[wire\\:navigate]`);
 import_alpinejs14.default.addInitSelector(() => `[wire\\:navigate\\.hover]`);
@@ -11382,8 +11268,6 @@ document.addEventListener("alpine:navigating", () => {
     component.inscribeSnapshotAndEffectsOnElement();
   });
 });
-
-// js/directives/wire-confirm.js
 directive("confirm", ({ el, directive: directive2 }) => {
   let message = directive2.expression;
   let shouldPrompt = directive2.modifiers.includes("prompt");
@@ -11411,8 +11295,6 @@ directive("confirm", ({ el, directive: directive2 }) => {
     }
   };
 });
-
-// js/directives/wire-current.js
 var import_alpinejs15 = __toESM(require_module_cjs());
 import_alpinejs15.default.addInitSelector(() => `[wire\\:current]`);
 var onPageChanges = /* @__PURE__ */ new Map();
@@ -11464,8 +11346,6 @@ function pathMatches(hrefUrl, actualUrl, options) {
   }
   return true;
 }
-
-// js/directives/shared.js
 function toggleBooleanStateDirective(el, directive2, isTruthy, cachedDisplay = null) {
   isTruthy = directive2.modifiers.includes("remove") ? !isTruthy : isTruthy;
   if (directive2.modifiers.includes("class")) {
@@ -11482,14 +11362,12 @@ function toggleBooleanStateDirective(el, directive2, isTruthy, cachedDisplay = n
       el.removeAttribute(directive2.expression);
     }
   } else {
-    let cache = cachedDisplay ?? window.getComputedStyle(el, null).getPropertyValue("display");
+    let cache = cachedDisplay != null ? cachedDisplay : window.getComputedStyle(el, null).getPropertyValue("display");
     let display = ["inline", "block", "table", "flex", "grid", "inline-flex"].filter((i) => directive2.modifiers.includes(i))[0] || "inline-block";
     display = directive2.modifiers.includes("remove") && !isTruthy ? cache : display;
     el.style.display = isTruthy ? display : "none";
   }
 }
-
-// js/directives/wire-offline.js
 var offlineHandlers = /* @__PURE__ */ new Set();
 var onlineHandlers = /* @__PURE__ */ new Set();
 window.addEventListener("offline", () => offlineHandlers.forEach((i) => i()));
@@ -11504,8 +11382,6 @@ directive("offline", ({ el, directive: directive2, cleanup }) => {
     onlineHandlers.delete(setOnline);
   });
 });
-
-// js/directives/wire-loading.js
 directive("loading", ({ el, directive: directive2, component, cleanup }) => {
   let { targets, inverted } = getTargets(el);
   let [delay, abortDelay] = applyDelay(directive2);
@@ -11647,8 +11523,6 @@ function getTargets(el) {
 function quickHash(subject) {
   return btoa(encodeURIComponent(subject));
 }
-
-// js/directives/wire-stream.js
 directive("stream", ({ el, directive: directive2, cleanup }) => {
   let { expression, modifiers } = directive2;
   let off = on("stream", ({ name, content, replace: replace2 }) => {
@@ -11711,8 +11585,6 @@ function extractStreamObjects(raw) {
   let remaining = raw.replace(regex, "");
   return [parsed, remaining];
 }
-
-// js/directives/wire-replace.js
 directive("replace", ({ el, directive: directive2 }) => {
   if (directive2.modifiers.includes("self")) {
     el.__livewire_replace_self = true;
@@ -11720,8 +11592,6 @@ directive("replace", ({ el, directive: directive2 }) => {
     el.__livewire_replace = true;
   }
 });
-
-// js/directives/wire-ignore.js
 directive("ignore", ({ el, directive: directive2 }) => {
   if (directive2.modifiers.includes("self")) {
     el.__livewire_ignore_self = true;
@@ -11731,16 +11601,12 @@ directive("ignore", ({ el, directive: directive2 }) => {
     el.__livewire_ignore = true;
   }
 });
-
-// js/directives/wire-cloak.js
 var import_alpinejs16 = __toESM(require_module_cjs());
 import_alpinejs16.default.interceptInit((el) => {
   if (el.hasAttribute("wire:cloak")) {
     import_alpinejs16.default.mutateDom(() => el.removeAttribute("wire:cloak"));
   }
 });
-
-// js/directives/wire-dirty.js
 var refreshDirtyStatesByComponent = new WeakBag();
 on("commit", ({ component, respond }) => {
   respond(() => {
@@ -11787,8 +11653,6 @@ function dirtyTargets(el) {
   }
   return targets;
 }
-
-// js/directives/wire-model.js
 var import_alpinejs17 = __toESM(require_module_cjs());
 directive("model", ({ el, directive: directive2, component, cleanup }) => {
   let { expression, modifiers } = directive2;
@@ -11861,15 +11725,12 @@ function debounce(func, wait) {
     timeout = setTimeout(later, wait);
   };
 }
-
-// js/directives/wire-init.js
 var import_alpinejs18 = __toESM(require_module_cjs());
 directive("init", ({ el, directive: directive2 }) => {
-  let fullMethod = directive2.expression ?? "$refresh";
+  var _a;
+  let fullMethod = (_a = directive2.expression) != null ? _a : "$refresh";
   import_alpinejs18.default.evaluate(el, `$wire.${fullMethod}`);
 });
-
-// js/directives/wire-poll.js
 var import_alpinejs19 = __toESM(require_module_cjs());
 directive("poll", ({ el, directive: directive2 }) => {
   let interval = extractDurationFrom(directive2.modifiers, 2e3);
@@ -11971,8 +11832,6 @@ function extractDurationFrom(modifiers, defaultDuration) {
   }
   return durationInMilliSeconds || defaultDuration;
 }
-
-// js/directives/wire-show.js
 var import_alpinejs20 = __toESM(require_module_cjs());
 import_alpinejs20.default.interceptInit((el) => {
   for (let i = 0; i < el.attributes.length; i++) {
@@ -11988,8 +11847,6 @@ import_alpinejs20.default.interceptInit((el) => {
     }
   }
 });
-
-// js/directives/wire-text.js
 var import_alpinejs21 = __toESM(require_module_cjs());
 import_alpinejs21.default.interceptInit((el) => {
   for (let i = 0; i < el.attributes.length; i++) {
@@ -12005,8 +11862,6 @@ import_alpinejs21.default.interceptInit((el) => {
     }
   }
 });
-
-// js/index.js
 var Livewire2 = {
   directive,
   dispatchTo,
@@ -12062,4 +11917,3 @@ focus-trap/dist/focus-trap.js:
   *)
   (*! regenerator-runtime -- Copyright (c) 2014-present, Facebook, Inc. -- license (MIT): https://github.com/babel/babel/blob/main/packages/babel-helpers/LICENSE *)
 */
-//# sourceMappingURL=livewire.esm.js.map

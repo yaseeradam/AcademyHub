@@ -285,6 +285,11 @@
       <div class="card-footer">
         Don't have an account? <a href="#" id="contact-link" style="color:#E78B2C">Contact your administrator</a>
       </div>
+      @if(!app()->bound('currentTenant'))
+      <div style="text-align:center; margin-top:10px; font-size:12.5px; color:#64748b;">
+        Setting up a new school? <a href="{{ route('schools.register') }}" style="color:#6366f1; font-weight:700; text-decoration:none;">Register Your School (14-Day Free Trial) &rarr;</a>
+      </div>
+      @endif
       <div class="card-divider" id="card-divider" style="background:#E78B2C"></div>
       <div class="card-tagline" id="card-tagline">Lead with vision, manage with purpose.</div>
       <div class="card-copyright">&copy; {{ date('Y') }} {{ config('academyhub.school_name', config('app.name', 'AcademyHub')) }}. All rights reserved.</div>

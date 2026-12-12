@@ -2,6 +2,9 @@ import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
 
 export default defineConfig({
+    build: {
+        target: 'es2018',
+    },
     plugins: [
         laravel({
             input: [

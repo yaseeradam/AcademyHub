@@ -53,14 +53,6 @@ class UtilityController extends Controller
     public function dashboard()
     {
         $user = auth()->user();
-        \Illuminate\Support\Facades\Log::debug('UtilityController: Dashboard hit', [
-            'auth_check' => auth()->check(),
-            'user_id' => $user?->id,
-            'email' => $user?->email,
-            'role' => $user?->role,
-            'tenant_id' => $user?->tenant_id,
-            'resolved_tenant_id' => \App\Support\TenantSettings::tenantId(),
-        ]);
 
         if ($user?->role === 'admin') {
             return view('pages.dashboard');

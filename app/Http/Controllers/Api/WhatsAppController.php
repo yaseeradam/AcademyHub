@@ -476,6 +476,9 @@ class WhatsAppController extends Controller
                 'active_term_name' => \App\Models\AcademicTerm::active() ? \App\Models\AcademicTerm::active()->name : 'First Term',
                 'active_session' => \App\Models\AcademicTerm::activeSessionName() ?: date('Y') . '/' . (date('Y') + 1),
                 'today_date' => today()->format('l, F j, Y'),
+                'school_closed_or_holiday_today' => \App\Support\TenantSettings::isHolidayOrPaused(today()->toDateString(), $tenant?->id),
+                'scheduled_holidays' => \App\Support\TenantSettings::getForTenant('school_holidays', $tenant?->id, []),
+                'next_term_resumption_date' => config('academyhub.rc_next_term_date'),
             ],
             'school' => [
                 'name' => config('academyhub.school_name'),
@@ -1222,6 +1225,26 @@ class WhatsAppController extends Controller
         }
         
         $contextJson = json_encode($context, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if (strlen((string) $contextJson) > 15000 && !empty($context['students']) && is_array($context['students'])) {
+            foreach ($context['students'] as &$stCtx) {
+                if (!empty($stCtx['recent_attendance_history']) && is_array($stCtx['recent_attendance_history'])) {
+                    $stCtx['recent_attendance_history'] = array_slice($stCtx['recent_attendance_history'], 0, 5);
+                }
+                if (!empty($stCtx['recent_scores']) && is_array($stCtx['recent_scores']) && !empty($stCtx['academic_summary']['term'])) {
+                    $latestTermNum = (int) $stCtx['academic_summary']['term'];
+                    $activeSess = $context['academic_system']['active_session'] ?? null;
+                    $filtered = array_values(array_filter($stCtx['recent_scores'], function ($sc) use ($latestTermNum, $activeSess) {
+                        return (int) ($sc['term'] ?? 0) === $latestTermNum
+                            && (!$activeSess || ($sc['session'] ?? '') === $activeSess);
+                    }));
+                    if (!empty($filtered)) {
+                        $stCtx['recent_scores'] = $filtered;
+                    }
+                }
+            }
+            unset($stCtx);
+            $contextJson = json_encode($context, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        }
 
         $history = $request->input('history', []);
         $historyText = "";
@@ -1800,8 +1823,14 @@ class WhatsAppController extends Controller
         $models = array_values(array_filter(array_unique([
             $configured,
             'openai/gpt-oss-120b',
+            'llama-3.3-70b-versatile',
             'llama-3.1-8b-instant',
         ])));
+
+        // qwen/qwen3.8-27b on Groq on_demand has a strict 7,000 ITPM cap; skip directly to larger-context models for big payloads
+        if (strlen($prompt) > 16000) {
+            $models = array_values(array_filter($models, fn (string $m) => !str_contains($m, 'qwen3.8-27b')));
+        }
         $recentHistory = array_slice($history, -6);
 
         $keys = $this->getGroqApiKeys();
@@ -1868,7 +1897,11 @@ class WhatsAppController extends Controller
                     }
 
                     $status = $response->status();
-                    if ($status === 429) {
+                    if ($status === 413) {
+                        // Payload exceeds this model's input token limit (413); break immediately to try next model / Gemini
+                        \Illuminate\Support\Facades\Log::info("WhatsApp AI: Groq model {$chosenModel} returned 413 (payload too large for model ITPM cap), switching model.");
+                        break;
+                    } elseif ($status === 429) {
                         \Illuminate\Support\Facades\Cache::put($cooldownKey, true, now()->addMinutes(5));
                     } elseif (in_array($status, [401, 403], true)) {
                         \Illuminate\Support\Facades\Cache::put($cooldownKey, true, now()->addMinutes(60));
@@ -4002,6 +4035,26 @@ class WhatsAppController extends Controller
         }
 
         $contextJson = json_encode($context, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if (strlen((string) $contextJson) > 15000 && !empty($context['students']) && is_array($context['students'])) {
+            foreach ($context['students'] as &$stCtx) {
+                if (!empty($stCtx['recent_attendance_history']) && is_array($stCtx['recent_attendance_history'])) {
+                    $stCtx['recent_attendance_history'] = array_slice($stCtx['recent_attendance_history'], 0, 5);
+                }
+                if (!empty($stCtx['recent_scores']) && is_array($stCtx['recent_scores']) && !empty($stCtx['academic_summary']['term'])) {
+                    $latestTermNum = (int) $stCtx['academic_summary']['term'];
+                    $activeSess = $context['academic_system']['active_session'] ?? null;
+                    $filtered = array_values(array_filter($stCtx['recent_scores'], function ($sc) use ($latestTermNum, $activeSess) {
+                        return (int) ($sc['term'] ?? 0) === $latestTermNum
+                            && (!$activeSess || ($sc['session'] ?? '') === $activeSess);
+                    }));
+                    if (!empty($filtered)) {
+                        $stCtx['recent_scores'] = $filtered;
+                    }
+                }
+            }
+            unset($stCtx);
+            $contextJson = json_encode($context, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        }
 
         $schoolNameForPrompt = config('academyhub.school_name') ?: 'our school';
         $prompt = "You are a real, warm, attentive school coordinator at {$schoolNameForPrompt} chatting on WhatsApp with a {$roleLabel}.\n" .

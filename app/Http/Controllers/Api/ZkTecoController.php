@@ -23,14 +23,68 @@ use App\Support\TenantSettings;
 class ZkTecoController extends Controller
 {
     /**
+     * Resolve the target tenant for an incoming ZKTeco ADMS request using subdomain context or registered/known device SN.
+     * Also verifies that if a tenant has locked a specific k40_device_sn, spoofed SNs are rejected.
+     */
+    private function resolveDeviceTenant(string $sn): array
+    {
+        $cleanSn = trim($sn);
+        $tenant = (app()->bound('currentTenant') && app('currentTenant')) ? app('currentTenant') : null;
+
+        if (! $tenant && $cleanSn !== '' && $cleanSn !== 'UNKNOWN') {
+            $mappedId = Cache::get("k40_sn_tenant_{$cleanSn}");
+            if ($mappedId) {
+                $tenant = Tenant::find((int) $mappedId);
+            }
+
+            if (! $tenant) {
+                foreach (Tenant::where('status', 'active')->get() as $cand) {
+                    $cfgSn = trim((string) (TenantSettings::getForTenant('k40_device_sn', $cand->id) ?? ($cand->settings['k40_device_sn'] ?? '')));
+                    $lastSn = trim((string) Cache::get("tenant_{$cand->id}_k40_last_sn", ''));
+                    if (($cfgSn !== '' && strcasecmp($cfgSn, $cleanSn) === 0) || ($lastSn !== '' && strcasecmp($lastSn, $cleanSn) === 0)) {
+                        $tenant = $cand;
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Backwards-compatible fallback when a single-school device posts to root IP/domain without subdomain
+        if (! $tenant) {
+            $tenant = Tenant::find(1);
+        }
+
+        $tenantId = $tenant ? (int) $tenant->id : 1;
+
+        // If the tenant explicitly configured an allowed k40_device_sn, reject mismatched/spoofed SNs
+        if ($tenant) {
+            $expectedSn = trim((string) (TenantSettings::getForTenant('k40_device_sn', $tenantId) ?? ($tenant->settings['k40_device_sn'] ?? '')));
+            if ($expectedSn !== '' && strcasecmp($expectedSn, $cleanSn) !== 0) {
+                return [$tenant, $tenantId, false];
+            }
+        }
+
+        if ($cleanSn !== '' && $cleanSn !== 'UNKNOWN' && $tenant) {
+            Cache::put("k40_sn_tenant_{$cleanSn}", $tenantId, now()->addDays(90));
+        }
+
+        return [$tenant, $tenantId, true];
+    }
+
+    /**
      * ADMS Handshake / Heartbeat (GET /api/iclock/cdata)
      * Device pings server to initialize push connection.
      */
     public function handshake(Request $request)
     {
-        $sn = $request->input('SN', $request->query('sn', 'UNKNOWN'));
+        $sn = (string) $request->input('SN', $request->query('sn', 'UNKNOWN'));
 
-        $tenantId = app()->bound('currentTenant') && app('currentTenant') ? app('currentTenant')->id : 1;
+        [$tenant, $tenantId, $snAllowed] = $this->resolveDeviceTenant($sn);
+        if (! $snAllowed) {
+            Log::warning("ZKTeco ADMS handshake rejected: unauthorized SN '{$sn}' for tenant {$tenantId}.");
+            return response("ERROR: Unauthorized device SN\r\n", 403)->header('Content-Type', 'text/plain');
+        }
+
         Cache::put('k40_last_heartbeat', now()->toDateTimeString(), now()->addDays(7));
         Cache::put("tenant_{$tenantId}_k40_last_heartbeat", now()->toDateTimeString(), now()->addDays(7));
         if ($sn && $sn !== 'UNKNOWN') {
@@ -38,14 +92,11 @@ class ZkTecoController extends Controller
             Cache::put("tenant_{$tenantId}_k40_last_sn", $sn, now()->addDays(30));
         }
 
-        Log::info("ZKTeco K40 ADMS Handshake received from SN: {$sn}");
+        Log::info("ZKTeco K40 ADMS Handshake received from SN: {$sn} (tenant {$tenantId})");
 
-        if (app()->bound('currentTenant')) {
-            $tenant = app('currentTenant');
-            if ($tenant && !$tenant->activeMarketplaceComponents()->where('slug', 'k40-biometrics')->exists()) {
-                Log::warning("ZKTeco ADMS handshake rejected: Tenant '{$tenant->name}' has not installed k40-biometrics plugin.");
-                return response("ERROR: Plugin k40-biometrics not installed\r\n", 403)->header('Content-Type', 'text/plain');
-            }
+        if ($tenant && !$tenant->activeMarketplaceComponents()->where('slug', 'k40-biometrics')->exists()) {
+            Log::warning("ZKTeco ADMS handshake rejected: Tenant '{$tenant->name}' has not installed k40-biometrics plugin.");
+            return response("ERROR: Plugin k40-biometrics not installed\r\n", 403)->header('Content-Type', 'text/plain');
         }
 
         // Return device configuration parameters expected by ZKTeco ADMS firmware (TimeZone=1 for Nigeria WAT UTC+1)
@@ -82,8 +133,11 @@ class ZkTecoController extends Controller
      */
     public function getRequest(Request $request)
     {
-        $sn = $request->input('SN', $request->query('sn', $request->query('SN', 'UNKNOWN')));
-        $tenantId = app()->bound('currentTenant') && app('currentTenant') ? app('currentTenant')->id : 1;
+        $sn = (string) $request->input('SN', $request->query('sn', $request->query('SN', 'UNKNOWN')));
+        [, $tenantId, $snAllowed] = $this->resolveDeviceTenant($sn);
+        if (! $snAllowed) {
+            return response("ERROR: Unauthorized device SN", 403)->header('Content-Type', 'text/plain');
+        }
 
         Cache::put('k40_last_heartbeat', now()->toDateTimeString(), now()->addDays(7));
         Cache::put("tenant_{$tenantId}_k40_last_heartbeat", now()->toDateTimeString(), now()->addDays(7));
@@ -120,8 +174,11 @@ class ZkTecoController extends Controller
      */
     public function deviceCmd(Request $request)
     {
-        $sn = $request->input('SN', $request->query('sn', $request->query('SN', 'UNKNOWN')));
-        $tenantId = app()->bound('currentTenant') && app('currentTenant') ? app('currentTenant')->id : 1;
+        $sn = (string) $request->input('SN', $request->query('sn', $request->query('SN', 'UNKNOWN')));
+        [, $tenantId, $snAllowed] = $this->resolveDeviceTenant($sn);
+        if (! $snAllowed) {
+            return response("ERROR: Unauthorized device SN", 403)->header('Content-Type', 'text/plain');
+        }
 
         Cache::put('k40_last_heartbeat', now()->toDateTimeString(), now()->addDays(7));
         Cache::put("tenant_{$tenantId}_k40_last_heartbeat", now()->toDateTimeString(), now()->addDays(7));
@@ -149,16 +206,17 @@ class ZkTecoController extends Controller
             return response("OK", 200)->header('Content-Type', 'text/plain');
         }
 
-        if (app()->bound('currentTenant')) {
-            $tenant = app('currentTenant');
-            if ($tenant && !$tenant->activeMarketplaceComponents()->where('slug', 'k40-biometrics')->exists()) {
-                Log::warning("ZKTeco ADMS punch rejected: Tenant '{$tenant->name}' has not installed k40-biometrics plugin.");
-                return response("ERROR: Plugin k40-biometrics not installed", 403)->header('Content-Type', 'text/plain');
-            }
+        $sn = (string) $request->input('SN', $request->query('sn', $request->query('SN', 'UNKNOWN')));
+        [$tenant, $tenantId, $snAllowed] = $this->resolveDeviceTenant($sn);
+        if (! $snAllowed) {
+            Log::warning("ZKTeco ADMS punch rejected: unauthorized SN '{$sn}' for tenant {$tenantId}.");
+            return response("ERROR: Unauthorized device SN", 403)->header('Content-Type', 'text/plain');
         }
 
-        $sn = $request->input('SN', $request->query('sn', $request->query('SN', 'UNKNOWN')));
-        $tenantId = app()->bound('currentTenant') && app('currentTenant') ? app('currentTenant')->id : 1;
+        if ($tenant && !$tenant->activeMarketplaceComponents()->where('slug', 'k40-biometrics')->exists()) {
+            Log::warning("ZKTeco ADMS punch rejected: Tenant '{$tenant->name}' has not installed k40-biometrics plugin.");
+            return response("ERROR: Plugin k40-biometrics not installed", 403)->header('Content-Type', 'text/plain');
+        }
         Cache::put('k40_last_heartbeat', now()->toDateTimeString(), now()->addDays(7));
         Cache::put("tenant_{$tenantId}_k40_last_heartbeat", now()->toDateTimeString(), now()->addDays(7));
         if ($sn && $sn !== 'UNKNOWN') {

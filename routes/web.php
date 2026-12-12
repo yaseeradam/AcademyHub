@@ -105,6 +105,13 @@ Route::get('/results/verify/{admission}', [\App\Http\Controllers\ResultVerificat
     ->where('admission', '.*');
 
 Route::middleware('guest')->group(function () {
+    Route::get('/register-school', [\App\Http\Controllers\SchoolRegistrationController::class, 'create'])
+        ->middleware('throttle:auth_views')
+        ->name('schools.register');
+    Route::post('/register-school', [\App\Http\Controllers\SchoolRegistrationController::class, 'store'])
+        ->middleware('throttle:5,1')
+        ->name('schools.register.store');
+
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])
         ->middleware('throttle:auth_views')
         ->name('login');
@@ -403,6 +410,12 @@ Route::middleware(['auth', 'active'])->group(function () {
                 ->name('settings.debug');
         }
         Route::get('/results/broadsheet', ResultsBroadsheet::class)->middleware('permission:results.broadsheet')->name('results.broadsheet');
+        Route::get('/results/broadsheet/download-cards', [BulkReportCardsController::class, 'generate'])
+            ->middleware('permission:results.broadsheet')
+            ->name('results.broadsheet.download-cards');
+        Route::get('/results/broadsheet/download-booklets', [BulkReportCardsController::class, 'generateBooklets'])
+            ->middleware('permission:results.broadsheet')
+            ->name('results.broadsheet.download-booklets');
         Route::get('/results/submissions', ResultsSubmissions::class)->middleware('role:admin')->name('results.submissions');
 
         Route::get('/curriculum/topics', \App\Livewire\Curriculum\TopicsManager::class)->name('curriculum.topics');

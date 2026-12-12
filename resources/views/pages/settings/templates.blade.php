@@ -610,10 +610,10 @@
                     {{-- Hidden Form Inputs Synced to Alpine State --}}
                     <template x-for="stageKey in ['early_years', 'primary', 'secondary']" :key="'sync-' + stageKey">
                         <div>
-                            <template x-for="(trait, idx) in (profiles[stageKey]?.affective || [])" :key="stageKey + '-aff-' + idx">
+                            <template x-for="(trait, idx) in ((profiles[stageKey] && profiles[stageKey].affective) || [])" :key="stageKey + '-aff-' + idx">
                                 <input type="hidden" :name="'rc_psychomotor_profiles[' + stageKey + '][affective][]'" :value="trait">
                             </template>
-                            <template x-for="(trait, idx) in (profiles[stageKey]?.psychomotor || [])" :key="stageKey + '-psy-' + idx">
+                            <template x-for="(trait, idx) in ((profiles[stageKey] && profiles[stageKey].psychomotor) || [])" :key="stageKey + '-psy-' + idx">
                                 <input type="hidden" :name="'rc_psychomotor_profiles[' + stageKey + '][psychomotor][]'" :value="trait">
                             </template>
                         </div>
@@ -638,7 +638,7 @@
                             </div>
 
                             <div class="space-y-1.5">
-                                <template x-for="(trait, idx) in (profiles[psychomotorTab]?.affective || [])" :key="psychomotorTab + '-aff-list-' + idx">
+                                <template x-for="(trait, idx) in ((profiles[psychomotorTab] && profiles[psychomotorTab].affective) || [])" :key="psychomotorTab + '-aff-list-' + idx">
                                     <div class="flex items-center justify-between p-2 bg-white rounded-lg border border-purple-100 shadow-xs text-xs">
                                         <span class="font-bold text-gray-800" x-text="trait"></span>
                                         <button type="button" @click="removeTrait(psychomotorTab, 'affective', idx)"
@@ -670,7 +670,7 @@
                             </div>
 
                             <div class="space-y-1.5">
-                                <template x-for="(trait, idx) in (profiles[psychomotorTab]?.psychomotor || [])" :key="psychomotorTab + '-psy-list-' + idx">
+                                <template x-for="(trait, idx) in ((profiles[psychomotorTab] && profiles[psychomotorTab].psychomotor) || [])" :key="psychomotorTab + '-psy-list-' + idx">
                                     <div class="flex items-center justify-between p-2 bg-white rounded-lg border border-indigo-100 shadow-xs text-xs">
                                         <span class="font-bold text-gray-800" x-text="trait"></span>
                                         <button type="button" @click="removeTrait(psychomotorTab, 'psychomotor', idx)"

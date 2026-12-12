@@ -109,7 +109,7 @@ window.showProgressNotification = function(message, progress = 0) {
     return {
         id,
         updateProgress: (newProgress) => {
-            const bar = notification?.querySelector('.bg-white');
+            const bar = notification ? notification.querySelector('.bg-white') : null;
             if (bar) bar.style.width = `${newProgress}%`;
             if (newProgress >= 100) {
                 setTimeout(() => closeNotification(id), 1200);
