@@ -1,5 +1,6 @@
 <div class="space-y-6 font-sans">
     @php
+        $currency = config('academyhub.currency_symbol', '₦');
         $metrics = $this->financialMetrics;
         $entries = $this->ledgerEntries;
         $totalVol = $metrics['totalInflow'] + $metrics['totalOutflow'];
@@ -29,11 +30,12 @@
                     Procurement Register
                 </a>
 
-                <button wire:click="exportFinancialStatement" 
+                <button wire:click="exportFinancialStatement" wire:loading.attr="disabled"
                         type="button" 
-                        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 transition-all shadow-md shadow-emerald-500/20 active:scale-95">
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 transition-all shadow-md shadow-emerald-500/20 active:scale-95 disabled:opacity-60">
                     <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                    Export Statement
+                    <span wire:loading.remove wire:target="exportFinancialStatement">Export Statement</span>
+                    <span wire:loading wire:target="exportFinancialStatement">Exporting...</span>
                 </button>
             </div>
         </x-slot>
@@ -113,7 +115,7 @@
                 <div class="min-w-0">
                     <span class="text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-emerald-100/90">Total Inflows (Revenue)</span>
                     <div class="text-2xl sm:text-3xl font-black text-white mt-1.5 tracking-tight truncate">
-                        &#8358;{{ number_format($metrics['totalInflow'], 2) }}
+                        {{ $currency }}{{ number_format($metrics['totalInflow'], 2) }}
                     </div>
                 </div>
                 <div class="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm text-white flex items-center justify-center shrink-0 shadow-sm border border-white/20">
@@ -132,7 +134,7 @@
                 <div class="min-w-0">
                     <span class="text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-rose-100/90">Total Outflows (Spend)</span>
                     <div class="text-2xl sm:text-3xl font-black text-white mt-1.5 tracking-tight truncate">
-                        &#8358;{{ number_format($metrics['totalOutflow'], 2) }}
+                        {{ $currency }}{{ number_format($metrics['totalOutflow'], 2) }}
                     </div>
                 </div>
                 <div class="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm text-white flex items-center justify-center shrink-0 shadow-sm border border-white/20">
@@ -151,7 +153,7 @@
                 <div class="min-w-0">
                     <span class="text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-indigo-100/90">Net Liquidity Position</span>
                     <div class="text-2xl sm:text-3xl font-black text-white mt-1.5 tracking-tight truncate">
-                        {{ $isSurplus ? '+' : '' }}&#8358;{{ number_format($metrics['netPosition'], 2) }}
+                        {{ $isSurplus ? '+' : '-' }}{{ $currency }}{{ number_format(abs($metrics['netPosition']), 2) }}
                     </div>
                 </div>
                 <div class="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm text-white flex items-center justify-center shrink-0 shadow-sm border border-white/20">
@@ -199,7 +201,7 @@
                     <div>
                         <h3 class="text-sm font-black text-slate-900">Cash Flow Equilibrium</h3>
                         <p class="text-xs text-slate-500 mt-0.5">
-                            Total volume: <span class="font-bold text-slate-800">&#8358;{{ number_format($totalVol, 2) }}</span> across {{ number_format($metrics['inflowCount'] + $metrics['outflowCount']) }} transactions
+                            Total volume: <span class="font-bold text-slate-800">{{ $currency }}{{ number_format($totalVol, 2) }}</span> across {{ number_format($metrics['inflowCount'] + $metrics['outflowCount']) }} transactions
                         </p>
                     </div>
                 </div>
@@ -210,13 +212,13 @@
                         <div class="bg-emerald-500 h-full transition-all duration-500" style="width: {{ $inflowPct }}%"></div>
                         <div class="bg-rose-500 h-full transition-all duration-500" style="width: {{ $outflowPct }}%"></div>
                     </div>
-                    <div class="flex items-center justify-between text-xs font-bold">
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
                         <div class="flex items-center gap-1.5 text-emerald-600">
                             <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
-                            <span>Fee Inflows: {{ $inflowPct }}% (&#8358;{{ number_format($metrics['totalInflow'], 2) }})</span>
+                            <span>Fee Inflows: {{ $inflowPct }}% ({{ $currency }}{{ number_format($metrics['totalInflow'], 2) }})</span>
                         </div>
                         <div class="flex items-center gap-1.5 text-rose-600">
-                            <span>Procurement Outflows: {{ $outflowPct }}% (&#8358;{{ number_format($metrics['totalOutflow'], 2) }})</span>
+                            <span>Operating Outflows: {{ $outflowPct }}% ({{ $currency }}{{ number_format($metrics['totalOutflow'], 2) }})</span>
                             <span class="h-2 w-2 rounded-full bg-rose-500"></span>
                         </div>
                     </div>
@@ -262,7 +264,7 @@
                     </div>
                 </div>
                 <span class="text-xs font-black text-emerald-600 font-mono bg-emerald-50 px-2.5 py-1 rounded-lg">
-                    &#8358;{{ number_format($metrics['totalInflow'], 2) }}
+                    {{ $currency }}{{ number_format($metrics['totalInflow'], 2) }}
                 </span>
             </div>
 
@@ -281,7 +283,7 @@
                                 <span class="text-slate-700">{{ $cat ?: 'Tuition Fees' }}</span>
                                 <div class="flex items-center gap-1.5 font-mono">
                                     <span class="text-slate-400 text-[11px]">({{ $pct }}%)</span>
-                                    <span class="font-bold text-slate-900">&#8358;{{ number_format($amount, 2) }}</span>
+                                    <span class="font-bold text-slate-900">{{ $currency }}{{ number_format($amount, 2) }}</span>
                                 </div>
                             </div>
                             <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
@@ -306,7 +308,7 @@
                     </div>
                 </div>
                 <span class="text-xs font-black text-rose-600 font-mono bg-rose-50 px-2.5 py-1 rounded-lg">
-                    &#8358;{{ number_format($metrics['totalOutflow'], 2) }}
+                    {{ $currency }}{{ number_format($metrics['totalOutflow'], 2) }}
                 </span>
             </div>
 
@@ -325,7 +327,7 @@
                                 <span class="text-slate-700">{{ $cat }}</span>
                                 <div class="flex items-center gap-1.5 font-mono">
                                     <span class="text-slate-400 text-[11px]">({{ $pct }}%)</span>
-                                    <span class="font-bold text-slate-900">&#8358;{{ number_format($amount, 2) }}</span>
+                                    <span class="font-bold text-slate-900">{{ $currency }}{{ number_format($amount, 2) }}</span>
                                 </div>
                             </div>
                             <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
@@ -382,8 +384,42 @@
             </div>
         </div>
 
-        {{-- Table Content --}}
-        <div class="overflow-x-auto">
+        {{-- Mobile Cards View (block md:hidden) --}}
+        <div class="block md:hidden divide-y divide-slate-100">
+            @forelse($entries as $entry)
+                @php $isInflow = $entry['type'] === 'inflow'; @endphp
+                <div class="p-4 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-xs font-extrabold text-slate-900 truncate">{{ $entry['title'] }}</div>
+                            <div class="text-[11px] text-slate-400 font-medium truncate">{{ $entry['subtitle'] }}</div>
+                        </div>
+                        <div class="text-right shrink-0 font-mono font-black text-sm {{ $isInflow ? 'text-emerald-600' : 'text-rose-600' }}">
+                            {{ $isInflow ? '+' : '−' }}{{ $currency }}{{ number_format($entry['amount'], 2) }}
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+                        <div class="flex items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black {{ $isInflow ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700' }}">
+                                {{ $isInflow ? 'INFLOW' : 'OUTFLOW' }}
+                            </span>
+                            <span class="text-slate-500 font-semibold">{{ $entry['category'] }}</span>
+                        </div>
+                        <span class="text-slate-400 font-mono">
+                            {{ $entry['date'] ? \Carbon\Carbon::parse($entry['date'])->format('M j, Y') : '—' }}
+                        </span>
+                    </div>
+                </div>
+            @empty
+                <div class="px-5 py-12 text-center text-slate-400">
+                    <div class="text-sm font-bold text-slate-700">No Cash Flow Entries Found</div>
+                    <p class="text-xs text-slate-400 mt-1">Adjust your time horizon or search query above to load transactions.</p>
+                </div>
+            @endforelse
+        </div>
+
+        {{-- Desktop Table Content (hidden md:block) --}}
+        <div class="hidden md:block overflow-x-auto">
             <table class="min-w-full divide-y divide-slate-100">
                 <thead class="bg-slate-50 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
                     <tr>
@@ -403,7 +439,7 @@
                         @endphp
                         <tr class="hover:bg-slate-50/80 transition-colors">
                             <td class="px-5 py-3.5 whitespace-nowrap text-slate-500 font-mono text-[11px]">
-                                {{ $entry['date'] ? \Carbon\Carbon::parse($entry['date'])->format('M j, Y') : '&mdash;' }}
+                                {{ $entry['date'] ? \Carbon\Carbon::parse($entry['date'])->format('M j, Y') : '—' }}
                             </td>
                             <td class="px-5 py-3.5 whitespace-nowrap">
                                 @if($isInflow)
@@ -431,7 +467,7 @@
                                 {{ $entry['payment_method'] }}
                             </td>
                             <td class="px-5 py-3.5 whitespace-nowrap text-right font-mono font-black text-sm {{ $isInflow ? 'text-emerald-600' : 'text-rose-600' }}">
-                                {{ $isInflow ? '+' : '&minus;' }}&#8358;{{ number_format($entry['amount'], 2) }}
+                                {{ $isInflow ? '+' : '−' }}{{ $currency }}{{ number_format($entry['amount'], 2) }}
                             </td>
                             <td class="px-5 py-3.5 whitespace-nowrap text-center">
                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">

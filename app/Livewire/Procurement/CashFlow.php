@@ -96,9 +96,9 @@ class CashFlow extends Component
             $this->endDate = $today->copy()->endOfMonth()->toDateString();
         } elseif ($this->timeframe === 'this_term') {
             $activeTerm = AcademicTerm::active();
-            if ($activeTerm && $activeTerm->start_date && $activeTerm->end_date) {
-                $this->startDate = $activeTerm->start_date->toDateString();
-                $this->endDate = $activeTerm->end_date->toDateString();
+            if ($activeTerm && $activeTerm->starts_on && $activeTerm->ends_on) {
+                $this->startDate = $activeTerm->starts_on->toDateString();
+                $this->endDate = $activeTerm->ends_on->toDateString();
             } else {
                 $this->startDate = $today->copy()->subMonths(3)->startOfMonth()->toDateString();
                 $this->endDate = $today->toDateString();
@@ -158,13 +158,43 @@ class CashFlow extends Component
         $totalOutflow = (float) $outflowQuery->sum('total_amount');
         $outflowCount = $outflowQuery->count();
 
+        // Also include Expense Transactions recorded in Billing
+        $txExpenseQuery = Transaction::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->where('type', 'Expense')
+            ->where(function ($q) {
+                $q->whereNull('is_void')->orWhere('is_void', false);
+            });
+        if ($this->startDate) {
+            $txExpenseQuery->whereDate('date', '>=', $this->startDate);
+        }
+        if ($this->endDate) {
+            $txExpenseQuery->whereDate('date', '<=', $this->endDate);
+        }
+        $totalTxOutflow = (float) $txExpenseQuery->sum('amount_paid');
+        $txOutflowCount = $txExpenseQuery->count();
+
+        $totalOutflow += $totalTxOutflow;
+        $outflowCount += $txOutflowCount;
+
         // Outflows by category
         $outflowsByCategory = (clone $outflowQuery)
             ->selectRaw('COALESCE(category, "General & Miscellaneous") as category_name, SUM(total_amount) as total')
             ->groupBy('category_name')
-            ->orderByDesc('total')
+            ->pluck('total', 'category_name')
+            ->map(fn ($v) => (float) $v)
+            ->toArray();
+
+        $txOutflowsByCat = (clone $txExpenseQuery)
+            ->selectRaw('COALESCE(category, "Operating Expenses") as category_name, SUM(amount_paid) as total')
+            ->groupBy('category_name')
             ->pluck('total', 'category_name')
             ->toArray();
+
+        foreach ($txOutflowsByCat as $cat => $amt) {
+            $outflowsByCategory[$cat] = ($outflowsByCategory[$cat] ?? 0.0) + (float) $amt;
+        }
+        arsort($outflowsByCategory);
 
         // Net Cash Flow calculations
         $netPosition = $totalInflow - $totalOutflow;
@@ -189,7 +219,8 @@ class CashFlow extends Component
         } else {
             $healthStatus = 'Operating Deficit';
             $healthBadge = 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/30';
-            $healthDescription = "Operating deficit of ₦" . number_format(abs($netPosition), 2) . ". Outflows currently exceed incoming fee collections in this period.";
+            $currency = (string) config('academyhub.currency_symbol', '₦');
+            $healthDescription = "Operating deficit of {$currency}" . number_format(abs($netPosition), 2) . ". Outflows currently exceed incoming fee collections in this period.";
         }
 
         return [
@@ -295,6 +326,41 @@ class CashFlow extends Component
                     'amount'         => (float) $out->total_amount,
                     'payment_method' => $out->payment_method ?: 'Bank Transfer',
                     'status'         => ucfirst($out->status ?: 'approved'),
+                ]);
+            }
+
+            $txExpQ = Transaction::withoutGlobalScopes()
+                ->where('tenant_id', $tenantId)
+                ->where('type', 'Expense')
+                ->where(function ($q) {
+                    $q->whereNull('is_void')->orWhere('is_void', false);
+                });
+            if ($this->startDate) {
+                $txExpQ->whereDate('date', '>=', $this->startDate);
+            }
+            if ($this->endDate) {
+                $txExpQ->whereDate('date', '<=', $this->endDate);
+            }
+            if (!empty($this->ledgerSearch)) {
+                $s = '%' . trim($this->ledgerSearch) . '%';
+                $txExpQ->where(function ($q) use ($s) {
+                    $q->where('category', 'like', $s)
+                        ->orWhere('notes', 'like', $s)
+                        ->orWhere('reference', 'like', $s)
+                        ->orWhere('payment_method', 'like', $s);
+                });
+            }
+            foreach ($txExpQ->latest('date')->latest('id')->limit(40)->get() as $txExp) {
+                $entries->push([
+                    'id'             => 'tx-outflow-' . $txExp->id,
+                    'type'           => 'outflow',
+                    'date'           => $txExp->date ?? $txExp->created_at,
+                    'title'          => $txExp->notes ? \Illuminate\Support\Str::limit($txExp->notes, 60) : ($txExp->category . ' Expense'),
+                    'subtitle'       => $txExp->reference ? ('Ref: ' . $txExp->reference) : 'Bursary Expense',
+                    'category'       => $txExp->category ?: 'Operating Expense',
+                    'amount'         => (float) $txExp->amount_paid,
+                    'payment_method' => $txExp->payment_method ?: 'Cash',
+                    'status'         => 'Recorded',
                 ]);
             }
         }
