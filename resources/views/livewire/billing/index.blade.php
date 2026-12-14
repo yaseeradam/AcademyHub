@@ -403,9 +403,9 @@
                                     <div class="relative">
                                         <select wire:model.live="term" class="w-full appearance-none text-sm rounded-xl border border-slate-300 bg-white text-slate-900 px-3 py-2.5 pr-9 shadow-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-300 transition-all cursor-pointer">
                                             <option value="">Full Year / General</option>
-                                            <option value="1">Term 1 (First Term)</option>
-                                            <option value="2">Term 2 (Second Term)</option>
-                                            <option value="3">Term 3 (Third Term)</option>
+                                            @foreach ($this->termsForSession($session) as $num => $label)
+                                                <option value="{{ $num }}">{{ $label }}</option>
+                                            @endforeach
                                         </select>
                                         <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
                                             <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
@@ -696,9 +696,9 @@
                 <div class="relative">
                     <select wire:model.live="filterTerm" class="select appearance-none text-xs sm:text-sm pr-8 cursor-pointer w-full">
                         <option value="">All Terms</option>
-                        <option value="1">Term 1</option>
-                        <option value="2">Term 2</option>
-                        <option value="3">Term 3</option>
+                        @foreach ($this->termsForSession($filterSession) as $num => $label)
+                            <option value="{{ $num }}">{{ $label }}</option>
+                        @endforeach
                     </select>
                     <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
                         <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
@@ -766,9 +766,9 @@
                         <div class="relative">
                             <select wire:model.live="debtorsTerm" class="select appearance-none text-xs sm:text-sm w-full font-medium pr-8 cursor-pointer">
                                 <option value="">All Terms</option>
-                                <option value="1">Term 1</option>
-                                <option value="2">Term 2</option>
-                                <option value="3">Term 3</option>
+                                @foreach ($this->termsForSession($debtorsSession) as $num => $label)
+                                    <option value="{{ $num }}">{{ $label }}</option>
+                                @endforeach
                             </select>
                             <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
                                 <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
@@ -956,9 +956,9 @@
                         <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Term</label>
                         <div class="relative">
                             <select wire:model.live="registerTerm" class="select appearance-none text-xs sm:text-sm w-full font-medium bg-white pr-8 cursor-pointer">
-                                <option value="1">Term 1 (First Term)</option>
-                                <option value="2">Term 2 (Second Term)</option>
-                                <option value="3">Term 3 (Third Term)</option>
+                                @foreach ($this->termsForSession($registerSession) as $num => $label)
+                                    <option value="{{ $num }}">{{ $label }}</option>
+                                @endforeach
                             </select>
                             <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
                                 <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
@@ -1163,9 +1163,9 @@
                     <div class="relative">
                         <select wire:model.live="feeTerm" class="select appearance-none pr-8 cursor-pointer w-full">
                             <option value="">All Terms</option>
-                            <option value="1">Term 1</option>
-                            <option value="2">Term 2</option>
-                            <option value="3">Term 3</option>
+                            @foreach ($this->termsForSession($feeSession) as $num => $label)
+                                <option value="{{ $num }}">{{ $label }}</option>
+                            @endforeach
                         </select>
                         <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
                             <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
@@ -1244,9 +1244,9 @@
                 <div class="relative">
                     <select wire:model.live="feeFilterTerm" class="select appearance-none pr-8 cursor-pointer w-full">
                         <option value="">All Terms</option>
-                        <option value="1">Term 1</option>
-                        <option value="2">Term 2</option>
-                        <option value="3">Term 3</option>
+                        @foreach ($this->termsForSession($feeFilterSession) as $num => $label)
+                            <option value="{{ $num }}">{{ $label }}</option>
+                        @endforeach
                     </select>
                     <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
                         <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
@@ -1340,9 +1340,9 @@
                                 </select>
                                 <select wire:model.live="discountTerm" class="select w-full text-xs">
                                     <option value="">All Terms</option>
-                                    <option value="1">Term 1</option>
-                                    <option value="2">Term 2</option>
-                                    <option value="3">Term 3</option>
+                                    @foreach ($this->termsForSession($discountSession) as $num => $label)
+                                        <option value="{{ $num }}">{{ $label }}</option>
+                                    @endforeach
                                 </select>
                             </div>
                         </div>

@@ -159,4 +159,84 @@ class AcademicTerm extends Model
 
         return $termDefinitions;
     }
+
+    /**
+     * Return all terms configured in More Features -> Academic Sessions & Terms
+     * for the given session (regardless of whether they are currently active).
+     * Falls back to all configured terms for the tenant, or 1..3 if none exist.
+     *
+     * @return array<int, string>
+     */
+    public static function configuredTermsForSession(?string $sessionName = null): array
+    {
+        $fallback = [
+            1 => 'Term 1 (First Term)',
+            2 => 'Term 2 (Second Term)',
+            3 => 'Term 3 (Third Term)',
+        ];
+
+        $formatLabel = static function (int $num, ?string $name): string {
+            $clean = trim((string) $name);
+            if ($clean === '') {
+                return match ($num) {
+                    1 => 'Term 1 (First Term)',
+                    2 => 'Term 2 (Second Term)',
+                    3 => 'Term 3 (Third Term)',
+                    default => "Term {$num}",
+                };
+            }
+            if (stripos($clean, "Term {$num}") !== false) {
+                return $clean;
+            }
+
+            return "Term {$num} ({$clean})";
+        };
+
+        try {
+            $sessionName = $sessionName ? trim($sessionName) : null;
+            if ($sessionName) {
+                $sessionModel = AcademicSession::query()
+                    ->where('name', $sessionName)
+                    ->first();
+
+                if ($sessionModel) {
+                    $sessionTerms = self::query()
+                        ->where('academic_session_id', $sessionModel->id)
+                        ->orderBy('term_number')
+                        ->get(['term_number', 'name']);
+
+                    if ($sessionTerms->isNotEmpty()) {
+                        $result = [];
+                        foreach ($sessionTerms as $st) {
+                            $num = (int) $st->term_number;
+                            $result[$num] = $formatLabel($num, $st->name);
+                        }
+
+                        return $result;
+                    }
+                }
+            }
+
+            $allTerms = self::query()
+                ->orderBy('term_number')
+                ->get(['term_number', 'name']);
+
+            if ($allTerms->isNotEmpty()) {
+                $result = [];
+                foreach ($allTerms as $st) {
+                    $num = (int) $st->term_number;
+                    if (! isset($result[$num])) {
+                        $result[$num] = $formatLabel($num, $st->name);
+                    }
+                }
+                ksort($result);
+
+                return $result;
+            }
+        } catch (\Throwable) {
+            // fall through to default
+        }
+
+        return $fallback;
+    }
 }

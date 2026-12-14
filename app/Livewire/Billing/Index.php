@@ -5,6 +5,7 @@ namespace App\Livewire\Billing;
 use App\Support\Audit;
 use App\Support\BillingService;
 use App\Models\AcademicSession;
+use App\Models\AcademicTerm;
 use App\Models\FeeStructure;
 use App\Models\Student;
 use App\Models\StudentFeeDiscount;
@@ -671,6 +672,11 @@ class Index extends Component
         }
 
         return $sessions;
+    }
+
+    public function termsForSession(?string $sessionName = null): array
+    {
+        return AcademicTerm::configuredTermsForSession($sessionName);
     }
 
     #[Computed]
