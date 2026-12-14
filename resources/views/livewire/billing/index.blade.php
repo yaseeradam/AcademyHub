@@ -532,16 +532,14 @@
                                 @endif
                             </div>
 
-                            <div class="relative rounded-xl shadow-xs">
-                                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-                                    <span class="text-sm font-bold text-emerald-600 leading-none">₦</span>
-                                </div>
+                            <div class="flex items-center rounded-xl border-2 shadow-xs overflow-hidden bg-slate-50/50 focus-within:bg-white transition-all {{ $errors->has('amountPaid') ? 'border-rose-400 focus-within:border-rose-500 focus-within:ring-2 focus-within:ring-rose-500/20' : 'border-slate-300 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20' }}">
+                                <span class="pl-4 pr-2 text-lg sm:text-xl font-black text-emerald-600 select-none leading-none">{{ config('academyhub.currency_symbol', '₦') }}</span>
                                 <input wire:model.live="amountPaid" 
                                        type="number" 
                                        step="0.01" 
                                        min="0" 
                                        placeholder="0.00" 
-                                       class="w-full pl-8 pr-4 py-3 sm:py-3.5 text-xl sm:text-2xl font-black font-mono tracking-tight text-slate-900 bg-slate-50/50 rounded-xl border-2 {{ $errors->has('amountPaid') ? 'border-rose-400 focus:border-rose-500 focus:ring-rose-500' : 'border-slate-300 focus:border-emerald-500 focus:ring-emerald-500 focus:bg-white' }} transition-all" />
+                                       class="w-full flex-1 bg-transparent pr-4 pl-1 py-3 sm:py-3.5 text-xl sm:text-2xl font-black font-mono tracking-tight text-slate-900 border-0 focus:ring-0 focus:outline-none" />
                             </div>
                             @error('amountPaid') <p class="mt-1 text-xs text-rose-500 font-medium">{{ $message }}</p> @enderror
 
