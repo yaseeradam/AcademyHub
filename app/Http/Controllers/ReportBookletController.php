@@ -93,7 +93,9 @@ class ReportBookletController extends Controller
         $ledgerViewPath = resource_path('views/pdf/partials/book-dossier-ledger.blade.php');
         $coverTimestamp = file_exists($coverViewPath) ? filemtime($coverViewPath) : null;
         $ledgerTimestamp = file_exists($ledgerViewPath) ? filemtime($ledgerViewPath) : null;
-        $viewTimestamp = max((int) $coverTimestamp, (int) $ledgerTimestamp);
+        $dossierServicePath = app_path('Support/StudentDossierService.php');
+        $dossierServiceTimestamp = file_exists($dossierServicePath) ? filemtime($dossierServicePath) : null;
+        $viewTimestamp = max((int) $coverTimestamp, (int) $ledgerTimestamp, (int) $dossierServiceTimestamp);
 
         // Cache Invalidation Check
         $lastScoreAt = \App\Models\Score::where('student_id', $student->id)

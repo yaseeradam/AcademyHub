@@ -50,11 +50,11 @@ class Results extends Component
             $sessions = $sessions->unique()->values();
         }
 
-        // Check publication state for this student's class & section
-        $sectionId = $student->section_id ? (int) $student->section_id : null;
-        $classId   = (int) $student->class_id;
+        // Check publication state for this student's effective class & section
         $term      = (int) $this->selectedTerm;
         $session   = (string) $this->selectedSession;
+        $classId   = Score::effectiveClassIdForStudent($student, $term, $session);
+        $sectionId = ($classId === (int) $student->class_id && $student->section_id) ? (int) $student->section_id : null;
 
         $pubState      = ResultPublication::publishedState($classId, $term, $session, $sectionId);
         $approvedIds   = \App\Models\ScoreSubmission::approvedSubjectIdsForClass($classId, $term, $session, $sectionId);
@@ -88,6 +88,7 @@ class Results extends Component
                 ->all();
 
             $scores = Score::where('student_id', $student->id)
+                ->where('class_id', $classId)
                 ->where('session', $session)
                 ->where('term', $term)
                 ->when(! empty($removedSubjectIds), fn ($q) => $q->whereNotIn('subject_id', $removedSubjectIds))
@@ -114,14 +115,14 @@ class Results extends Component
 
             // Overall position: rank only when full results are published & rc_show_position is enabled
             if ($showPosition && $fullPublished && $scores->isNotEmpty()) {
-                $classSize = Student::where('class_id', $student->class_id)
+                $classSize = Student::where('class_id', $classId)
                     ->when($sectionId, fn ($q) => $q->where('section_id', $sectionId))
                     ->where('status', 'Active')
                     ->count();
 
                 $myTotal = (int) $scores->sum('total');
 
-                $higherCount = Score::where('class_id', $student->class_id)
+                $higherCount = Score::where('class_id', $classId)
                     ->where('session', $session)
                     ->where('term', $term)
                     ->when($sectionId, function ($q) use ($sectionId) {

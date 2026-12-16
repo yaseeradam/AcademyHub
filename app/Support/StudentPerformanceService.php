@@ -59,6 +59,7 @@ class StudentPerformanceService
     public function getOverview(Student $student, int $term, string $session): array
     {
         $scores = Score::where('student_id', $student->id)
+            ->where('class_id', Score::effectiveClassIdForStudent($student, $term, $session))
             ->where('term', $term)
             ->where('session', $session)
             ->get();
@@ -89,6 +90,7 @@ class StudentPerformanceService
                       config('academyhub.results_exam_max', 60);
 
         return Score::where('student_id', $student->id)
+            ->where('class_id', Score::effectiveClassIdForStudent($student, $term, $session))
             ->where('term', $term)
             ->where('session', $session)
             ->with('subject')
@@ -113,6 +115,7 @@ class StudentPerformanceService
     private function getStrengthsAndWeaknesses(Student $student, int $term, string $session): array
     {
         $scores = Score::where('student_id', $student->id)
+            ->where('class_id', Score::effectiveClassIdForStudent($student, $term, $session))
             ->where('term', $term)
             ->where('session', $session)
             ->with('subject')
@@ -160,6 +163,7 @@ class StudentPerformanceService
 
         return collect([1, 2, 3])->map(function ($term) use ($student, $session, $maxPossible) {
             $scores = Score::where('student_id', $student->id)
+                ->where('class_id', Score::effectiveClassIdForStudent($student, (int) $term, $session))
                 ->where('term', $term)
                 ->where('session', $session)
                 ->get();
@@ -192,6 +196,7 @@ class StudentPerformanceService
         $attendanceRate = $total > 0 ? ($present / $total) * 100 : 0;
 
         $scores = Score::where('student_id', $student->id)
+            ->where('class_id', Score::effectiveClassIdForStudent($student, $term, $session))
             ->where('term', $term)
             ->where('session', $session)
             ->get();
@@ -270,6 +275,7 @@ class StudentPerformanceService
     private function getImprovementAreas(Student $student, int $term, string $session): Collection
     {
         $currentScores = Score::where('student_id', $student->id)
+            ->where('class_id', Score::effectiveClassIdForStudent($student, $term, $session))
             ->where('term', $term)
             ->where('session', $session)
             ->with('subject')
@@ -279,6 +285,7 @@ class StudentPerformanceService
         $previousSession = $term > 1 ? $session : $this->getPreviousSession($session);
 
         $previousScores = Score::where('student_id', $student->id)
+            ->where('class_id', Score::effectiveClassIdForStudent($student, $previousTerm, $previousSession))
             ->where('term', $previousTerm)
             ->where('session', $previousSession)
             ->get()
@@ -311,6 +318,7 @@ class StudentPerformanceService
 
         return collect([1, 2, 3])->map(function ($term) use ($student, $session, $maxPossible) {
             $scores = Score::where('student_id', $student->id)
+                ->where('class_id', Score::effectiveClassIdForStudent($student, (int) $term, $session))
                 ->where('term', $term)
                 ->where('session', $session)
                 ->get();

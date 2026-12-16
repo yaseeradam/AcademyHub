@@ -71,12 +71,19 @@ class ReportCardService
             return $this->classScoresCache[$cacheKey];
         }
 
-        return $this->classScoresCache[$cacheKey] = Score::query()
+        $query = Score::query()
             ->where('class_id', $classId)
             ->where('term', $term)
             ->where('session', $session)
-            ->whereIn('subject_id', $subjectIds)
-            ->get(['subject_id', 'student_id', 'total']);
+            ->whereIn('subject_id', $subjectIds);
+
+        if (Score::isActiveOrFutureTerm($term, $session)) {
+            $query->whereIn('student_id', function ($sub) use ($classId) {
+                $sub->select('id')->from('students')->where('class_id', $classId);
+            });
+        }
+
+        return $this->classScoresCache[$cacheKey] = $query->get(['subject_id', 'student_id', 'total']);
     }
 
     /**
@@ -103,20 +110,12 @@ class ReportCardService
         $displayClassId   = (int) $student->class_id;
         $displaySectionId = (int) ($student->section_id ?? 0);
 
-        // Scores are recorded against the class the student was in at the time of
-        // result entry. If the student has since been moved to another class we
-        // must still find those scores and use the original class context for
-        // subjects, class averages and positions.
-        $scoreClassId = Score::query()
-            ->where('student_id', $student->id)
-            ->where('term', $term)
-            ->where('session', $session)
-            ->value('class_id');
-
-        // Use the score-entry class ONLY for internal calculations
-        // (subjects list, class averages, positions). Do NOT change the
-        // display class/section — the student's registered class is always shown.
-        $calcClassId = (int) ($scoreClassId ?: $displayClassId);
+        // Resolve the effective class for this (term, session):
+        // - Active term/session always uses the student's current class so mid-term transfers
+        //   immediately show destination class subjects and ignore stale scores in the old class.
+        // - Historical terms/sessions preserve the class in which the student completed that term.
+        $calcClassId   = Score::effectiveClassIdForStudent($student, $term, $session);
+        $calcSectionId = ($calcClassId === $displayClassId) ? $displaySectionId : 0;
         $student->class_id = $calcClassId;
 
         $subjects = $this->subjectsForStudent($student);
@@ -125,6 +124,7 @@ class ReportCardService
         $scores = Score::query()
             ->with('subject')
             ->where('student_id', $student->id)
+            ->where('class_id', $calcClassId)
             ->where('term', $term)
             ->where('session', $session)
             ->whereIn('subject_id', $candidateSubjectIds)
@@ -169,11 +169,11 @@ class ReportCardService
         // Per-subject class averages and positions
         $allClassScores = $this->getClassScores($student->class_id, $term, $session, $subjectIds);
 
-        // Scope cohort scores to the student's arm/section if assigned
+        // Scope cohort scores to the student's arm/section if assigned within the same class
         $cohortScores = $allClassScores;
-        if ($displaySectionId > 0) {
+        if ($calcSectionId > 0) {
             $sectionStudentIds = Student::where('class_id', $student->class_id)
-                ->where('section_id', $displaySectionId)
+                ->where('section_id', $calcSectionId)
                 ->pluck('id')
                 ->all();
             if (! empty($sectionStudentIds)) {
@@ -232,18 +232,18 @@ class ReportCardService
             subjectIds: $subjectIds,
             term: $term,
             session: $session,
-            sectionId: $displaySectionId > 0 ? $displaySectionId : null
+            sectionId: $calcSectionId > 0 ? $calcSectionId : null
         );
 
         [$timesOpened, $timesPresent, $timesAbsent, $timesLate, $timesExcused] = self::computeTermAttendanceDetailed($student, $term, $session);
 
-        $countCacheKey = $student->class_id . ($displaySectionId > 0 ? "-{$displaySectionId}" : '');
+        $countCacheKey = $student->class_id . ($calcSectionId > 0 ? "-{$calcSectionId}" : '');
         if (isset($this->studentCountCache[$countCacheKey])) {
             $totalStudents = $this->studentCountCache[$countCacheKey];
         } else {
             $totalStudents = Student::query()
                 ->where('class_id', $student->class_id)
-                ->when($displaySectionId > 0, fn ($q) => $q->where('section_id', $displaySectionId))
+                ->when($calcSectionId > 0, fn ($q) => $q->where('section_id', $calcSectionId))
                 ->whereRaw('LOWER(status) = ?', ['active'])
                 ->count();
             $this->studentCountCache[$countCacheKey] = $totalStudents;
@@ -254,13 +254,15 @@ class ReportCardService
             $subjectIds,
             $term,
             $session,
-            $displaySectionId > 0 ? $displaySectionId : null
+            $calcSectionId > 0 ? $calcSectionId : null
         );
 
         // Cumulative annual summary for 1st, 2nd, 3rd term
         $cumulativeSummary = [];
         for ($t = 1; $t <= 3; $t++) {
+            $tClassId = ($t === $term) ? $calcClassId : Score::effectiveClassIdForStudent($student, $t, $session);
             $tScores = Score::where('student_id', $student->id)
+                ->where('class_id', $tClassId)
                 ->where('session', $session)
                 ->where('term', $t)
                 ->get();
@@ -287,6 +289,23 @@ class ReportCardService
 
         $savedPrincipal = trim((string) ($savedRemark?->principal_remark ?? ''));
         $savedTeacher   = trim((string) ($savedRemark?->teacher_remark ?? ''));
+
+        // Refresh auto-generated AI remarks (never touching manual remarks where updated_by != null)
+        // if the student's effective class changed or the cached AI remark cites an outdated average.
+        $isAutoRemark = $savedRemark && $savedRemark->updated_by === null;
+        if ($isAutoRemark) {
+            $remarkClassMismatch = $savedRemark->class_id && (int) $savedRemark->class_id !== $calcClassId;
+            $remarkAvgStale = false;
+            if ($savedPrincipal !== '' && preg_match('/(\d+(?:\.\d+)?)%/', $savedPrincipal, $m)) {
+                if (abs((float) $m[1] - $average) > 1.0) {
+                    $remarkAvgStale = true;
+                }
+            }
+            if ($remarkClassMismatch || $remarkAvgStale) {
+                $savedPrincipal = '';
+                $savedTeacher   = '';
+            }
+        }
 
         $aiPrincipal = null;
         if ($savedPrincipal !== '') {
@@ -332,6 +351,9 @@ class ReportCardService
                 $tenantId = (int) ($student->tenant_id ?? TenantSettings::tenantId() ?? 1);
                 if ($savedRemark) {
                     $updates = [];
+                    if ((int) $savedRemark->class_id !== $calcClassId) {
+                        $updates['class_id'] = $calcClassId;
+                    }
                     if ($savedPrincipal === '' && $principalRemarks !== '') {
                         $updates['principal_remark'] = $principalRemarks;
                     }
@@ -345,7 +367,7 @@ class ReportCardService
                     \App\Models\ReportCardRemark::query()->create([
                         'tenant_id'        => $tenantId,
                         'student_id'       => $student->id,
-                        'class_id'         => $displayClassId ?: $student->class_id,
+                        'class_id'         => $calcClassId ?: ($displayClassId ?: $student->class_id),
                         'term'             => $term,
                         'session'          => $session,
                         'teacher_remark'   => $teacherRemarks,

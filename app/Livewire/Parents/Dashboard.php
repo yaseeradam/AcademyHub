@@ -154,10 +154,13 @@ class Dashboard extends Component
             return ['ca1' => false, 'ca2' => false, 'exam' => false, 'full' => false, 'any' => false];
         }
 
-        $sectionId = $this->selectedChild->section_id ? (int) $this->selectedChild->section_id : null;
+        $classId   = Score::effectiveClassIdForStudent($this->selectedChild, (int) $this->term, (string) $this->session);
+        $sectionId = ($classId === (int) $this->selectedChild->class_id && $this->selectedChild->section_id)
+            ? (int) $this->selectedChild->section_id
+            : null;
 
         return ResultPublication::publishedState(
-            (int) $this->selectedChild->class_id,
+            $classId,
             (int) $this->term,
             (string) $this->session,
             $sectionId
@@ -171,10 +174,13 @@ class Dashboard extends Component
             return [];
         }
 
-        $sectionId = $this->selectedChild->section_id ? (int) $this->selectedChild->section_id : null;
+        $classId   = Score::effectiveClassIdForStudent($this->selectedChild, (int) $this->term, (string) $this->session);
+        $sectionId = ($classId === (int) $this->selectedChild->class_id && $this->selectedChild->section_id)
+            ? (int) $this->selectedChild->section_id
+            : null;
 
         return ScoreSubmission::approvedSubjectIdsForClass(
-            (int) $this->selectedChild->class_id,
+            $classId,
             (int) $this->term,
             (string) $this->session,
             $sectionId
@@ -223,7 +229,10 @@ class Dashboard extends Component
             ->map(fn ($id) => (int) $id)
             ->all();
 
+        $effectiveClassId = Score::effectiveClassIdForStudent($this->selectedChild, $term, $session);
+
         $scores = Score::where('student_id', $this->selectedChild->id)
+            ->where('class_id', $effectiveClassId)
             ->where('term', $term)
             ->where('session', $session)
             ->when(! empty($removedSubjectIds), fn ($q) => $q->whereNotIn('subject_id', $removedSubjectIds))
@@ -310,9 +319,12 @@ class Dashboard extends Component
         $passed   = $isFull ? $scores->whereNotIn('display_grade', ['F', 'E', '-'])->count() : 0;
         $failed   = $isFull ? $scores->whereIn('display_grade', ['F', 'E'])->count() : 0;
 
-        $sectionId = $this->selectedChild->section_id ? (int) $this->selectedChild->section_id : null;
+        $effectiveClassId = Score::effectiveClassIdForStudent($this->selectedChild, (int) $this->term, (string) $this->session);
+        $sectionId = ($effectiveClassId === (int) $this->selectedChild->class_id && $this->selectedChild->section_id)
+            ? (int) $this->selectedChild->section_id
+            : null;
 
-        $classSize = Student::where('class_id', $this->selectedChild->class_id)
+        $classSize = Student::where('class_id', $effectiveClassId)
             ->when($sectionId, fn ($q) => $q->where('section_id', $sectionId))
             ->where('status', 'Active')
             ->count();
@@ -322,7 +334,7 @@ class Dashboard extends Component
         $showPosition = (bool) \App\Support\TenantSettings::get('rc_show_position', true);
         if ($showPosition && $state['full']) {
             $myTotal = (int) $scores->sum('visible_score');
-            $higher = Score::where('class_id', $this->selectedChild->class_id)
+            $higher = Score::where('class_id', $effectiveClassId)
                 ->where('session', $this->session)
                 ->where('term', $this->term)
                 ->when($sectionId, function ($q) use ($sectionId) {
@@ -341,16 +353,22 @@ class Dashboard extends Component
         // Calculate academic trend compared to previous term ONLY when both terms are fully published
         $trend = null;
         if ($state['full'] && $this->term > 1) {
+            $prevTerm = (int) ($this->term - 1);
+            $prevClassId = Score::effectiveClassIdForStudent($this->selectedChild, $prevTerm, (string) $this->session);
+            $prevSectionId = ($prevClassId === (int) $this->selectedChild->class_id && $this->selectedChild->section_id)
+                ? (int) $this->selectedChild->section_id
+                : null;
             $prevPublished = ResultPublication::isPublished(
-                (int) $this->selectedChild->class_id,
-                (int) ($this->term - 1),
+                $prevClassId,
+                $prevTerm,
                 (string) $this->session,
-                $sectionId
+                $prevSectionId
             );
             if ($prevPublished) {
                 $prevScores = Score::where('student_id', $this->selectedChild->id)
+                    ->where('class_id', $prevClassId)
                     ->where('session', $this->session)
-                    ->where('term', $this->term - 1)
+                    ->where('term', $prevTerm)
                     ->get();
                 if ($prevScores->isNotEmpty()) {
                     $prevAvg = round(($prevScores->avg('total') / $maxTotal) * 100, 1);
@@ -1119,7 +1137,10 @@ class Dashboard extends Component
                     ->map(fn ($id) => (int) $id)
                     ->all();
 
+                $childEffClassId = Score::effectiveClassIdForStudent($child, (int) $this->term, (string) $this->session);
+
                 $childScores = Score::where('student_id', $child->id)
+                    ->where('class_id', $childEffClassId)
                     ->where('term', $this->term)
                     ->where('session', $this->session)
                     ->when(! empty($removedIds), fn ($q) => $q->whereNotIn('subject_id', $removedIds))

@@ -35,13 +35,9 @@ class StudentDossierService
         $displayClassId = (int) $student->class_id;
         $displaySectionId = (int) ($student->section_id ?? 0);
 
-        // Historical Class Lookup: Check if student was recorded in an earlier class for this session
-        $scoreClassId = Score::query()
-            ->where('student_id', $student->id)
-            ->where('session', $session)
-            ->value('class_id');
-        $classId = (int) ($scoreClassId ?: $displayClassId);
-        $sectionId = $displaySectionId;
+        // Resolve effective class for this session (current class for active session, historical class for past sessions)
+        $classId = Score::effectiveClassIdForSession($student, $session);
+        $sectionId = ($classId === $displayClassId) ? $displaySectionId : 0;
 
         // Get all subjects configured or scored for this class, respecting student exemptions
         $subjects = SchoolClass::allSubjectsForClass($classId);
@@ -61,10 +57,11 @@ class StudentDossierService
         $studentSec = $student->section_id ? (int) $student->section_id : null;
         $publishedTerms = $onlyPublished ? ResultPublication::publishedTermsForClass($classId, $session, $studentSec) : [1, 2, 3];
 
-        // Fetch all scores for this student across the entire session
+        // Fetch all scores for this student in the resolved class across the entire session
         $studentScores = Score::query()
             ->with('subject')
             ->where('student_id', $student->id)
+            ->where('class_id', $classId)
             ->where('session', $session)
             ->whereIn('subject_id', $subjectIds)
             ->get();
@@ -418,11 +415,19 @@ class StudentDossierService
             return $this->classScoresCache[$cacheKey];
         }
 
-        return $this->classScoresCache[$cacheKey] = Score::query()
+        $query = Score::query()
             ->where('class_id', $classId)
             ->where('session', $session)
-            ->whereIn('subject_id', $subjectIds)
-            ->get(['subject_id', 'student_id', 'term', 'total']);
+            ->whereIn('subject_id', $subjectIds);
+
+        $activeSession = AcademicTerm::activeSessionName() ?? AcademicSession::activeName();
+        if ($activeSession && trim($session) === trim($activeSession)) {
+            $query->whereIn('student_id', function ($sub) use ($classId) {
+                $sub->select('id')->from('students')->where('class_id', $classId);
+            });
+        }
+
+        return $this->classScoresCache[$cacheKey] = $query->get(['subject_id', 'student_id', 'term', 'total']);
     }
 
     protected function getStudentCount(int $classId, ?int $sectionId = null): int

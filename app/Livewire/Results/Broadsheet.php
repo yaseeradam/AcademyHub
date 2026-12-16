@@ -154,6 +154,9 @@ class Broadsheet extends Component
             ->where('class_id', $this->classId)
             ->when($this->term, fn ($q) => $q->where('term', $this->term))
             ->when($this->session, fn ($q) => $q->where('session', $this->session))
+            ->whereIn('student_id', function ($sub) {
+                $sub->select('id')->from('students')->where('class_id', $this->classId);
+            })
             ->distinct()
             ->pluck('subject_id')
             ->map(fn ($id) => (int) $id)

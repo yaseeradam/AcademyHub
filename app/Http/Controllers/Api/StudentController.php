@@ -47,9 +47,10 @@ class StudentController extends Controller
         $term    = (int) $request->query('term', AcademicTerm::activeTermNumber());
         $session = $request->query('session', AcademicTerm::activeSessionName());
 
+        $effectiveClassId = Score::effectiveClassIdForStudent($student, $term, (string) $session);
         $published = true;
         if ($user->role === 'parent' || $user->role === 'student') {
-            $published = \App\Models\ResultPublication::where('class_id', $student->class_id)
+            $published = \App\Models\ResultPublication::where('class_id', $effectiveClassId)
                 ->where('term', $term)
                 ->where('session', $session)
                 ->whereNotNull('published_at')
@@ -57,6 +58,7 @@ class StudentController extends Controller
         }
 
         $scores = $published ? Score::where('student_id', $id)
+            ->where('class_id', $effectiveClassId)
             ->where('term', $term)
             ->where('session', $session)
             ->with('subject:id,name')
@@ -100,9 +102,10 @@ class StudentController extends Controller
         $session = $request->query('session', AcademicTerm::activeSessionName());
 
         // 1. Report card & subjects
+        $effectiveClassId = Score::effectiveClassIdForStudent($student, $term, (string) $session);
         $published = true;
         if ($user->role === 'parent' || $user->role === 'student') {
-            $published = \App\Models\ResultPublication::where('class_id', $student->class_id)
+            $published = \App\Models\ResultPublication::where('class_id', $effectiveClassId)
                 ->where('term', $term)
                 ->where('session', $session)
                 ->whereNotNull('published_at')
@@ -110,6 +113,7 @@ class StudentController extends Controller
         }
 
         $scores = $published ? Score::where('student_id', $id)
+            ->where('class_id', $effectiveClassId)
             ->where('term', $term)
             ->where('session', $session)
             ->with('subject:id,name')

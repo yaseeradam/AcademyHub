@@ -114,7 +114,10 @@ class Dashboard extends Component
                 ->map(fn ($id) => (int) $id)
                 ->all();
 
+            $effectiveClassId = Score::effectiveClassIdForStudent($this->student, (int) $currentTerm, (string) $currentSession);
+
             $scores = Score::where('student_id', $this->student->id)
+                ->where('class_id', $effectiveClassId)
                 ->where('session', $currentSession)
                 ->where('term', $currentTerm)
                 ->when(! empty($removedSubjectIds), fn ($q) => $q->whereNotIn('subject_id', $removedSubjectIds))

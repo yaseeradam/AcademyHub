@@ -280,6 +280,24 @@ class WhatsAppController extends Controller
         $ca2Max  = max(0, (int) config('academyhub.results_ca2_max', 20));
         $examMax = max(0, (int) config('academyhub.results_exam_max', 60));
 
+        // Filter scores so each (term, session) only includes the student's effective class
+        // (preventing stale scores from an earlier class before a mid-term transfer from mixing in).
+        $effectiveClassCache = [];
+        $scores = collect($scores)->filter(function ($s) use ($student, &$effectiveClassCache) {
+            $t = (int) ($s->term ?? 0);
+            $sess = trim((string) ($s->session ?? ''));
+            if ($t <= 0 || $sess === '') {
+                return false;
+            }
+            $k = "{$t}|{$sess}";
+            if (! isset($effectiveClassCache[$k])) {
+                $effectiveClassCache[$k] = \App\Models\Score::effectiveClassIdForStudent($student, $t, $sess);
+            }
+            $rowClassId = (int) ($s->class_id ?: $student->class_id);
+
+            return $rowClassId === $effectiveClassCache[$k];
+        })->values();
+
         // Exclude any subjects the learner is explicitly exempted from
         $removedSubjectIds = $student->subjectOverrides()
             ->wherePivot('action', 'remove')
@@ -908,18 +926,27 @@ class WhatsAppController extends Controller
                 'attendance_today' => $attendance ? $attendance->status : null,
                 'report_card_url' => $reportCardUrl,
                 'published_results' => $publishedResults,
-                'recent_scores' => $student->scores->map(function ($score) {
-                    return [
-                        'subject'     => $score->subject?->name,
-                        'ca1_score'   => (int) $score->ca1,
-                        'ca2_score'   => (int) $score->ca2,
-                        'exam_score'  => (int) $score->exam,
-                        'total_score' => (int) $score->total,
-                        'grade'       => $score->grade ?: 'N/A',
-                        'term'        => $score->term ?? null,
-                        'session'     => $score->session ?? null,
-                    ];
-                })->values()->all(),
+                'recent_scores' => $student->scores
+                    ->filter(function ($score) use ($student) {
+                        $t = (int) ($score->term ?? 0);
+                        $sess = trim((string) ($score->session ?? ''));
+                        if ($t <= 0 || $sess === '') {
+                            return false;
+                        }
+                        return (int) ($score->class_id ?: $student->class_id) === \App\Models\Score::effectiveClassIdForStudent($student, $t, $sess);
+                    })
+                    ->map(function ($score) {
+                        return [
+                            'subject'     => $score->subject?->name,
+                            'ca1_score'   => (int) $score->ca1,
+                            'ca2_score'   => (int) $score->ca2,
+                            'exam_score'  => (int) $score->exam,
+                            'total_score' => (int) $score->total,
+                            'grade'       => $score->grade ?: 'N/A',
+                            'term'        => $score->term ?? null,
+                            'session'     => $score->session ?? null,
+                        ];
+                    })->values()->all(),
             ];
         })->all();
 

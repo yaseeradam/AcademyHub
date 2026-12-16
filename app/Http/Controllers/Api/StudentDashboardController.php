@@ -48,8 +48,11 @@ class StudentDashboardController extends Controller
         $stats['total_days'] = $totalAttendance;
         $stats['present_days'] = $presentCount;
 
+        $effectiveClassId = Score::effectiveClassIdForStudent($student, (int) $currentTerm, (string) $currentSession);
+
         // Academic performance
         $scores = Score::where('student_id', $student->id)
+            ->where('class_id', $effectiveClassId)
             ->where('session', $currentSession)
             ->where('term', $currentTerm)
             ->get();
