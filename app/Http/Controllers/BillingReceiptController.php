@@ -31,9 +31,11 @@ class BillingReceiptController extends Controller
             'ledger'      => $ledger,
         ])->setPaper('a4');
 
+        $disposition = request()->boolean('download') ? 'attachment' : 'inline';
+
         return response($pdf->output(), 200, [
             'Content-Type' => 'application/pdf',
-            'Content-Disposition' => "attachment; filename=\"{$transaction->receipt_number}.pdf\"",
+            'Content-Disposition' => "{$disposition}; filename=\"{$transaction->receipt_number}.pdf\"",
             'Cache-Control' => 'no-cache, no-store, must-revalidate',
             'Pragma' => 'no-cache',
             'Expires' => '0',
