@@ -98,6 +98,20 @@ class Index extends Component
     public ?int $voidingTransactionId = null;
     public string $voidReason = '';
 
+    public ?int $editingTransactionId = null;
+    public string $editType = 'Income';
+    public string $editCategory = '';
+    public ?string $editSession = null;
+    public ?int $editTerm = null;
+    public string $editPaymentMethod = 'Cash';
+    public string $editAmountPaid = '';
+    public string $editReference = '';
+    public string $editPayerName = '';
+    public string $editNotes = '';
+    public string $editDate = '';
+
+    public ?int $deletingTransactionId = null;
+
     public function mount(): void
     {
         $user = auth()->user();
@@ -1175,6 +1189,8 @@ class Index extends Component
 
     public function startVoid(int $transactionId): void
     {
+        $this->cancelEditTransaction();
+        $this->cancelDeleteTransaction();
         $this->voidingTransactionId = $transactionId;
         $this->voidReason = '';
     }
@@ -1183,6 +1199,162 @@ class Index extends Component
     {
         $this->voidingTransactionId = null;
         $this->voidReason = '';
+    }
+
+    public function startEditTransaction(int $transactionId): void
+    {
+        $user = auth()->user();
+        abort_unless($user && $user->hasPermission('billing.transactions'), 403);
+
+        $this->cancelVoid();
+        $this->cancelDeleteTransaction();
+
+        $transaction = Transaction::query()->findOrFail($transactionId);
+
+        $this->editingTransactionId = $transaction->id;
+        $this->editType = (string) ($transaction->type ?: 'Income');
+        $this->editCategory = (string) ($transaction->category ?: '');
+        $this->editSession = $transaction->session ?: $this->defaultSession();
+        $this->editTerm = $transaction->term ? (int) $transaction->term : null;
+        $this->editPaymentMethod = (string) ($transaction->payment_method ?: 'Cash');
+        $this->editAmountPaid = (string) $transaction->amount_paid;
+        $this->editReference = (string) ($transaction->reference ?? '');
+        $this->editPayerName = (string) ($transaction->payer_name ?? '');
+        $this->editNotes = (string) ($transaction->notes ?? '');
+        $this->editDate = $transaction->date ? $transaction->date->format('Y-m-d') : now()->toDateString();
+    }
+
+    public function cancelEditTransaction(): void
+    {
+        $this->editingTransactionId = null;
+        $this->resetValidation([
+            'editCategory',
+            'editSession',
+            'editTerm',
+            'editPaymentMethod',
+            'editAmountPaid',
+            'editReference',
+            'editPayerName',
+            'editNotes',
+            'editDate',
+        ]);
+    }
+
+    public function saveEditTransaction(): void
+    {
+        $user = auth()->user();
+        abort_unless($user && $user->hasPermission('billing.transactions'), 403);
+
+        if (! $this->editingTransactionId) {
+            return;
+        }
+
+        if ($this->editTerm === '' || $this->editTerm === 0) {
+            $this->editTerm = null;
+        }
+
+        $data = $this->validate([
+            'editCategory'      => ['required', 'string', 'max:255'],
+            'editSession'       => ['nullable', 'string', 'max:25'],
+            'editTerm'          => ['nullable', 'integer', 'between:1,3'],
+            'editPaymentMethod' => ['required', 'string', 'max:50'],
+            'editAmountPaid'    => ['required', 'numeric', 'min:0.01'],
+            'editReference'     => ['nullable', 'string', 'max:100'],
+            'editPayerName'     => ['nullable', 'string', 'max:150'],
+            'editNotes'         => ['nullable', 'string', 'max:500'],
+            'editDate'          => ['required', 'date'],
+        ], [
+            'editCategory.required'   => 'Category is required.',
+            'editAmountPaid.required' => 'Amount is required.',
+            'editAmountPaid.min'      => 'Amount must be greater than zero.',
+            'editDate.required'       => 'Date is required.',
+        ]);
+
+        $transaction = Transaction::query()->findOrFail($this->editingTransactionId);
+
+        $before = [
+            'category'       => $transaction->category,
+            'session'        => $transaction->session,
+            'term'           => $transaction->term,
+            'payment_method' => $transaction->payment_method,
+            'amount_paid'    => (string) $transaction->amount_paid,
+            'date'           => $transaction->date?->format('Y-m-d'),
+            'reference'      => $transaction->reference,
+            'payer_name'     => $transaction->payer_name,
+        ];
+
+        $transaction->update([
+            'category'       => trim((string) $data['editCategory']),
+            'session'        => $transaction->type === 'Income' ? (trim((string) ($data['editSession'] ?? '')) ?: null) : null,
+            'term'           => $transaction->type === 'Income' ? ($data['editTerm'] ? (int) $data['editTerm'] : null) : null,
+            'payment_method' => trim((string) $data['editPaymentMethod']),
+            'amount_paid'    => (float) $data['editAmountPaid'],
+            'reference'      => trim((string) ($data['editReference'] ?? '')) ?: null,
+            'payer_name'     => trim((string) ($data['editPayerName'] ?? '')) ?: null,
+            'notes'          => trim((string) ($data['editNotes'] ?? '')) ?: null,
+            'date'           => $data['editDate'],
+        ]);
+
+        Audit::log('billing.transaction_updated', $transaction, [
+            'before' => $before,
+            'after'  => [
+                'category'       => $transaction->category,
+                'session'        => $transaction->session,
+                'term'           => $transaction->term,
+                'payment_method' => $transaction->payment_method,
+                'amount_paid'    => (string) $transaction->amount_paid,
+                'date'           => $transaction->date?->format('Y-m-d'),
+                'reference'      => $transaction->reference,
+                'payer_name'     => $transaction->payer_name,
+            ],
+        ]);
+
+        $this->clearBursarDashboardCache();
+        $this->cancelEditTransaction();
+        $this->dispatch('$refresh');
+        $this->dispatch('alert', message: 'Payment updated successfully!', type: 'success');
+    }
+
+    public function startDeleteTransaction(int $transactionId): void
+    {
+        $user = auth()->user();
+        abort_unless($user && ($user->hasPermission('billing.transactions') || $user->hasPermission('billing.void')), 403);
+
+        $this->cancelVoid();
+        $this->cancelEditTransaction();
+        $this->deletingTransactionId = $transactionId;
+    }
+
+    public function cancelDeleteTransaction(): void
+    {
+        $this->deletingTransactionId = null;
+    }
+
+    public function confirmDeleteTransaction(int $transactionId): void
+    {
+        $user = auth()->user();
+        abort_unless($user && ($user->hasPermission('billing.transactions') || $user->hasPermission('billing.void')), 403);
+        abort_unless((int) $this->deletingTransactionId === (int) $transactionId, 422);
+
+        $transaction = Transaction::query()->findOrFail($transactionId);
+
+        Audit::log('billing.transaction_deleted', $transaction, [
+            'receipt_number' => $transaction->receipt_number,
+            'student_id'     => $transaction->student_id,
+            'type'           => $transaction->type,
+            'category'       => $transaction->category,
+            'session'        => $transaction->session,
+            'term'           => $transaction->term,
+            'amount_paid'    => (string) $transaction->amount_paid,
+            'date'           => $transaction->date?->format('Y-m-d'),
+        ]);
+
+        $transaction->delete();
+
+        $this->clearBursarDashboardCache();
+        $this->cancelDeleteTransaction();
+        $this->dispatch('$refresh');
+        $this->dispatch('alert', message: 'Payment deleted permanently.', type: 'warning');
     }
 
     public function confirmVoid(int $transactionId): void

@@ -709,6 +709,250 @@
             </div>
         </div>
 
+        {{-- Recent Payments & Transactions Table --}}
+        <div class="rounded-2xl bg-white shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-5 py-3.5 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <div class="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                    </div>
+                    <div>
+                        <h4 class="text-sm sm:text-base font-bold text-slate-900">Recent Payments &amp; Transactions</h4>
+                        <p class="text-[11px] text-slate-500">View receipts, edit term/amount mistakes, void, or delete recorded payments</p>
+                    </div>
+                </div>
+                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 border border-slate-200">
+                    {{ $this->transactions->total() }} {{ \Illuminate\Support\Str::plural('record', $this->transactions->total()) }}
+                </span>
+            </div>
+
+            <x-table>
+                <thead class="bg-slate-100/80 text-xs font-bold uppercase tracking-wider text-slate-600 border-b border-slate-200">
+                    <tr>
+                        <th class="px-5 py-3">Date</th>
+                        <th class="px-5 py-3">Student</th>
+                        <th class="px-5 py-3">Type</th>
+                        <th class="px-5 py-3">Category &amp; Term</th>
+                        <th class="px-5 py-3 text-right">Amount</th>
+                        <th class="px-5 py-3">Receipt</th>
+                        <th class="px-5 py-3 text-right">Action</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    @forelse ($this->transactions as $t)
+                        <tr class="bg-white hover:bg-slate-50/80 transition-colors">
+                            <td class="px-5 py-4 text-sm text-slate-700 font-medium whitespace-nowrap">{{ $t->date?->format('M j, Y') }}</td>
+                            <td class="px-5 py-4">
+                                <div class="text-sm font-bold text-slate-900">{{ $t->student?->full_name ?: '-' }}</div>
+                                <div class="mt-0.5 text-xs text-slate-500 font-mono">{{ $t->student?->admission_number ?: '' }}</div>
+                            </td>
+                            <td class="px-5 py-4">
+                                @if ($t->is_void)
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">Voided</span>
+                                @elseif ($t->type === 'Income')
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                        Income
+                                    </span>
+                                @else
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-300">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                                        Expense
+                                    </span>
+                                @endif
+                            </td>
+                            <td class="px-5 py-4 text-sm text-slate-700">
+                                <div class="font-bold text-slate-900">{{ $t->category }}</div>
+                                <div class="mt-0.5 text-xs text-slate-500">
+                                    @if ($t->session)
+                                        {{ $t->session }}
+                                    @endif
+                                    @if ($t->term)
+                                        &middot; <span class="font-semibold text-indigo-700">Term {{ $t->term }}</span>
+                                    @endif
+                                    @if ($t->payment_method)
+                                        &middot; <span class="font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">{{ $t->payment_method }}</span>
+                                    @endif
+                                </div>
+                                @if ($t->reference || $t->payer_name)
+                                    <div class="mt-1 text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5">
+                                        @if ($t->reference)
+                                            <span class="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-[10px] text-slate-700 border border-slate-200">Ref: {{ $t->reference }}</span>
+                                        @endif
+                                        @if ($t->payer_name)
+                                            <span>Paid By: <strong class="text-slate-800">{{ $t->payer_name }}</strong></span>
+                                        @endif
+                                    </div>
+                                @endif
+                            </td>
+                            <td class="px-5 py-4 text-right text-sm font-black font-mono whitespace-nowrap {{ $t->type === 'Income' ? 'text-emerald-600' : 'text-rose-600' }}">
+                                {{ $t->type === 'Income' ? '+' : '-' }}{{ config('academyhub.currency_symbol', '₦') }}{{ number_format((float) $t->amount_paid, 2) }}
+                            </td>
+                            <td class="px-5 py-4 text-sm font-medium text-slate-700 whitespace-nowrap">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-mono font-bold text-xs bg-slate-100 px-2 py-0.5 rounded text-slate-800 border border-slate-200">{{ $t->receipt_number ?: '-' }}</span>
+                                    @if ($t->is_void)
+                                        <span class="text-[10px] font-bold text-rose-600">VOID</span>
+                                    @endif
+                                </div>
+                            </td>
+                            <td class="px-5 py-4 text-right whitespace-nowrap">
+                                <div class="flex justify-end items-center gap-1.5">
+                                    @if ($t->receipt_number)
+                                        <a href="{{ route('billing.receipt', $t) }}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 shadow-2xs transition-all">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                                            <span>Receipt</span>
+                                        </a>
+                                    @endif
+                                    @if ($canTransactions && !$t->is_void)
+                                        <button type="button" wire:click="startEditTransaction({{ $t->id }})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition-all">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                            <span>Edit</span>
+                                        </button>
+                                    @endif
+                                    @if ($canVoid && !$t->is_void)
+                                        <button type="button" wire:click="startVoid({{ $t->id }})" class="inline-flex items-center px-2.5 py-1 rounded-xl text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-all">Void</button>
+                                    @endif
+                                    @if ($canTransactions || $canVoid)
+                                        <button type="button" wire:click="startDeleteTransaction({{ $t->id }})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-all">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                            <span>Delete</span>
+                                        </button>
+                                    @endif
+                                </div>
+                            </td>
+                        </tr>
+
+                        {{-- Inline Edit Payment Panel --}}
+                        @if ($canTransactions && $editingTransactionId === $t->id)
+                            <tr class="bg-indigo-50/70 border-y-2 border-indigo-200">
+                                <td colspan="7" class="px-5 py-4">
+                                    <form wire:submit.prevent="saveEditTransaction" class="space-y-3">
+                                        <div class="flex items-center justify-between">
+                                            <h5 class="text-xs font-extrabold uppercase tracking-wider text-indigo-900">
+                                                Edit Payment {{ $t->receipt_number ? '(' . $t->receipt_number . ')' : '#' . $t->id }}
+                                                @if ($t->student)
+                                                    — {{ $t->student->full_name }}
+                                                @endif
+                                            </h5>
+                                            <button type="button" wire:click="cancelEditTransaction" class="text-xs font-bold text-slate-500 hover:text-slate-700">Close</button>
+                                        </div>
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                            <div>
+                                                <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Category *</label>
+                                                <input wire:model.live="editCategory" type="text" class="input-compact w-full bg-white text-xs sm:text-sm" />
+                                                @error('editCategory') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
+                                            </div>
+                                            @if ($editType === 'Income')
+                                                <div>
+                                                    <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Academic Session</label>
+                                                    <select wire:model.live="editSession" class="select w-full bg-white text-xs sm:text-sm">
+                                                        @foreach ($this->availableSessions as $sess)
+                                                            <option value="{{ $sess }}">{{ $sess }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+                                                <div>
+                                                    <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Academic Term</label>
+                                                    <select wire:model.live="editTerm" class="select w-full bg-white text-xs sm:text-sm">
+                                                        <option value="">Full Year / General</option>
+                                                        @foreach ($this->termsForSession($editSession) as $num => $label)
+                                                            <option value="{{ $num }}">{{ $label }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                </div>
+                                            @endif
+                                            <div>
+                                                <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Amount ({{ config('academyhub.currency_symbol', '₦') }}) *</label>
+                                                <input wire:model.live="editAmountPaid" type="number" step="0.01" min="0.01" class="input-compact w-full bg-white text-xs sm:text-sm font-mono font-bold" />
+                                                @error('editAmountPaid') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
+                                            </div>
+                                            <div>
+                                                <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Payment Method *</label>
+                                                <select wire:model.live="editPaymentMethod" class="select w-full bg-white text-xs sm:text-sm">
+                                                    <option value="Cash">Cash</option>
+                                                    <option value="Transfer">Transfer</option>
+                                                    <option value="POS">POS</option>
+                                                    <option value="Cheque">Cheque</option>
+                                                    <option value="Online">Online</option>
+                                                </select>
+                                            </div>
+                                            <div>
+                                                <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Date *</label>
+                                                <input wire:model.live="editDate" type="date" class="input-compact w-full bg-white text-xs sm:text-sm" />
+                                                @error('editDate') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
+                                            </div>
+                                            <div>
+                                                <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Reference / Teller #</label>
+                                                <input wire:model.live="editReference" type="text" class="input-compact w-full bg-white text-xs sm:text-sm" placeholder="Optional" />
+                                            </div>
+                                            <div>
+                                                <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Paid By (Payer)</label>
+                                                <input wire:model.live="editPayerName" type="text" class="input-compact w-full bg-white text-xs sm:text-sm" placeholder="Optional" />
+                                            </div>
+                                        </div>
+                                        <div class="flex items-center justify-end gap-2 pt-1">
+                                            <button type="button" wire:click="cancelEditTransaction" class="btn-outline btn-sm">Cancel</button>
+                                            <button type="submit" wire:loading.attr="disabled" class="btn-primary btn-sm bg-indigo-600 hover:bg-indigo-700 border-none text-white px-4">
+                                                Save Changes
+                                            </button>
+                                        </div>
+                                    </form>
+                                </td>
+                            </tr>
+                        @endif
+
+                        {{-- Inline Void Panel --}}
+                        @if ($canVoid && $voidingTransactionId === $t->id)
+                            <tr class="bg-amber-50 border-y border-amber-200">
+                                <td colspan="7" class="px-5 py-3">
+                                    <div class="flex flex-wrap gap-2">
+                                        <input wire:model.live="voidReason" type="text" class="input-compact flex-1 bg-white border-amber-300" placeholder="Reason for voiding (required, e.g. Duplicate entry or wrong amount)" />
+                                        <button type="button" wire:click="cancelVoid" class="btn-outline btn-sm" wire:loading.attr="disabled" wire:loading.class="opacity-50 cursor-wait">Cancel</button>
+                                        <button type="button" wire:click="confirmVoid({{ $t->id }})" class="btn-primary btn-sm bg-amber-600 hover:bg-amber-700 border-none text-white">Confirm Void</button>
+                                    </div>
+                                    @error('voidReason')
+                                        <p class="mt-1.5 text-xs font-semibold text-amber-800">{{ $message }}</p>
+                                    @enderror
+                                </td>
+                            </tr>
+                        @endif
+
+                        {{-- Inline Delete Confirmation Panel --}}
+                        @if (($canTransactions || $canVoid) && $deletingTransactionId === $t->id)
+                            <tr class="bg-rose-50 border-y-2 border-rose-200">
+                                <td colspan="7" class="px-5 py-3.5">
+                                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                        <div class="text-xs font-semibold text-rose-800">
+                                            Permanently delete this payment of <strong class="font-mono">{{ config('academyhub.currency_symbol', '₦') }}{{ number_format((float) $t->amount_paid, 2) }}</strong>
+                                            @if ($t->student) for <strong>{{ $t->student->full_name }}</strong> @endif
+                                            ({{ $t->category }}{{ $t->term ? ' · Term ' . $t->term : '' }})? This cannot be undone.
+                                        </div>
+                                        <div class="flex items-center gap-2 shrink-0">
+                                            <button type="button" wire:click="cancelDeleteTransaction" class="btn-outline btn-sm">Cancel</button>
+                                            <button type="button" wire:click="confirmDeleteTransaction({{ $t->id }})" wire:loading.attr="disabled" class="btn-primary btn-sm bg-rose-600 hover:bg-rose-700 border-none text-white px-4">
+                                                Confirm Delete
+                                            </button>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                        @endif
+                    @empty
+                        <tr>
+                            <td colspan="7" class="px-5 py-10 text-center text-sm text-slate-500">No transactions match your current filter.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </x-table>
+
+            @if ($this->transactions->hasPages())
+                <div class="px-5 py-3 border-t border-slate-100 bg-slate-50/50">
+                    {{ $this->transactions->links() }}
+                </div>
+            @endif
+        </div>
+
     @elseif ($tab === 'debtors')
         <div class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-amber-500/10 via-orange-500/5 to-white shadow-sm border-2 border-amber-200/90 p-4 sm:p-6">
             <div class="relative">
@@ -1434,121 +1678,7 @@
             </x-table>
         </div>
     @elseif ($tab === 'transactions')
-        @if (! $canTransactions)
-            <div class="card-padded text-sm text-gray-600">Transactions are disabled for your account.</div>
-        @else
-            <x-table>
-                <thead class="bg-slate-100/80 text-xs font-bold uppercase tracking-wider text-slate-600 border-b border-slate-200">
-                    <tr>
-                        <th class="px-5 py-3">Date</th>
-                        <th class="px-5 py-3">Student</th>
-                        <th class="px-5 py-3">Type</th>
-                        <th class="px-5 py-3">Category</th>
-                        <th class="px-5 py-3 text-right">Amount</th>
-                        <th class="px-5 py-3">Receipt</th>
-                        <th class="px-5 py-3 text-right">Action</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @forelse ($this->transactions as $t)
-                        <tr class="bg-white hover:bg-slate-50/80 transition-colors">
-                            <td class="px-5 py-4 text-sm text-slate-700 font-medium">{{ $t->date?->format('M j, Y') }}</td>
-                            <td class="px-5 py-4">
-                                <div class="text-sm font-bold text-slate-900">{{ $t->student?->full_name ?: '-' }}</div>
-                                <div class="mt-0.5 text-xs text-slate-500 font-mono">{{ $t->student?->admission_number ?: '' }}</div>
-                            </td>
-                            <td class="px-5 py-4">
-                                @if ($t->is_void)
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">Voided</span>
-                                @elseif ($t->type === 'Income')
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                                        Income
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-300">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
-                                        Expense
-                                    </span>
-                                @endif
-                            </td>
-                            <td class="px-5 py-4 text-sm text-slate-700">
-                                <div class="font-bold text-slate-900">{{ $t->category }}</div>
-                                <div class="mt-0.5 text-xs text-slate-500">
-                                    @if ($t->session)
-                                        {{ $t->session }}
-                                    @endif
-                                    @if ($t->term)
-                                        &middot; Term {{ $t->term }}
-                                    @endif
-                                    @if ($t->payment_method)
-                                        &middot; <span class="font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">{{ $t->payment_method }}</span>
-                                    @endif
-                                </div>
-                                @if ($t->reference || $t->payer_name)
-                                    <div class="mt-1 text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5">
-                                        @if ($t->reference)
-                                            <span class="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-[10px] text-slate-700 border border-slate-200">Ref: {{ $t->reference }}</span>
-                                        @endif
-                                        @if ($t->payer_name)
-                                            <span>Paid By: <strong class="text-slate-800">{{ $t->payer_name }}</strong></span>
-                                        @endif
-                                    </div>
-                                @endif
-                            </td>
-                            <td class="px-5 py-4 text-right text-sm font-black font-mono {{ $t->type === 'Income' ? 'text-emerald-600' : 'text-rose-600' }}">
-                                {{ $t->type === 'Income' ? '+' : '-' }}{{ config('academyhub.currency_symbol') }}{{ number_format((float) $t->amount_paid, 2) }}
-                            </td>
-                            <td class="px-5 py-4 text-sm font-medium text-slate-700">
-                                <div class="flex items-center gap-1.5">
-                                    <span class="font-mono font-bold text-xs bg-slate-100 px-2 py-0.5 rounded text-slate-800 border border-slate-200">{{ $t->receipt_number ?: '-' }}</span>
-                                    @if ($t->is_void)
-                                        <span class="text-[10px] font-bold text-rose-600">VOID</span>
-                                    @endif
-                                </div>
-                            </td>
-                            <td class="px-5 py-4 text-right">
-                                <div class="flex justify-end gap-1.5">
-                                    @if ($t->receipt_number)
-                                        <a href="{{ route('billing.receipt', $t) }}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 shadow-2xs transition-all">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                                            <span>Receipt</span>
-                                        </a>
-                                    @endif
-                                    @if ($canVoid && !$t->is_void)
-                                        <button type="button" wire:click="startVoid({{ $t->id }})" class="btn-ghost btn-sm text-rose-600 hover:bg-rose-50">Void</button>
-                                    @endif
-                                </div>
-                            </td>
-                        </tr>
-                        @if ($canVoid && $voidingTransactionId === $t->id)
-                            <tr class="bg-rose-50 border-y border-rose-200">
-                                <td colspan="7" class="px-5 py-3">
-                                    <div class="flex gap-2">
-                                        <input wire:model.live="voidReason" type="text" class="input-compact flex-1 bg-white border-rose-300" placeholder="Reason for voiding (required, e.g. Duplicate entry or wrong amount)" />
-                                        <button type="button" wire:click="cancelVoid" class="btn-outline btn-sm" wire:loading.attr="disabled" wire:loading.class="opacity-50 cursor-wait">Cancel</button>
-                                        <button type="button" wire:click="confirmVoid({{ $t->id }})" class="btn-primary btn-sm bg-rose-600 hover:bg-rose-700 border-none text-white">Confirm Void</button>
-                                    </div>
-                                    @error('voidReason')
-                                        <p class="mt-1.5 text-xs font-semibold text-rose-700">{{ $message }}</p>
-                                    @enderror
-                                </td>
-                            </tr>
-                        @endif
-                    @empty
-                        <tr>
-                            <td colspan="7" class="px-5 py-10 text-center text-sm text-slate-500">No transactions recorded yet.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </x-table>
-
-            @if ($this->transactions->hasPages())
-                <div class="mt-4">
-                    {{ $this->transactions->links() }}
-                </div>
-            @endif
-        @endif
+        <div class="card-padded text-sm text-gray-600">Transactions are disabled for your account.</div>
     @elseif ($tab === 'plugin-bills' && $canPluginBills)
         @if ($errorMessage)
             <div class="mb-4 p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-600 font-semibold flex items-center gap-2.5 shadow-sm">
