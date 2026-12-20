@@ -375,44 +375,38 @@
             padding-right: 4pt;
         }
 
-        /* Signatures & Official Stamp Row */
+        /* Signatures Row */
         .sig-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 8pt;
+            margin-top: 18pt;
         }
         .sig-col {
-            width: 36%;
+            width: 44%;
             vertical-align: bottom;
             text-align: center;
             padding-bottom: 6pt;
         }
-        .stamp-col {
-            width: 28%;
-            vertical-align: middle;
-            text-align: center;
+        .sig-spacer-col {
+            width: 12%;
         }
         .sig-img-box {
-            height: 32pt;
+            height: 38pt;
             text-align: center;
         }
         .sig-img {
-            max-height: 30pt;
-            max-width: 110pt;
+            height: 36pt;
+            width: 110pt;
             object-fit: contain;
         }
         .sig-line {
             border-top: 1.2pt solid #0f172a;
-            width: 88%;
+            width: 82%;
             margin: 0 auto;
             padding-top: 4pt;
             font-size: 11pt;
             font-weight: bold;
             color: #0f172a;
-        }
-        .stamp-img {
-            width: 84pt;
-            height: 84pt;
         }
     </style>
 </head>
@@ -567,89 +561,15 @@
             . '</svg>';
         $mailIconUri = 'data:image/svg+xml;base64,' . base64_encode($mailSvg);
 
-        // Official Circular School Stamp SVG (per-character arc placement for DomPDF php-svg-lib compatibility)
-        $stampTop = mb_strtoupper(trim(preg_replace('/\s+/', ' ', (string) $schoolName)));
-        if (mb_strlen($stampTop) > 22) {
-            $stampTop = mb_substr($stampTop, 0, 22);
-        }
-        $addrParts = array_values(array_filter(array_map('trim', explode(',', (string) $schoolAddress))));
-        $stampBottom = ! empty($addrParts) ? mb_strtoupper(end($addrParts)) : 'OFFICIAL RECEIPT';
-        if (mb_strlen($stampBottom) > 18) {
-            $words = preg_split('/\s+/', $stampBottom);
-            $stampBottom = implode(' ', array_slice($words, -2));
-            if (mb_strlen($stampBottom) > 18) {
-                $stampBottom = mb_substr($stampBottom, 0, 18);
-            }
-        }
-
-        $arcChars = static function (string $text, float $cx, float $cy, float $r, bool $isTop): string {
-            $chars = preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY);
-            $n = count($chars);
-            if ($n === 0) {
-                return '';
-            }
-            $weights = [];
-            foreach ($chars as $ch) {
-                $weights[] = match (true) {
-                    $ch === ' ' => 0.65,
-                    in_array($ch, ['I', 'J', 'L', '1', '.', '\'', '-'], true) => 0.72,
-                    in_array($ch, ['M', 'W'], true) => 1.28,
-                    default => 1.0,
-                };
-            }
-            $totalWeight = array_sum($weights);
-            $baseStep = min(8.6, 132.0 / max(1.0, $totalWeight));
-            $totalSpan = $baseStep * $totalWeight;
-            $cursor = -($totalSpan / 2.0);
-            $out = '';
-            foreach ($chars as $i => $ch) {
-                $w = $weights[$i];
-                $centerOffset = $cursor + ($w * $baseStep * 0.5);
-                $cursor += $w * $baseStep;
-                if ($ch === ' ') {
-                    continue;
-                }
-                $escaped = htmlspecialchars($ch, ENT_XML1 | ENT_QUOTES, 'UTF-8');
-                if ($isTop) {
-                    $deg = -90.0 + $centerOffset;
-                    $rot = $deg + 90.0;
-                    $rad = deg2rad($deg - ($w * 2.4));
-                    $yRadius = $r - 1.5;
-                } else {
-                    $deg = 90.0 - $centerOffset;
-                    $rot = $deg - 90.0;
-                    $rad = deg2rad($deg + ($w * 2.4));
-                    $yRadius = $r + 2.5;
-                }
-                $x = round($cx + $yRadius * cos($rad), 2);
-                $y = round($cy + $yRadius * sin($rad), 2);
-                $rotR = round($rot, 2);
-                $out .= '<text x="' . $x . '" y="' . $y . '" fill="#1e3a8a" font-family="DejaVu Sans, sans-serif" font-size="7.8" font-weight="bold" transform="rotate(' . $rotR . ' ' . $x . ' ' . $y . ')">' . $escaped . '</text>';
-            }
-            return $out;
-        };
-
-        $stampSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">'
-            . '<circle cx="60" cy="60" r="56" fill="none" stroke="#1e3a8a" stroke-width="2.6"/>'
-            . '<circle cx="60" cy="60" r="51.5" fill="none" stroke="#1e3a8a" stroke-width="1"/>'
-            . '<circle cx="60" cy="60" r="33" fill="none" stroke="#1e3a8a" stroke-width="1.3"/>'
-            . $arcChars($stampTop, 60, 60, 42.5, true)
-            . $arcChars($stampBottom, 60, 60, 42.5, false)
-            // Left, Right & Top Stars
-            . '<polygon points="17,56 18.5,59.5 22.2,59.8 19.3,62.2 20.2,65.8 17,63.8 13.8,65.8 14.7,62.2 11.8,59.8 15.5,59.5" fill="#1e3a8a"/>'
-            . '<polygon points="103,56 104.5,59.5 108.2,59.8 105.3,62.2 106.2,65.8 103,63.8 99.8,65.8 100.7,62.2 97.8,59.8 101.5,59.5" fill="#1e3a8a"/>'
-            . '<polygon points="60,36 61.6,39.8 65.7,40.1 62.5,42.7 63.5,46.7 60,44.5 56.5,46.7 57.5,42.7 54.3,40.1 58.4,39.8" fill="#1e3a8a"/>'
-            // Center Open Book Icon
-            . '<path d="M43,52 C49,50 55,51 60,54 C65,51 71,50 77,52 L77,73 C71,71 65,72 60,75 C55,72 49,71 43,73 Z" fill="none" stroke="#1e3a8a" stroke-width="1.8"/>'
-            . '<line x1="60" y1="54" x2="60" y2="75" stroke="#1e3a8a" stroke-width="1.5"/>'
-            . '<line x1="47" y1="57" x2="56" y2="58" stroke="#1e3a8a" stroke-width="1"/>'
-            . '<line x1="47" y1="61" x2="56" y2="62" stroke="#1e3a8a" stroke-width="1"/>'
-            . '<line x1="47" y1="65" x2="56" y2="66" stroke="#1e3a8a" stroke-width="1"/>'
-            . '<line x1="64" y1="58" x2="73" y2="57" stroke="#1e3a8a" stroke-width="1"/>'
-            . '<line x1="64" y1="62" x2="73" y2="61" stroke="#1e3a8a" stroke-width="1"/>'
-            . '<line x1="64" y1="66" x2="73" y2="65" stroke="#1e3a8a" stroke-width="1"/>'
+        // Handwritten cursive "yk" signature SVG fallback for Bursar & Principal
+        $ykSigSvg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 56">'
+            . '<path d="M 34,23 C 38,16 42,14 43,20 C 44,26 42,31 47,31 C 52,31 57,22 60,16 L 49,45 C 46,52 39,53 38,48 C 37,43 47,35 64,26 C 73,21 81,11 84,5 C 86,2 81,3 78,9 C 74,17 69,29 66,38" fill="none" stroke="#0b2a5b" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>'
+            . '<path d="M 69,28 C 76,20 86,16 89,20 C 91,23 82,28 73,29 C 79,30 84,36 94,37 C 105,38 120,33 134,28" fill="none" stroke="#0b2a5b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
             . '</svg>';
-        $stampSvgUri = 'data:image/svg+xml;base64,' . base64_encode($stampSvg);
+        $ykSigUri = 'data:image/svg+xml;base64,' . base64_encode($ykSigSvg);
+
+        $bursarSigFinal    = $bursarSigUri ?: $ykSigUri;
+        $principalSigFinal = $principalSigUri ?: $ykSigUri;
 
         $payerDisplay = $transaction->payer_name
             ?: ($transaction->student?->guardian_name ?: '—');
@@ -853,25 +773,19 @@
             </div>
         </div>
 
-        {{-- Signatures & Official Circular Stamp --}}
+        {{-- Signatures --}}
         <table class="sig-table">
             <tr>
                 <td class="sig-col">
                     <div class="sig-img-box">
-                        @if ($bursarSigUri)
-                            <img src="{{ $bursarSigUri }}" class="sig-img" alt="Bursar Signature" />
-                        @endif
+                        <img src="{{ $bursarSigFinal }}" class="sig-img" alt="Bursar Signature" />
                     </div>
                     <div class="sig-line">Bursar</div>
                 </td>
-                <td class="stamp-col">
-                    <img src="{{ $stampSvgUri }}" class="stamp-img" alt="Official Stamp" />
-                </td>
+                <td class="sig-spacer-col"></td>
                 <td class="sig-col">
                     <div class="sig-img-box">
-                        @if ($principalSigUri)
-                            <img src="{{ $principalSigUri }}" class="sig-img" alt="Principal Signature" />
-                        @endif
+                        <img src="{{ $principalSigFinal }}" class="sig-img" alt="Principal Signature" />
                     </div>
                     <div class="sig-line">Principal</div>
                 </td>
