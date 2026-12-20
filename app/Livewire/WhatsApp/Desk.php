@@ -23,6 +23,12 @@ class Desk extends Component
     public ?int $replyingTicketId = null;
     public string $replyMessage = '';
 
+    public function mount(): void
+    {
+        $user = auth()->user();
+        abort_unless($user && in_array($user->role, ['proprietor', 'bursar'], true), 403);
+    }
+
     public function updatedStatusFilter(): void
     {
         $this->resetPage();
@@ -92,7 +98,7 @@ class Desk extends Component
     public function sendReply(int $ticketId, bool $markResolved = false): void
     {
         $user = auth()->user();
-        abort_unless($user && in_array($user->role, ['admin', 'proprietor', 'bursar'], true), 403);
+        abort_unless($user && in_array($user->role, ['proprietor', 'bursar'], true), 403);
 
         $data = $this->validate([
             'replyMessage' => ['required', 'string', 'min:2', 'max:1500'],
@@ -137,7 +143,7 @@ class Desk extends Component
     public function toggleStatus(int $ticketId): void
     {
         $user = auth()->user();
-        abort_unless($user && in_array($user->role, ['admin', 'proprietor', 'bursar'], true), 403);
+        abort_unless($user && in_array($user->role, ['proprietor', 'bursar'], true), 403);
 
         $ticket = SupportTicket::query()->findOrFail($ticketId);
         $ticket->status = $ticket->status === 'resolved' ? 'open' : 'resolved';
@@ -154,7 +160,7 @@ class Desk extends Component
     public function render()
     {
         $user = auth()->user();
-        abort_unless($user && in_array($user->role, ['admin', 'proprietor', 'bursar'], true), 403);
+        abort_unless($user && in_array($user->role, ['proprietor', 'bursar'], true), 403);
 
         return view('livewire.whatsapp.desk');
     }

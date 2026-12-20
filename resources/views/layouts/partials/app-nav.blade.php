@@ -618,7 +618,7 @@ HTML;
                         request()->routeIs('messages')) !!}
                 @endif
 
-                @if(in_array($user?->role, ['admin', 'proprietor', 'bursar'], true))
+                @if(in_array($user?->role, ['proprietor', 'bursar'], true))
                     @php
                         $waOpenTickets = \App\Models\SupportTicket::where('channel', 'whatsapp')->where('status', 'open')->count();
                         $waBadge = $waOpenTickets > 0

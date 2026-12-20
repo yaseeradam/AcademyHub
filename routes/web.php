@@ -303,6 +303,10 @@ Route::middleware(['auth', 'active'])->group(function () {
             ->middleware('plugin:savings-loan')
             ->name('savings-loan.index');
 
+    });
+
+    // WhatsApp Desk (parent support tickets) — not available to school admins
+    Route::middleware('role:bursar,proprietor')->group(function () {
         Route::get('/whatsapp-desk', \App\Livewire\WhatsApp\Desk::class)
             ->name('whatsapp.desk');
     });
