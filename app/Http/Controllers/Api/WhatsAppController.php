@@ -4400,21 +4400,30 @@ class WhatsAppController extends Controller
                 $answer = trim(preg_replace('/\[SEND_PDF:\s*.*?\]/i', '', $answer));
             }
 
-            // Parse [SEND_RECEIPT: transaction_id] tags
+            // Parse [SEND_RECEIPT: transaction_id or receipt_number] tags
             $receiptRequests = [];
-            if (preg_match_all('/\[SEND_RECEIPT:\s*(\d+)\]/i', $answer, $rcptMatches, PREG_SET_ORDER)) {
+            if (preg_match_all('/\[SEND_RECEIPT:\s*([^\]]+)\]/i', $answer, $rcptMatches, PREG_SET_ORDER)) {
                 $allowedStudentIds = $user->role === 'parent'
                     ? $user->students()->pluck('students.id')->all()
                     : null;
 
                 foreach ($rcptMatches as $rm) {
-                    $txId = (int) $rm[1];
-                    $tx = \App\Models\Transaction::with('student')
-                        ->where('id', $txId)
+                    $rawRef = trim($rm[1]);
+                    if ($rawRef === '') {
+                        continue;
+                    }
+                    $txQuery = \App\Models\Transaction::with('student')
                         ->where('type', 'Income')
                         ->where('is_void', false)
-                        ->whereNotNull('receipt_number')
-                        ->first();
+                        ->whereNotNull('receipt_number');
+
+                    if (ctype_digit($rawRef)) {
+                        $txQuery->where('id', (int) $rawRef);
+                    } else {
+                        $txQuery->where('receipt_number', $rawRef);
+                    }
+
+                    $tx = $txQuery->first();
                     if ($tx && ($allowedStudentIds === null || in_array((int) $tx->student_id, $allowedStudentIds, true))) {
                         $receiptRequests[] = $tx;
                     }
@@ -4492,17 +4501,29 @@ class WhatsAppController extends Controller
                         : "🧾 Official Payment Receipt *{$tx->receipt_number}* for *{$studentName}*";
 
                     if ($isMetaProvider) {
-                        $tx->loadMissing(['student.schoolClass', 'student.section']);
-                        $ledger = $tx->student
-                            ? \App\Support\BillingService::getStudentTermLedger($tx->student, $tx->session ?: null, $tx->term ?: null, $tx->category ?: 'Tuition')
-                            : null;
-                        $pdfBytes = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.receipt', [
-                            'transaction' => $tx,
-                            'ledger'      => $ledger,
-                        ])->setPaper('a4')->output();
-                        $mediaId = $this->uploadMediaToMeta($pdfBytes, $filename, 'application/pdf');
-                        if ($mediaId && $this->sendMetaMessage($phone, $caption, 'meta_media_id:' . $mediaId, $filename)) {
-                            $answerDispatched = true;
+                        try {
+                            $tx->loadMissing(['student.schoolClass', 'student.section']);
+                            $ledger = $tx->student
+                                ? \App\Support\BillingService::getStudentTermLedger($tx->student, $tx->session ?: null, $tx->term ?: null, $tx->category ?: 'Tuition')
+                                : null;
+                            $pdfBytes = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.receipt', [
+                                'transaction' => $tx,
+                                'ledger'      => $ledger,
+                            ])->setPaper('a4')->output();
+                            $mediaId = $this->uploadMediaToMeta($pdfBytes, $filename, 'application/pdf');
+                            if ($mediaId && $this->sendMetaMessage($phone, $caption, 'meta_media_id:' . $mediaId, $filename)) {
+                                $answerDispatched = true;
+                            } else {
+                                \Illuminate\Support\Facades\Log::error('WhatsApp Cloud API: Receipt media upload returned null', [
+                                    'transaction_id' => $tx->id,
+                                    'receipt_number' => $tx->receipt_number,
+                                ]);
+                            }
+                        } catch (\Throwable $e) {
+                            \Illuminate\Support\Facades\Log::error('WhatsApp Cloud API: Receipt PDF generation/upload failed', [
+                                'transaction_id' => $tx->id,
+                                'error'          => $e->getMessage(),
+                            ]);
                         }
                     } else {
                         $receiptUrl = route('whatsapp.receipt', [
