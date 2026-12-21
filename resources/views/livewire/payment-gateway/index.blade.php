@@ -30,9 +30,9 @@
 
                         <div>
                             <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Tuition Amount</label>
-                            <div class="relative">
-                                <span class="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-slate-400 text-sm">₦</span>
-                                <input type="number" step="0.01" wire:model="amount_due" class="w-full rounded-xl border border-slate-200 bg-slate-50 pl-8 pr-4 py-3 text-slate-900 focus:bg-white focus:border-violet-500 focus:ring-1 focus:ring-violet-500 outline-none transition duration-200" placeholder="0.00">
+                            <div class="flex items-center rounded-xl border border-slate-200 bg-slate-50 focus-within:bg-white focus-within:border-violet-500 focus-within:ring-1 focus-within:ring-violet-500 transition duration-200 overflow-hidden">
+                                <span class="pl-4 pr-2 font-bold text-slate-500 text-sm select-none leading-none">{{ config('academyhub.currency_symbol', '₦') }}</span>
+                                <input type="number" step="0.01" wire:model="amount_due" class="w-full flex-1 bg-transparent pl-1 pr-4 py-3 text-slate-900 border-0 focus:ring-0 focus:outline-none outline-none" placeholder="0.00">
                             </div>
                             @error('amount_due') <span class="text-xs text-rose-500 mt-1 block">{{ $message }}</span> @enderror
                         </div>
