@@ -653,6 +653,21 @@ class Index extends Component
     }
 
     #[Computed]
+    public function hasFeeStructureForDebtors(): bool
+    {
+        $category = trim($this->debtorsCategory) !== '' ? trim($this->debtorsCategory) : 'Tuition';
+        $session = $this->debtorsSession ?: null;
+
+        return FeeStructure::query()
+            ->where('category', $category)
+            ->when($this->debtorsClassId, fn ($q) => $q->where('class_id', (int) $this->debtorsClassId))
+            ->when($session, fn ($q) => $q->where(function ($sub) use ($session) {
+                $sub->whereNull('session')->orWhere('session', $session);
+            }))
+            ->exists();
+    }
+
+    #[Computed]
     public function availableFeeCategories(): array
     {
         $dbCats = FeeStructure::query()

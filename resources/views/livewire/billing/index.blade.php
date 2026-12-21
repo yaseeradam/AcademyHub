@@ -1161,7 +1161,35 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="px-5 py-10 text-center text-sm text-slate-500">No debtors found matching the filter criteria.</td>
+                        <td colspan="7" class="px-5 py-10 text-center">
+                            @if (! $this->hasFeeStructureForDebtors)
+                                <div class="max-w-md mx-auto space-y-2.5">
+                                    <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                                        Fee Structure Not Configured Yet
+                                    </div>
+                                    <p class="text-sm font-semibold text-slate-800">
+                                        No {{ $debtorsCategory ?: 'Tuition' }} fee amounts have been set{{ $debtorsSession ? ' for ' . $debtorsSession : '' }} yet.
+                                    </p>
+                                    <p class="text-xs text-slate-500">
+                                        Debtors are calculated by comparing each class's configured fee against payments recorded. Set class fees in <strong>Fee Structures</strong> first to see outstanding balances.
+                                    </p>
+                                    <div class="pt-1 flex flex-wrap items-center justify-center gap-2">
+                                        @if ($canFees)
+                                            <button type="button" wire:click="$set('tab', 'fees')" class="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-violet-600 hover:bg-violet-700 shadow-sm transition-colors">
+                                                Configure Fee Structures
+                                            </button>
+                                        @endif
+                                        @if ($canTransactions)
+                                            <button type="button" wire:click="$set('tab', 'transactions')" class="px-3.5 py-2 rounded-xl text-xs font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors">
+                                                View Recorded Payments
+                                            </button>
+                                        @endif
+                                    </div>
+                                </div>
+                            @else
+                                <span class="text-sm text-slate-500">No debtors found matching the filter criteria.</span>
+                            @endif
+                        </td>
                     </tr>
                 @endforelse
             </tbody>
