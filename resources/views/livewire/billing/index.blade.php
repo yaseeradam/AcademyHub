@@ -796,42 +796,89 @@
                                     @endif
                                 </div>
                             </td>
-                            <td class="px-5 py-4 text-right whitespace-nowrap">
-                                <div class="relative inline-block">
-                                    <select
+                            <td class="px-3 py-4 text-right whitespace-nowrap w-12">
+                                <div
+                                    x-data="{
+                                        open: false,
+                                        top: 0,
+                                        left: 0,
+                                        toggle(el) {
+                                            if (this.open) { this.open = false; return; }
+                                            const r = el.getBoundingClientRect();
+                                            const menuW = 180;
+                                            const menuH = 165;
+                                            this.left = Math.max(8, Math.min(window.innerWidth - menuW - 8, r.right - menuW));
+                                            this.top = (r.bottom + menuH > window.innerHeight) ? Math.max(8, r.top - menuH) : (r.bottom + 6);
+                                            this.open = true;
+                                        }
+                                    }"
+                                    @keydown.escape.window="open = false"
+                                    @scroll.window="open = false"
+                                    class="inline-block"
+                                >
+                                    <button
+                                        type="button"
                                         aria-label="Payment actions"
-                                        x-on:change="
-                                            const val = $event.target.value;
-                                            $event.target.value = '';
-                                            if (val === 'receipt') {
-                                                window.open(@js($t->receipt_number ? route('billing.receipt', $t) : ''), '_blank');
-                                            } else if (val === 'edit') {
-                                                $wire.startEditTransaction({{ $t->id }});
-                                            } else if (val === 'void') {
-                                                $wire.startVoid({{ $t->id }});
-                                            } else if (val === 'delete') {
-                                                $wire.startDeleteTransaction({{ $t->id }});
-                                            }
-                                        "
-                                        class="appearance-none rounded-xl border border-slate-300 bg-white pl-3 pr-8 py-1.5 text-xs font-bold text-slate-700 shadow-2xs hover:border-emerald-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 cursor-pointer transition-all"
+                                        @click.stop="toggle($el)"
+                                        class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/30 transition-colors cursor-pointer"
                                     >
-                                        <option value="">Actions</option>
-                                        @if ($t->receipt_number)
-                                            <option value="receipt">Print / View Receipt</option>
-                                        @endif
-                                        @if ($canTransactions && !$t->is_void)
-                                            <option value="edit">Edit Payment</option>
-                                        @endif
-                                        @if ($canVoid && !$t->is_void)
-                                            <option value="void">Void Payment</option>
-                                        @endif
-                                        @if ($canTransactions || $canVoid)
-                                            <option value="delete">Delete Payment</option>
-                                        @endif
-                                    </select>
-                                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5 text-slate-400">
-                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
-                                    </div>
+                                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                            <path d="M10 6a2 2 0 110-4 2 2 0 010 4zM10 12a2 2 0 110-4 2 2 0 010 4zM10 18a2 2 0 110-4 2 2 0 010 4z"/>
+                                        </svg>
+                                    </button>
+
+                                    <template x-teleport="body">
+                                        <div
+                                            x-show="open"
+                                            x-transition.opacity.duration.100ms
+                                            @click.outside="open = false"
+                                            :style="`position: fixed; top: ${top}px; left: ${left}px; width: 180px; z-index: 60;`"
+                                            class="rounded-xl bg-white shadow-xl border border-slate-200 py-1.5 text-left"
+                                        >
+                                            @if ($t->receipt_number)
+                                                <a
+                                                    href="{{ route('billing.receipt', $t) }}"
+                                                    target="_blank"
+                                                    @click="open = false"
+                                                    class="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors"
+                                                >
+                                                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                                                    <span>Print / View Receipt</span>
+                                                </a>
+                                            @endif
+                                            @if ($canTransactions && !$t->is_void)
+                                                <button
+                                                    type="button"
+                                                    @click="open = false; $wire.startEditTransaction({{ $t->id }})"
+                                                    class="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50 transition-colors"
+                                                >
+                                                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                                                    <span>Edit Payment</span>
+                                                </button>
+                                            @endif
+                                            @if ($canVoid && !$t->is_void)
+                                                <button
+                                                    type="button"
+                                                    @click="open = false; $wire.startVoid({{ $t->id }})"
+                                                    class="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-50 transition-colors"
+                                                >
+                                                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
+                                                    <span>Void Payment</span>
+                                                </button>
+                                            @endif
+                                            @if ($canTransactions || $canVoid)
+                                                <div class="my-1 border-t border-slate-100"></div>
+                                                <button
+                                                    type="button"
+                                                    @click="open = false; $wire.startDeleteTransaction({{ $t->id }})"
+                                                    class="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 transition-colors"
+                                                >
+                                                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                                    <span>Delete Payment</span>
+                                                </button>
+                                            @endif
+                                        </div>
+                                    </template>
                                 </div>
                             </td>
                         </tr>
