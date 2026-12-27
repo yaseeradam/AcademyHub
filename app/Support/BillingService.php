@@ -106,14 +106,19 @@ class BillingService
             return (float) $earlier->amount_due;
         }
 
-        // 4. Global default for class (session is null)
-        $global = $rows->first(fn ($r) => is_null($r->session));
-        if ($global) {
-            return (float) $global->amount_due;
+        // 4. Global default for class (session is null, matching term or all terms)
+        $globalExact = $rows->first(fn ($r) => is_null($r->session) && ! is_null($r->term) && (int) $r->term === (int) $term);
+        if ($globalExact) {
+            return (float) $globalExact->amount_due;
         }
 
-        // 5. Fallback to any fee record for this class & category
-        return (float) ($rows->first()?->amount_due ?? 0.0);
+        $globalAll = $rows->first(fn ($r) => is_null($r->session) && is_null($r->term));
+        if ($globalAll) {
+            return (float) $globalAll->amount_due;
+        }
+
+        // Never fall back to a future term's fee structure (e.g. Term 2 fee must not retroactively charge Term 1)
+        return 0.0;
     }
 
     /**
@@ -301,8 +306,13 @@ class BillingService
                 return $feeCache[$key] = (float) $earlier->amount_due;
             }
 
-            $global = $rows->first(fn ($r) => is_null($r->session));
-            return $feeCache[$key] = (float) ($global?->amount_due ?? ($rows->first()?->amount_due ?? 0.0));
+            $globalExact = $rows->first(fn ($r) => is_null($r->session) && ! is_null($r->term) && (int) $r->term === $t);
+            if ($globalExact) {
+                return $feeCache[$key] = (float) $globalExact->amount_due;
+            }
+
+            $globalAll = $rows->first(fn ($r) => is_null($r->session) && is_null($r->term));
+            return $feeCache[$key] = (float) ($globalAll?->amount_due ?? 0.0);
         };
 
         $paymentsGrouped = Transaction::query()
@@ -451,8 +461,13 @@ class BillingService
             }
 
             // Global default for class
-            $global = $rows->first(fn ($r) => is_null($r->session));
-            return $feeCache[$key] = (float) ($global?->amount_due ?? ($rows->first()?->amount_due ?? 0.0));
+            $globalExact = $rows->first(fn ($r) => is_null($r->session) && ! is_null($r->term) && (int) $r->term === $t);
+            if ($globalExact) {
+                return $feeCache[$key] = (float) $globalExact->amount_due;
+            }
+
+            $globalAll = $rows->first(fn ($r) => is_null($r->session) && is_null($r->term));
+            return $feeCache[$key] = (float) ($globalAll?->amount_due ?? 0.0);
         };
 
         // 2. Pre-aggregate paid amounts by student_id and term in a single query

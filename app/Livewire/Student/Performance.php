@@ -130,7 +130,7 @@ class Performance extends Component
         }
 
         try {
-            $ledger = \App\Support\BillingService::getStudentTermLedger($this->student, $this->selectedSession);
+            $ledger = \App\Support\BillingService::getStudentTermLedger($this->student, $this->selectedSession, $this->selectedTerm);
             $balance = (float) ($ledger['total_balance'] ?? 0.0);
             return [
                 'is_debtor'    => $balance > 0,

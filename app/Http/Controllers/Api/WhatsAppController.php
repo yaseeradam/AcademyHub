@@ -481,6 +481,18 @@ class WhatsAppController extends Controller
                 'date' => $a->published_at?->toDateString()
             ])->all();
 
+        $siblingIds = $parent->students->pluck('id')->all();
+        $allSiblingReceipts = !empty($siblingIds)
+            ? \App\Models\Transaction::query()
+                ->whereIn('student_id', $siblingIds)
+                ->where('type', 'Income')
+                ->where('is_void', false)
+                ->whereNotNull('receipt_number')
+                ->orderByDesc('date')
+                ->orderByDesc('id')
+                ->get(['id', 'student_id', 'receipt_number', 'amount_paid', 'category', 'date', 'term', 'session'])
+            : collect();
+
         return [
             'parent' => [
                 'name' => $parent->name,
@@ -512,7 +524,7 @@ class WhatsAppController extends Controller
             ],
             'upcoming_events' => $events,
             'recent_announcements' => $announcements,
-            'students' => $parent->students->map(function ($student) use ($dayOfWeek, $onlinePaymentActive) {
+            'students' => $parent->students->map(function ($student) use ($parent, $dayOfWeek, $onlinePaymentActive, $allSiblingReceipts) {
                 $todayMark = $student->attendanceMarks->first(function ($m) {
                     return $m->sheet && \Carbon\Carbon::parse($m->sheet->date)->isToday();
                 });
@@ -546,14 +558,6 @@ class WhatsAppController extends Controller
                 $apiKey = config('services.whatsapp.api_key');
                 $activeTermNumber = \App\Models\AcademicTerm::activeTermNumber();
                 $activeSessionName = \App\Models\AcademicTerm::activeSessionName() ?: date('Y') . '/' . (date('Y') + 1);
-                
-                $reportCardUrl = route('whatsapp.report-card', [
-                    'studentId' => $student->id,
-                    'key'       => $apiKey,
-                    'term'      => $activeTermNumber,
-                    'session'   => $activeSessionName,
-                    't'         => time()
-                ]);
 
                 // Calculate Tuition billing balances dynamically including multi-term arrears
                 $ledger = \App\Support\BillingService::getStudentTermLedger(
@@ -590,20 +594,7 @@ class WhatsAppController extends Controller
                         'room' => $t->room
                     ])->all();
 
-                $sectionId = $student->section_id ? (int) $student->section_id : null;
-                $pubQuery = \App\Models\ResultPublication::where('class_id', (int) $student->class_id)
-                    ->whereNotNull('published_at');
-                if ($sectionId !== null) {
-                    $pubQuery->where('section_id', $sectionId);
-                } else {
-                    $pubQuery->whereNull('section_id');
-                }
-                $publishedResults = $pubQuery->get()
-                    ->map(fn($pub) => [
-                        'term' => $pub->term,
-                        'session' => $pub->session,
-                        'published_at' => $pub->published_at?->toDateString(),
-                    ])->all();
+                $publishedResults = $this->listPublishedResultsForStudent($student, true);
 
                 $homework = $student->getHomeworkForStudent()->map(function ($hw) {
                     return [
@@ -651,15 +642,9 @@ class WhatsAppController extends Controller
                     ? 'not_yet_posted'
                     : ($outstandingBalance <= 0.0 ? 'fully_paid' : 'balance_due');
 
-                $recentReceipts = \App\Models\Transaction::query()
-                    ->where('student_id', $student->id)
-                    ->where('type', 'Income')
-                    ->where('is_void', false)
-                    ->whereNotNull('receipt_number')
-                    ->orderByDesc('date')
-                    ->orderByDesc('id')
-                    ->limit(3)
-                    ->get(['id', 'receipt_number', 'amount_paid', 'category', 'date', 'term', 'session'])
+                $studentReceiptRows = $allSiblingReceipts->where('student_id', $student->id);
+                $recentReceipts = $studentReceiptRows
+                    ->take(5)
                     ->map(fn ($tx) => [
                         'transaction_id' => $tx->id,
                         'receipt_number' => $tx->receipt_number,
@@ -669,6 +654,41 @@ class WhatsAppController extends Controller
                         'term'           => $tx->term,
                         'session'        => $tx->session,
                     ])->values()->all();
+
+                $otherTermPayments = $studentReceiptRows
+                    ->filter(fn ($tx) => ($tx->session === null || $tx->session === $activeSessionName) && $tx->term !== null && (int) $tx->term !== (int) $activeTermNumber)
+                    ->map(fn ($tx) => [
+                        'receipt_number' => $tx->receipt_number,
+                        'amount_paid'    => (float) $tx->amount_paid,
+                        'category'       => $tx->category,
+                        'term'           => (int) $tx->term,
+                        'session'        => $tx->session ?: $activeSessionName,
+                        'date'           => $tx->date?->format('M j, Y'),
+                    ])->values()->all();
+
+                $siblingPaymentNote = null;
+                if ($parent->students->count() >= 2 && $studentReceiptRows->isEmpty() && $allSiblingReceipts->isNotEmpty()) {
+                    $duplicateSiblingGroup = $allSiblingReceipts
+                        ->where('student_id', '!=', $student->id)
+                        ->groupBy(fn ($tx) => $tx->student_id . '|' . ($tx->session ?? '') . '|' . ($tx->term ?? '') . '|' . ($tx->category ?? ''))
+                        ->first(fn ($grp) => $grp->count() >= 2);
+
+                    if ($duplicateSiblingGroup) {
+                        $dupStudentId = (int) $duplicateSiblingGroup->first()->student_id;
+                        $dupSibling = $parent->students->firstWhere('id', $dupStudentId);
+                        $dupReceipts = $duplicateSiblingGroup->pluck('receipt_number')->implode(', ');
+                        $dupTerm = $duplicateSiblingGroup->first()->term;
+                        $siblingPaymentNote = sprintf(
+                            'Note: %d payments (%s)%s are currently recorded under sibling %s while 0 receipts appear under %s. One of those receipts may have been meant for %s and can be reassigned by the school bursar.',
+                            $duplicateSiblingGroup->count(),
+                            $dupReceipts,
+                            $dupTerm ? " for Term {$dupTerm}" : '',
+                            $dupSibling?->full_name ?? 'a sibling',
+                            $student->full_name,
+                            $student->full_name
+                        );
+                    }
+                }
 
                 $recentExcuses = \App\Models\AttendanceExcuse::query()
                     ->where('student_id', $student->id)
@@ -706,9 +726,11 @@ class WhatsAppController extends Controller
                     'term_attendance_summary' => $termAttendanceSummary,
                     'recent_attendance_history' => $attendanceHistory,
                     'recent_absence_excuses' => $recentExcuses,
-                    'report_card_url' => $reportCardUrl,
                     'recent_receipts' => $recentReceipts,
+                    'sibling_payment_note' => $siblingPaymentNote,
                     'tuition_fees' => [
+                        'active_term'         => (int) $activeTermNumber,
+                        'active_session'      => (string) $activeSessionName,
                         'fee_structure_configured' => $amountDue > 0.0,
                         'status'              => $feeStatusLabel,
                         'current_term_due'    => (float) $ledger['current_term_due'],
@@ -717,6 +739,7 @@ class WhatsAppController extends Controller
                         'amount_paid'         => $amountPaid,
                         'outstanding_balance' => $outstandingBalance,
                         'has_arrears'         => (bool) $ledger['has_arrears'],
+                        'other_term_payments_in_session' => $otherTermPayments,
                         'payment_checkout_url'=> ($outstandingBalance > 0 && $onlinePaymentActive) ? $paymentUrl : ($onlinePaymentActive && $amountDue > 0 ? 'PAID' : 'DISABLED'),
                         'online_payment_enabled' => $onlinePaymentActive,
                     ],
@@ -893,30 +916,9 @@ class WhatsAppController extends Controller
         $activeTermNumber = \App\Models\AcademicTerm::activeTermNumber();
         $activeSessionName = \App\Models\AcademicTerm::activeSessionName() ?: date('Y') . '/' . (date('Y') + 1);
 
-        $students = $matched->map(function($student) use ($apiKey, $activeTermNumber, $activeSessionName) {
+        $students = $matched->map(function($student) {
             $attendance = $student->attendanceMarks->first();
-            $reportCardUrl = route('whatsapp.report-card', [
-                'studentId' => $student->id,
-                'key'       => $apiKey,
-                'term'      => $activeTermNumber,
-                'session'   => $activeSessionName,
-                't'         => time()
-            ]);
-
-            $studentClassIds = \App\Models\Score::where('student_id', $student->id)
-                ->pluck('class_id')
-                ->unique()
-                ->filter()
-                ->push($student->class_id)
-                ->toArray();
-
-            $publishedResults = \App\Models\ResultPublication::whereIn('class_id', $studentClassIds)
-                ->get()
-                ->map(fn($pub) => [
-                    'term' => $pub->term,
-                    'session' => $pub->session,
-                    'published_at' => $pub->published_at?->toDateString(),
-                ])->all();
+            $publishedResults = $this->listPublishedResultsForStudent($student, false);
 
             return [
                 'id' => $student->id,
@@ -924,7 +926,6 @@ class WhatsAppController extends Controller
                 'admission_number' => $student->admission_number,
                 'class' => $student->schoolClass?->name,
                 'attendance_today' => $attendance ? $attendance->status : null,
-                'report_card_url' => $reportCardUrl,
                 'published_results' => $publishedResults,
                 'recent_scores' => $student->scores
                     ->filter(function ($score) use ($student) {
@@ -1042,20 +1043,7 @@ class WhatsAppController extends Controller
             })
             ->first();
 
-        $sectionId = $student->section_id ? (int) $student->section_id : null;
-        $pubQuery = \App\Models\ResultPublication::where('class_id', (int) $student->class_id)
-            ->whereNotNull('published_at');
-        if ($sectionId !== null) {
-            $pubQuery->where('section_id', $sectionId);
-        } else {
-            $pubQuery->whereNull('section_id');
-        }
-        $publishedResults = $pubQuery->get()
-            ->map(fn($pub) => [
-                'term' => $pub->term,
-                'session' => $pub->session,
-                'published_at' => $pub->published_at?->toDateString(),
-            ])->all();
+        $publishedResults = $this->listPublishedResultsForStudent($student, true);
 
         // Fetch only published/released scores/results for this student
         $rawScores = $student->scores()->with('subject')->get();
@@ -1306,13 +1294,11 @@ class WhatsAppController extends Controller
                   "   - HEADINGS: Do NOT use markdown `#`, `##` or `###`. Use simple bold capital letters for headers (e.g. *ATTENDANCE STATUS*).\n" .
                   "   - LINE BREAKS: Use clean single or double line breaks between paragraphs/points to make the text readable on a mobile screen.\n" .
                   "10. DYNAMIC REPORT CARDS (PDF Delivery):\n" .
-                  "   - If a parent or user asks to download, receive, view, or get a PDF report card for a student, you MUST check if they specified which student child they meant (if they have multiple children listed under students in the context).\n" .
-                  "   - If they have multiple children, and they did NOT explicitly name the child they want the report card for, you MUST output this exact hidden tag at the very end of your response: '[AMBIGUOUS_REPORT_CARD: <term_number>|<academic_session>]' and politely ask them to choose.\n" .
-                  "   - If the student is clearly identified (or they only have one child), you MUST generate and append this exact hidden tag: '[SEND_PDF: <student_id>|<term_number>|<academic_session>]'\n" .
-                  "   - Resolve the <student_id> from the students in the context.\n" .
-                  "   - Resolve the <term_number> strictly as a digit: 1, 2, or 3. If a previous term is requested (e.g. 'first term', 'term 2'), resolve it to the correct digit. If no term is specified, default to the current active term from the academic_system metadata.\n" .
-                  "   - Resolve the <academic_session> in YYYY/YYYY format (e.g. '2026/2027'). If a previous session is mentioned (e.g. 'last year', '2025/2026'), resolve it. If no session is specified, default to the active session from the academic_system metadata.\n" .
-                  "   - You can output multiple SEND_PDF tags if they request report cards for multiple children or multiple terms in a single prompt.\n" .
+                  "   - If a parent or user asks to download, receive, view, or get a PDF report card, verify each target student's `published_results` for the requested term and session.\n" .
+                  "   - CRITICAL FEE RULE: NEVER refuse or withhold a student's report card due to unpaid school fees, `tuition_fees.status = 'not_yet_posted'`, or empty `recent_receipts` UNLESS `report_card_fee_locked` is explicitly `true` in that student's `published_results` for that exact term and session! If `report_card_fee_locked` is `false` (i.e. `can_send_pdf` is `true`), you MUST generate `[SEND_PDF: <student_id>|<term_number>|<academic_session>]`.\n" .
+                  "   - MULTI-CHILD DELIVERY: If a parent has multiple children and asks for report cards generally (e.g. 'send report card', 'send report cards', 'both', 'all', 'my children') OR names multiple children, emit `[SEND_PDF: <student_id>|<term_number>|<academic_session>]` for EVERY child whose results are published and `can_send_pdf` is `true`! Only output `[AMBIGUOUS_REPORT_CARD: <term_number>|<academic_session>]` if the parent has 3+ children and clearly asked for one unnamed child.\n" .
+                  "   - Resolve `<student_id>` from the students in the context, `<term_number>` strictly as 1, 2, or 3 (defaulting to active_term), and `<academic_session>` in YYYY/YYYY format (defaulting to active_session).\n" .
+                  "   - NEVER paste raw URLs for report cards — always use `[SEND_PDF: <student_id>|<term_number>|<academic_session>]`.\n" .
                   "11. INTENT DETECTION & SUPPORT TICKETS: If the user indicates they want to report an issue, log a complaint, offer feedback, report missing grades/attendance, or request a call back from the school administration, you MUST append a hidden tag at the very end of your response: '[SUPPORT_TICKET_DETECTED: <message>]' where <message> is a clear, concise 1-sentence summary of the user's actual problem or concern. Do not include this tag for standard information questions (e.g. asking for grades, schedules, or events).\n" .
                   "12. HANDLING STUDENT RESULTS: If asked about student results, academic performance, report cards, or scores: Check if the child name or admission number is specified in the question. If not, and there are multiple children listed in the context, ask the user to specify which student they are asking about. If the student is identified, verify if the results for the requested term and session are officially published (existence of a record matching that term and session in the student's `published_results` list). If the results are NOT published, you MUST politely inform the user that the academic results for that term/session have not been officially published yet by the school administration, instead of saying you don't have access to this information. If the results ARE published, list the scores from the `recent_scores` data matching the requested term/session, always listing the subject name and score (e.g., Mathematics: 85/100).\n" .
                   "13. ACTIVE SESSION STUDENT: If 'active_session_student_id' is set in the context (not null), this indicates the student the parent has been actively chatting about or selected recently. Prioritize this student in your answers unless the user names a different child. Additionally, if your answer resolves to or discusses a specific single student from the context, you MUST append a hidden tag at the very end of your response: '[ACTIVE_STUDENT_SELECTED: <student_id>]' where <student_id> is that student's ID from the context. Do not append this tag if you are talking about multiple children or general school information.";
@@ -1536,6 +1522,187 @@ class WhatsAppController extends Controller
         ], 500);
     }
 
+    /**
+     * Checks whether official results are published for a student in the given term & session,
+     * supporting both their current class/section and any prior class they completed scores in before transferring.
+     */
+    private function isStudentResultPublishedForTerm(\App\Models\Student $student, int $term, string $session): bool
+    {
+        $sectionId = $student->section_id ? (int) $student->section_id : null;
+        if (\App\Models\ResultPublication::isPublished((int) $student->class_id, $term, $session, $sectionId)) {
+            return true;
+        }
+
+        $effectiveClassId = \App\Models\Score::effectiveClassIdForStudent($student, $term, $session);
+        if ($effectiveClassId > 0 && $effectiveClassId !== (int) $student->class_id) {
+            return \App\Models\ResultPublication::query()
+                ->where('class_id', $effectiveClassId)
+                ->where('term', $term)
+                ->where('session', $session)
+                ->whereNotNull('published_at')
+                ->exists();
+        }
+
+        return false;
+    }
+
+    /**
+     * Checks whether a student's report card for a specific term & session is locked due to unpaid school fees.
+     * Strictly scoped to the requested term so upcoming term fees (e.g. Term 2) never block earlier term (e.g. Term 1) report cards.
+     *
+     * @return array{blocked: bool, balance: float}
+     */
+    private function isReportCardBlockedByFees(\App\Models\Student $student, int $term, string $session): array
+    {
+        $tenantId = $student->tenant_id ?? \App\Support\TenantSettings::tenantId();
+        $rawSetting = $tenantId
+            ? \App\Support\TenantSettings::getForTenant('rc_block_debtors', $tenantId)
+            : null;
+        $blockDebtors = (bool) ($rawSetting ?? \App\Support\TenantSettings::get('rc_block_debtors', true));
+
+        if (! $blockDebtors) {
+            return ['blocked' => false, 'balance' => 0.0];
+        }
+
+        $ledger = \App\Support\BillingService::getStudentTermLedger($student, $session, $term, 'Tuition');
+        $balance = (float) ($ledger['total_balance'] ?? 0.0);
+
+        return [
+            'blocked' => $balance > 0.0,
+            'balance' => $balance,
+        ];
+    }
+
+    /**
+     * Lists officially published result terms for a student with explicit report-card fee-lock status per term.
+     */
+    private function listPublishedResultsForStudent(\App\Models\Student $student, bool $applyFeeGate = true): array
+    {
+        $sectionId = $student->section_id ? (int) $student->section_id : null;
+        $currentQuery = \App\Models\ResultPublication::query()
+            ->where('class_id', (int) $student->class_id)
+            ->whereNotNull('published_at');
+
+        if ($sectionId !== null) {
+            $currentQuery->where('section_id', $sectionId);
+        } else {
+            $currentQuery->whereNull('section_id');
+        }
+
+        $pubs = $currentQuery->get();
+
+        // Also check any historical classes where this student has recorded scores (mid-term/prior transfers)
+        $historicalClassIds = \App\Models\Score::query()
+            ->where('student_id', $student->id)
+            ->whereNotNull('class_id')
+            ->where('class_id', '!=', (int) $student->class_id)
+            ->distinct()
+            ->pluck('class_id')
+            ->map(fn ($id) => (int) $id)
+            ->filter()
+            ->values()
+            ->all();
+
+        if (! empty($historicalClassIds)) {
+            $histPubs = \App\Models\ResultPublication::query()
+                ->whereIn('class_id', $historicalClassIds)
+                ->whereNotNull('published_at')
+                ->get()
+                ->filter(function ($pub) use ($student) {
+                    $eff = \App\Models\Score::effectiveClassIdForStudent($student, (int) $pub->term, (string) $pub->session);
+                    return $eff === (int) $pub->class_id;
+                });
+            $pubs = $pubs->concat($histPubs);
+        }
+
+        return $pubs
+            ->unique(fn ($pub) => $pub->term . '|' . $pub->session)
+            ->sortBy([['session', 'asc'], ['term', 'asc']])
+            ->map(function ($pub) use ($student, $applyFeeGate) {
+                $t = (int) $pub->term;
+                $sess = (string) $pub->session;
+                $feeCheck = $applyFeeGate
+                    ? $this->isReportCardBlockedByFees($student, $t, $sess)
+                    : ['blocked' => false, 'balance' => 0.0];
+
+                return [
+                    'term'                   => $t,
+                    'session'                => $sess,
+                    'published_at'           => $pub->published_at?->toDateString(),
+                    'can_send_pdf'           => ! $feeCheck['blocked'],
+                    'report_card_fee_locked' => $feeCheck['blocked'],
+                    'fee_balance_for_term'   => $feeCheck['balance'],
+                ];
+            })
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Generates and dispatches a student's official PDF report card directly over WhatsApp (Meta Cloud API or Evolution).
+     */
+    private function dispatchStudentReportCardPdf(
+        string $phone,
+        \App\Models\Student $studentObj,
+        int $pdfTerm,
+        string $pdfSession,
+        ?string $customCaption = null
+    ): bool {
+        $filename = "report-card-{$studentObj->first_name}-{$studentObj->last_name}-Term{$pdfTerm}-" . str_replace('/', '-', $pdfSession) . ".pdf";
+        $caption = $customCaption ?: "Official Term {$pdfTerm} ({$pdfSession}) Report Card for *{$studentObj->full_name}*";
+        $isMetaProvider = config('services.whatsapp.provider', 'evolution') !== 'evolution';
+
+        if ($isMetaProvider) {
+            try {
+                $studentObj->loadMissing(['schoolClass', 'section']);
+                $tenantId = $studentObj->tenant_id ?? \App\Support\TenantSettings::tenantId();
+                $template = ($tenantId ? \App\Support\TenantSettings::getForTenant('report_card_template', $tenantId) : null)
+                    ?: \App\Support\TenantSettings::get('report_card_template', 'elegant');
+                $safeTemplate = preg_replace('/[^a-z0-9_-]/i', '', $template) ?: 'elegant';
+                $data = app(\App\Support\ReportCardService::class)->build($studentObj, $pdfTerm, $pdfSession);
+                $view = \App\Support\ReportCardService::viewForTemplate($safeTemplate);
+                $pdfBytes = \Barryvdh\DomPDF\Facade\Pdf::loadView($view, [...$data])
+                    ->setPaper('a4', 'portrait')
+                    ->setOptions([
+                        'dpi' => 72,
+                        'isHtml5ParserEnabled' => true,
+                        'isPhpEnabled' => false,
+                        'defaultFont' => 'dejavu sans',
+                    ])
+                    ->output();
+
+                $mediaId = $this->uploadMediaToMeta($pdfBytes, $filename, 'application/pdf');
+                if ($mediaId && $this->sendMetaMessage($phone, $caption, 'meta_media_id:' . $mediaId, $filename)) {
+                    return true;
+                }
+
+                \Illuminate\Support\Facades\Log::error('WhatsApp Cloud API: Report card media upload returned null', [
+                    'student_id' => $studentObj->id,
+                    'term'       => $pdfTerm,
+                    'session'    => $pdfSession,
+                ]);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::error('WhatsApp Cloud API: Report card PDF generation/upload failed', [
+                    'student_id' => $studentObj->id,
+                    'error'      => $e->getMessage(),
+                ]);
+            }
+
+            return false;
+        }
+
+        $apiKey = config('services.whatsapp.api_key');
+        $reportUrl = route('whatsapp.report-card', [
+            'studentId' => $studentObj->id,
+            'key'       => $apiKey,
+            'term'      => $pdfTerm,
+            'session'   => $pdfSession,
+            't'         => time(),
+        ]);
+
+        return $this->sendMetaMessage($phone, $caption, $reportUrl, $filename);
+    }
+
     public function getReportCardPDF(Request $request, $studentId)
     {
         $student = \App\Models\Student::findOrFail($studentId);
@@ -1556,26 +1723,15 @@ class WhatsAppController extends Controller
             $session = $active ?: date('Y') . '/' . (date('Y') + 1);
         }
 
-        // Verify if results are officially published for this student's class & section
-        $sectionId = $student->section_id ? (int) $student->section_id : null;
-        $isPublished = \App\Models\ResultPublication::isPublished(
-            (int) $student->class_id,
-            $term,
-            $session,
-            $sectionId
-        );
-
-        if (!$isPublished) {
+        // Verify if results are officially published for this student's class & section (or pre-transfer class)
+        if (! $this->isStudentResultPublishedForTerm($student, $term, $session)) {
             abort(403, 'The report card for this term and session has not been officially published yet by the school administration.');
         }
 
-        // Check debtor gate
-        $blockDebtors = (bool) \App\Support\TenantSettings::get('rc_block_debtors', true);
-        if ($blockDebtors) {
-            $ledger = \App\Support\BillingService::getStudentTermLedger($student, $session);
-            if (($ledger['total_balance'] ?? 0.0) > 0) {
-                abort(403, 'Report card access is restricted due to outstanding school fees. Please settle your balance with the bursary/accounts department.');
-            }
+        // Check debtor gate scoped strictly to the requested term
+        $feeCheck = $this->isReportCardBlockedByFees($student, $term, $session);
+        if ($feeCheck['blocked']) {
+            abort(403, 'Report card access is restricted due to outstanding school fees. Please settle your balance with the bursary/accounts department.');
         }
 
         $tenantId = $student->tenant_id ?? \App\Support\TenantSettings::tenantId();
@@ -3197,68 +3353,7 @@ class WhatsAppController extends Controller
             }
         }
 
-        // Check if button click is a direct report card request
-        if ($buttonId && str_starts_with($buttonId, 'rc_std_')) {
-            $parts = explode('|', substr($buttonId, 7));
-            $studentId = (int) $parts[0];
-            $phoneClean = preg_replace('/\D/', '', $phone);
-            if (!empty($phoneClean)) {
-                \Illuminate\Support\Facades\Cache::put("whatsapp_active_student_{$phoneClean}", $studentId, now()->addMinutes(30));
-            }
-            $term = isset($parts[1]) ? (int) $parts[1] : 1;
-            $session = isset($parts[2]) ? $parts[2] : '';
-
-            $studentObj = \App\Models\Student::find($studentId);
-            if ($studentObj) {
-                // Resolve tenant context
-                $tenant = \App\Models\Tenant::find($studentObj->tenant_id);
-                if ($tenant) {
-                    // Check if tenant is suspended/inactive or subscription expired
-                    $tenantActive = ($tenant->status === 'active') && (!$tenant->expires_at || !$tenant->expires_at->isPast());
-                    $botActive = $tenant->activeMarketplaceComponents()->where('slug', 'whatsapp-bot')->exists();
-
-                    if (!$tenantActive || !$botActive) {
-                        $reason = !$tenantActive ? "suspended or expired" : "deactivated or uninstalled";
-                        $this->sendMetaMessage($phone, "❌ *Service Unavailable:* This school's WhatsApp bot integration is currently {$reason}. Please contact the school administration.");
-                        return;
-                    }
-
-                    app()->instance('currentTenant', $tenant);
-                    $this->loadTenantSettings($tenant);
-                }
-
-                // Verify if results are officially published for this student's class & section
-                $sectionId = $studentObj->section_id ? (int) $studentObj->section_id : null;
-                $isPublished = \App\Models\ResultPublication::isPublished(
-                    (int) $studentObj->class_id,
-                    $term,
-                    $session,
-                    $sectionId
-                );
-
-                if (!$isPublished) {
-                    $this->sendMetaMessage($phone, "⚠️ *Report Card Unavailable*\n\nThe official report card for Term {$term} ({$session}) has not been published yet by the school administration.");
-                    return;
-                }
-
-                $apiKey = config('services.whatsapp.api_key');
-                $reportUrl = route('whatsapp.report-card', [
-                    'studentId' => $studentObj->id,
-                    'key'       => $apiKey,
-                    'term'      => $term,
-                    'session'   => $session,
-                    't'         => time()
-                ]);
-
-                $filename = "report-card-{$studentObj->first_name}-{$studentObj->last_name}-Term{$term}-" . str_replace('/', '-', $session) . ".pdf";
-                
-                $this->sendMetaMessage($phone, "⏳ Compiling and generating PDF report card. Please wait a moment...");
-                $this->sendMetaMessage($phone, "Official Term {$term} ({$session}) Report Card for *{$studentObj->full_name}*", $reportUrl, $filename);
-                return;
-            }
-        }
-
-        // Normalize phone upfront so login flow, account hints, and user lookup share exact variants
+        // Normalize phone upfront so login flow, account hints, button actions, and user lookup share exact variants
         $phoneDigits = preg_replace('/\D/', '', $phone);
         $phoneVariants = array_unique(array_filter([
             $phone,
@@ -3269,6 +3364,97 @@ class WhatsAppController extends Controller
             str_starts_with($phoneDigits, '0') && strlen($phoneDigits) === 11 ? '+234' . substr($phoneDigits, 1) : null,
         ]));
         $last10 = strlen($phoneDigits) >= 10 ? substr($phoneDigits, -10) : $phoneDigits;
+
+        // Check if button click is a direct report card request (single child rc_std_ or all children rc_all_)
+        if ($buttonId && (str_starts_with($buttonId, 'rc_std_') || str_starts_with($buttonId, 'rc_all_'))) {
+            $callerUser = \App\Models\User::withoutGlobalScopes()
+                ->where('whatsapp_verified', true)
+                ->where(function ($q) use ($phoneVariants, $last10) {
+                    $q->whereIn('whatsapp_phone', $phoneVariants);
+                    if (strlen($last10) === 10) {
+                        $q->orWhere('whatsapp_phone', 'LIKE', "%{$last10}");
+                    }
+                })
+                ->first();
+
+            if (! $callerUser) {
+                $this->sendMetaMessage($phone, "Please reply *login* first so I can verify your account and send your report card.");
+                return;
+            }
+
+            $tenant = \App\Models\Tenant::find($callerUser->tenant_id);
+            if ($tenant) {
+                $tenantActive = ($tenant->status === 'active') && (! $tenant->expires_at || ! $tenant->expires_at->isPast());
+                $botActive = $tenant->activeMarketplaceComponents()->where('slug', 'whatsapp-bot')->exists();
+                if (! $tenantActive || ! $botActive) {
+                    $reason = ! $tenantActive ? 'suspended or expired' : 'deactivated or uninstalled';
+                    $this->sendMetaMessage($phone, "❌ *Service Unavailable:* This school's WhatsApp bot integration is currently {$reason}. Please contact the school administration.");
+                    return;
+                }
+                app()->instance('currentTenant', $tenant);
+                $this->loadTenantSettings($tenant);
+            }
+
+            $targetStudents = collect();
+            if (str_starts_with($buttonId, 'rc_all_')) {
+                $parts = explode('|', substr($buttonId, 7));
+                $term = isset($parts[0]) ? (int) $parts[0] : \App\Models\AcademicTerm::activeTermNumber();
+                $session = isset($parts[1]) && $parts[1] !== '' ? $parts[1] : (\App\Models\AcademicTerm::activeSessionName() ?: date('Y') . '/' . (date('Y') + 1));
+                if ($callerUser->role === 'parent') {
+                    $targetStudents = $callerUser->students()->get();
+                }
+            } else {
+                $parts = explode('|', substr($buttonId, 7));
+                $studentId = (int) $parts[0];
+                $term = isset($parts[1]) ? (int) $parts[1] : \App\Models\AcademicTerm::activeTermNumber();
+                $session = isset($parts[2]) && $parts[2] !== '' ? $parts[2] : (\App\Models\AcademicTerm::activeSessionName() ?: date('Y') . '/' . (date('Y') + 1));
+
+                $studentObj = \App\Models\Student::find($studentId);
+                $authorized = false;
+                if ($studentObj) {
+                    if ($callerUser->role === 'parent') {
+                        $authorized = $callerUser->students()->where('students.id', $studentObj->id)->exists();
+                    } elseif ($callerUser->role === 'student') {
+                        $authorized = (int) $studentObj->user_id === (int) $callerUser->id;
+                    } elseif (in_array($callerUser->role, ['admin', 'proprietor', 'superadmin', 'teacher'], true)) {
+                        $authorized = (int) $studentObj->tenant_id === (int) $callerUser->tenant_id;
+                    }
+                }
+
+                if ($studentObj && $authorized) {
+                    if (! empty($phoneDigits)) {
+                        \Illuminate\Support\Facades\Cache::put("whatsapp_active_student_{$phoneDigits}", $studentId, now()->addMinutes(30));
+                    }
+                    $targetStudents = collect([$studentObj]);
+                }
+            }
+
+            if ($targetStudents->isEmpty()) {
+                $this->sendMetaMessage($phone, "Sorry, I couldn't match that student record to your account.");
+                return;
+            }
+
+            $currency = config('academyhub.currency_symbol', '₦');
+            foreach ($targetStudents as $stObj) {
+                if (! $this->isStudentResultPublishedForTerm($stObj, $term, $session)) {
+                    $this->sendMetaMessage($phone, "⚠️ *{$stObj->full_name}*: The official report card for Term {$term} ({$session}) has not been published yet by the school administration.");
+                    continue;
+                }
+
+                $feeCheck = $this->isReportCardBlockedByFees($stObj, $term, $session);
+                if ($feeCheck['blocked']) {
+                    $balFmt = $currency . number_format($feeCheck['balance'], 2);
+                    $this->sendMetaMessage($phone, "⚠️ *{$stObj->full_name}*: Report card access for Term {$term} ({$session}) is currently restricted due to an outstanding Term {$term} fee balance of *{$balFmt}*. Please check with the school bursar.");
+                    continue;
+                }
+
+                if (! $this->dispatchStudentReportCardPdf($phone, $stObj, $term, $session)) {
+                    $this->sendMetaMessage($phone, "Sorry, I ran into a temporary issue generating *{$stObj->full_name}*'s PDF report card. Please try again in a moment.");
+                }
+            }
+
+            return;
+        }
 
         // 1. Check Login / Broadcast State Machine in Cache
         $cacheKey = "whatsapp_state_{$phone}";
@@ -4111,15 +4297,13 @@ class WhatsAppController extends Controller
                   "     • *Grade*: A\n" .
                   "   - LINE BREAKS: Use clear single line breaks between list items and double line breaks between subject blocks to make the message effortless and fast to read on any phone screen.\n" .
                   "10. DYNAMIC REPORT CARDS (PDF Delivery):\n" .
-                  "   - If a parent or user asks to download, receive, view, or get a PDF report card for a student, you MUST first verify if the results for the requested term and session are officially published (by checking if a matching term and session exists in the student's `published_results` list).\n" .
-                  "   - If the results are NOT officially published, you MUST NOT generate any '[SEND_PDF]' tag or '[AMBIGUOUS_REPORT_CARD]' tag. Instead, politely inform the user that the report card for that term/session has not been officially published yet by the school administration.\n" .
-                  "   - If they are published, check if they specified which student child they meant (if they have multiple children listed under students in the context).\n" .
-                  "   - If they have multiple children, and they did NOT explicitly name the child they want the report card for, you MUST output this exact hidden tag: '[AMBIGUOUS_REPORT_CARD: <term_number>|<academic_session>]' and politely ask them to choose.\n" .
-                  "   - If the student is clearly identified (or they only have one child), you MUST generate and append this exact hidden tag: '[SEND_PDF: <student_id>|<term_number>|<academic_session>]'\n" .
-                  "   - Resolve the <student_id> from the students in the context.\n" .
-                  "   - Resolve the <term_number> strictly as a digit: 1, 2, or 3. If a previous term is requested (e.g. 'first term', 'term 2'), resolve it to the correct digit. If no term is specified, default to the current active term from the academic_system metadata.\n" .
-                  "   - Resolve the <academic_session> in YYYY/YYYY format (e.g. '2026/2027'). If a previous session is mentioned (e.g. 'last year', '2025/2026'), resolve it. If no session is specified, default to the active session from the academic_system metadata.\n" .
-                  "   - You can output multiple SEND_PDF tags if they request report cards for multiple children or multiple terms in a single prompt.\n" .
+                  "   - If a parent or user asks to download, receive, view, or get a PDF report card, verify each target student's `published_results` list for the requested term and session.\n" .
+                  "   - If the results for a student are NOT officially published (no matching term & session in `published_results`), do NOT generate `[SEND_PDF]` for that student — politely inform the user that the report card for that term/session has not been officially published yet.\n" .
+                  "   - CRITICAL FEE RULE: NEVER refuse, withhold, or claim a student's report card cannot be sent due to unpaid school fees, `tuition_fees.status = 'not_yet_posted'`, or empty `recent_receipts` UNLESS `report_card_fee_locked` is explicitly `true` in that student's `published_results` entry for that exact term and session! Even if one child has receipts in `recent_receipts` and their sibling has `recent_receipts = []` or `tuition_fees.status = 'not_yet_posted'`, if `report_card_fee_locked` is `false` (i.e. `can_send_pdf` is `true`), you MUST send BOTH children's report cards using `[SEND_PDF]` and NEVER say the sibling hasn't paid!\n" .
+                  "   - If `report_card_fee_locked` IS explicitly `true` for a child's requested term, do not emit `[SEND_PDF]` for that locked child (politely state their `fee_balance_for_term`), while STILL emitting `[SEND_PDF]` for any other sibling whose `can_send_pdf` is `true`.\n" .
+                  "   - MULTI-CHILD REPORT CARD DELIVERY: If a parent has multiple children (e.g. 2 children) and asks for report cards generally (e.g. 'send me report card', 'send report cards', 'report card for my children', 'both', 'all') OR names multiple children, emit `[SEND_PDF: <student_id>|<term_number>|<academic_session>]` for EVERY child whose results are published and `can_send_pdf` is `true` so they receive all eligible children's report cards right away! Only use `[AMBIGUOUS_REPORT_CARD: <term_number>|<academic_session>]` if the parent has 3+ children and clearly asked for a single unnamed child.\n" .
+                  "   - Resolve `<student_id>` from the students in the context, `<term_number>` strictly as a digit (1, 2, or 3; default to `academic_system.active_term`), and `<academic_session>` in YYYY/YYYY format (default to `academic_system.active_session`).\n" .
+                  "   - NEVER paste raw URLs for report cards — always append `[SEND_PDF: <student_id>|<term_number>|<academic_session>]` (one tag per child/term requested).\n" .
                   "11. INTENT DETECTION & SUPPORT TICKETS: If the user indicates they want to report an issue, log a complaint, offer feedback, report missing grades/attendance, or request a call back from the school administration, you MUST append a hidden tag at the very end of your response: '[SUPPORT_TICKET_DETECTED: <message>]' where <message> is a clear, concise 1-sentence summary of the user's actual problem or concern. Do not include this tag for standard information questions (e.g. asking for grades, schedules, or events).\n" .
                   "12. HANDLING STUDENT RESULTS & SCORES (ALWAYS COMPLETE): Check if the child is specified (if multiple children and not named, ask which child). Look up `recent_scores` and `academic_summary`. CRITICAL COMPLETENESS RULE: Whenever a parent asks for their child's scores, CA scores, or results (e.g. 'What is my son's score?', 'Show results', 'CA scores'), you MUST list EVERY SINGLE SUBJECT in `recent_scores` for the latest term — NEVER summarize into 1–2 sentences and NEVER skip or omit subjects! Format each subject cleanly vertically (`📘 *Subject*`, `• CA 1: X/20`, `• CA 2: Y/20`). For CA-only scores (`release_mode = 'ca_only'` or `exam_score = null`), DO NOT display `Exam: 0/60`, DO NOT score out of `100`, and DO NOT give a grade of `E` or `F`; display `• *CA Total*: *<total_score>/<max_score>* (<percentage>%)` and finish with the overall `academic_summary.overall_percentage` and `performance_label` plus a brief note that term exams are not yet recorded. If asked about class rank/position, respect `academic_summary.position_policy`. For PDF Report Card requests, verify `published_results` before emitting `[SEND_PDF]`.\n" .
                   "13. ACTIVE SESSION STUDENT: If 'active_session_student_id' is set in the context (not null), this indicates the student the parent has been actively chatting about or selected recently. Prioritize this student in your answers unless the user names a different child. Additionally, if your answer resolves to or discusses a specific single student from the context, you MUST append a hidden tag at the very end of your response: '[ACTIVE_STUDENT_SELECTED: <student_id>]' where <student_id> is that student's ID from the context. Do not append this tag if you are talking about multiple children or general school information.\n" .
@@ -4143,7 +4327,7 @@ class WhatsAppController extends Controller
                   "25. TIMETABLE WEEKEND HANDLING: If a parent or student asks about today's timetable and today is Saturday or Sunday, do NOT show an empty schedule or a blank list. Instead, respond naturally: 'It's the weekend — no classes are scheduled today. School resumes on Monday.'\n" .
                   "26. SCORE SUMMARY WITH GRADE INSIGHT: When listing a student's academic scores, use `academic_summary.overall_percentage` and `academic_summary.performance_label` (which already accounts for CA-only vs Full Term) — NEVER divide CA-only totals by 100.\n" .
                   "27. ABSENCE EXCUSE SUBMISSION VIA CHAT: If a parent informs you that their child is sick, traveling, or unable to attend school today or on specific date(s) (e.g. 'Khalid is sick today and won't come to school', 'Amina will be absent tomorrow for a hospital visit'): Identify the student (using their name or active_session_student_id; if multiple children and ambiguous, ask which child first). Once identified, express genuine care (e.g. wishing the child a quick recovery) and append this exact hidden tag at the very end: '[LOG_ABSENCE_EXCUSE: <student_id>|<YYYY-MM-DD start>|<YYYY-MM-DD end>|<short reason>]' (default start and end date to today's date in YYYY-MM-DD if only 'today' is mentioned).\n" .
-                  "28. FEE RECEIPT PDF DELIVERY: If a parent asks for their payment receipt, last receipt, or proof of payment: Look up the student's `recent_receipts` list in the context. If a receipt exists, state the receipt number, amount, and date warmly and append this exact hidden tag at the very end: '[SEND_RECEIPT: <transaction_id>]'. If no receipts exist yet for that student, politely inform them that no recorded payments are on file yet.\n" .
+                  "28. FEE RECEIPT PDF DELIVERY: If a parent asks for their payment receipt, last receipt, or proof of payment: Look up each requested student's `recent_receipts` list in the context. If receipt(s) exist, state the receipt number, amount, and date warmly and append `[SEND_RECEIPT: <transaction_id>]` (you may append multiple `[SEND_RECEIPT: <transaction_id>]` tags if receipts for multiple children or payments are requested). IMPORTANT SIBLING CHECK: If a student has no receipts yet AND `sibling_payment_note` is present on that student (meaning 2+ payments for the same term were recorded under their sibling's profile), do NOT claim the parent hasn't paid for that child — explain kindly that multiple payments appear recorded under their sibling's name and advise contacting the school bursar on `school.phone` so one receipt can be reassigned to that child. Otherwise, if no receipts exist yet, politely inform them that no recorded payment receipt is on file yet.\n" .
                   "29. HUMAN ESCALATION HANDOFF: If a parent raises a sensitive or complex issue that requires human staff intervention (such as bullying, health/safety incident, fee discount/installment request, transfer letter, or explicitly asking to speak to the principal, bursar, or school office): Respond empathetically, share the school office phone/email from `school`, and append this exact hidden tag at the very end: '[ESCALATE_TO_OFFICE: <bursar|admin>|<concise 1-sentence summary>]' (use 'bursar' for finance/fee negotiations and 'admin' for everything else).\n" .
                   "30. STUDENT PHOTO DELIVERY: If a parent asks for their child's picture/photo and `has_passport_photo` is `true` for that student, confirm warmly and append '[SEND_PHOTO: <student_id>]' at the end. If `has_passport_photo` is `false`, let them know kindly that no photo has been uploaded for that child yet.";
 
@@ -4359,10 +4543,16 @@ class WhatsAppController extends Controller
 
             if ($ambiguousDetected) {
                 $buttons = [];
-                foreach ($user->students as $s) {
+                foreach ($user->students->take(2) as $s) {
                     $buttons[] = [
                         'id'    => "rc_std_{$s->id}|{$ambiguousTerm}|{$ambiguousSession}",
-                        'title' => $s->first_name . ' ' . substr($s->last_name, 0, 1) . '.'
+                        'title' => substr($s->first_name . ' ' . substr($s->last_name, 0, 1) . '.', 0, 20),
+                    ];
+                }
+                if ($user->students->count() >= 2) {
+                    $buttons[] = [
+                        'id'    => "rc_all_{$ambiguousTerm}|{$ambiguousSession}",
+                        'title' => 'Send All (' . $user->students->count() . ')',
                     ];
                 }
 
@@ -4379,25 +4569,67 @@ class WhatsAppController extends Controller
                 return;
             }
 
-            // Parse [SEND_PDF: student_id|term|session] tags
+            // Parse [SEND_PDF: student_id|term|session] tags (verified against caller's authorized students)
             $pdfRequests = [];
+            $blockedPdfNotices = [];
             if (preg_match_all('/\[SEND_PDF:\s*([^\]|]+)\|([^\]|]+)\|([^\]|]+)\]/i', $answer, $matches, PREG_SET_ORDER)) {
+                $allowedPdfStudentIds = null;
+                if ($user->role === 'parent') {
+                    $allowedPdfStudentIds = $user->students()->pluck('students.id')->map(fn ($id) => (int) $id)->all();
+                } elseif ($user->role === 'student') {
+                    $allowedPdfStudentIds = \App\Models\Student::where('user_id', $user->id)->pluck('id')->map(fn ($id) => (int) $id)->all();
+                }
+
+                $seenPdfKeys = [];
+                $currency = config('academyhub.currency_symbol', '₦');
+
                 foreach ($matches as $match) {
-                    $pdfStudentId = trim($match[1]);
+                    $pdfStudentId = (int) trim($match[1]);
                     $pdfTerm = (int) trim($match[2]);
                     $pdfSession = trim($match[3]);
-                    
-                    $studentObj = \App\Models\Student::find($pdfStudentId);
-                    if ($studentObj) {
-                        $pdfRequests[] = [
-                            'student' => $studentObj,
-                            'term'    => $pdfTerm,
-                            'session' => $pdfSession,
-                        ];
+
+                    if ($pdfStudentId <= 0 || $pdfTerm < 1 || $pdfTerm > 3 || $pdfSession === '') {
+                        continue;
                     }
+                    if ($allowedPdfStudentIds !== null && ! in_array($pdfStudentId, $allowedPdfStudentIds, true)) {
+                        continue;
+                    }
+
+                    $dedupKey = "{$pdfStudentId}|{$pdfTerm}|{$pdfSession}";
+                    if (isset($seenPdfKeys[$dedupKey])) {
+                        continue;
+                    }
+                    $seenPdfKeys[$dedupKey] = true;
+
+                    $studentObj = \App\Models\Student::find($pdfStudentId);
+                    if (! $studentObj) {
+                        continue;
+                    }
+
+                    if (! $this->isStudentResultPublishedForTerm($studentObj, $pdfTerm, $pdfSession)) {
+                        $blockedPdfNotices[] = "⚠️ *{$studentObj->full_name}*: Term {$pdfTerm} ({$pdfSession}) report card has not been officially published yet.";
+                        continue;
+                    }
+
+                    $feeCheck = $this->isReportCardBlockedByFees($studentObj, $pdfTerm, $pdfSession);
+                    if ($feeCheck['blocked']) {
+                        $balFmt = $currency . number_format($feeCheck['balance'], 2);
+                        $blockedPdfNotices[] = "⚠️ *{$studentObj->full_name}*: Term {$pdfTerm} ({$pdfSession}) report card is restricted due to an outstanding Term {$pdfTerm} fee balance of *{$balFmt}*.";
+                        continue;
+                    }
+
+                    $pdfRequests[] = [
+                        'student' => $studentObj,
+                        'term'    => $pdfTerm,
+                        'session' => $pdfSession,
+                    ];
                 }
                 // Strip all SEND_PDF tags from final response text
                 $answer = trim(preg_replace('/\[SEND_PDF:\s*.*?\]/i', '', $answer));
+            }
+
+            if (! empty($blockedPdfNotices)) {
+                $answer = trim($answer . "\n\n" . implode("\n", $blockedPdfNotices));
             }
 
             // Parse [SEND_RECEIPT: transaction_id or receipt_number] tags
@@ -4461,9 +4693,11 @@ class WhatsAppController extends Controller
             }
             \Illuminate\Support\Facades\Cache::put($historyKey, $history, now()->addMinutes(60));
 
-            // Combine AI text into the first attachment's caption when attachments exist (1 message instead of 2!)
-            $hasAttachments = !empty($photoRequests) || !empty($receiptRequests) || !empty($pdfRequests);
-            $mergeAnswerIntoCaption = $hasAttachments && !empty($answer) && mb_strlen($answer) <= 950;
+            // Combine AI text into the single attachment's caption when there is 1 attachment;
+            // when dispatching multiple PDFs (e.g. 2+ children's report cards), send the summary or let each PDF carry its own clear child caption.
+            $totalAttachmentCount = count($photoRequests) + count($receiptRequests) + count($pdfRequests);
+            $hasAttachments = $totalAttachmentCount > 0;
+            $mergeAnswerIntoCaption = $totalAttachmentCount === 1 && !empty($answer) && mb_strlen($answer) <= 950;
             $answerDispatched = false;
 
             if (!empty($answer) && !$mergeAnswerIntoCaption) {
@@ -4540,63 +4774,16 @@ class WhatsAppController extends Controller
 
             // Natively dispatch each requested PDF report card
             if (!empty($pdfRequests)) {
-                $isMetaProvider = config('services.whatsapp.provider', 'evolution') !== 'evolution';
-                $apiKey = config('services.whatsapp.api_key');
                 foreach ($pdfRequests as $req) {
                     $studentObj = $req['student'];
                     $pdfTerm = (int) $req['term'];
                     $pdfSession = (string) $req['session'];
-                    $filename = "report-card-{$studentObj->first_name}-{$studentObj->last_name}-Term{$pdfTerm}-" . str_replace('/', '-', $pdfSession) . ".pdf";
                     $caption = ($mergeAnswerIntoCaption && !$answerDispatched)
                         ? $answer
                         : "Official Term {$pdfTerm} ({$pdfSession}) Report Card for *{$studentObj->full_name}*";
 
-                    if ($isMetaProvider) {
-                        try {
-                            $studentObj->loadMissing(['schoolClass', 'section']);
-                            $tenantId = $studentObj->tenant_id ?? \App\Support\TenantSettings::tenantId();
-                            $template = ($tenantId ? \App\Support\TenantSettings::getForTenant('report_card_template', $tenantId) : null)
-                                ?: \App\Support\TenantSettings::get('report_card_template', 'elegant');
-                            $safeTemplate = preg_replace('/[^a-z0-9_-]/i', '', $template) ?: 'elegant';
-                            $data = app(\App\Support\ReportCardService::class)->build($studentObj, $pdfTerm, $pdfSession);
-                            $view = \App\Support\ReportCardService::viewForTemplate($safeTemplate);
-                            $pdfBytes = \Barryvdh\DomPDF\Facade\Pdf::loadView($view, [...$data])
-                                ->setPaper('a4', 'portrait')
-                                ->setOptions([
-                                    'dpi' => 72,
-                                    'isHtml5ParserEnabled' => true,
-                                    'isPhpEnabled' => false,
-                                    'defaultFont' => 'dejavu sans',
-                                ])
-                                ->output();
-
-                            $mediaId = $this->uploadMediaToMeta($pdfBytes, $filename, 'application/pdf');
-                            if ($mediaId && $this->sendMetaMessage($phone, $caption, 'meta_media_id:' . $mediaId, $filename)) {
-                                $answerDispatched = true;
-                            } else {
-                                \Illuminate\Support\Facades\Log::error('WhatsApp Cloud API: Report card media upload returned null', [
-                                    'student_id' => $studentObj->id,
-                                    'term' => $pdfTerm,
-                                    'session' => $pdfSession,
-                                ]);
-                            }
-                        } catch (\Throwable $e) {
-                            \Illuminate\Support\Facades\Log::error('WhatsApp Cloud API: Report card PDF generation/upload failed', [
-                                'student_id' => $studentObj->id,
-                                'error' => $e->getMessage(),
-                            ]);
-                        }
-                    } else {
-                        $reportUrl = route('whatsapp.report-card', [
-                            'studentId' => $studentObj->id,
-                            'key'       => $apiKey,
-                            'term'      => $pdfTerm,
-                            'session'   => $pdfSession,
-                            't'         => time()
-                        ]);
-                        if ($this->sendMetaMessage($phone, $caption, $reportUrl, $filename)) {
-                            $answerDispatched = true;
-                        }
+                    if ($this->dispatchStudentReportCardPdf($phone, $studentObj, $pdfTerm, $pdfSession, $caption)) {
+                        $answerDispatched = true;
                     }
                 }
             }

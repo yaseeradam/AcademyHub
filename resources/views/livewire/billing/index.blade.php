@@ -898,6 +898,32 @@
                                             <button type="button" wire:click="cancelEditTransaction" class="text-xs font-bold text-slate-500 hover:text-slate-700">Close</button>
                                         </div>
                                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                            @if ($editType === 'Income')
+                                                <div class="relative sm:col-span-2">
+                                                    <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Student *</label>
+                                                    <input
+                                                        wire:model.live.debounce.250ms="editStudentSearch"
+                                                        type="text"
+                                                        placeholder="Search student name or admission #..."
+                                                        class="input-compact w-full bg-white text-xs sm:text-sm"
+                                                    />
+                                                    @if ($this->editStudentResults->isNotEmpty())
+                                                        <div class="absolute z-50 mt-1 w-full max-h-48 overflow-y-auto rounded-xl bg-white border border-slate-200 shadow-xl divide-y divide-slate-100">
+                                                            @foreach ($this->editStudentResults as $cand)
+                                                                <button
+                                                                    type="button"
+                                                                    wire:click="selectEditStudent({{ $cand->id }})"
+                                                                    class="w-full px-3 py-2 text-left hover:bg-indigo-50 flex items-center justify-between text-xs"
+                                                                >
+                                                                    <span class="font-bold text-slate-800">{{ $cand->full_name }}</span>
+                                                                    <span class="text-slate-500">{{ $cand->schoolClass?->name }}{{ $cand->section ? ' (' . $cand->section->name . ')' : '' }} · {{ $cand->admission_number }}</span>
+                                                                </button>
+                                                            @endforeach
+                                                        </div>
+                                                    @endif
+                                                    @error('editStudentId') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
+                                                </div>
+                                            @endif
                                             <div>
                                                 <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Category *</label>
                                                 <input wire:model.live="editCategory" type="text" class="input-compact w-full bg-white text-xs sm:text-sm" />

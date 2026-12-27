@@ -99,6 +99,8 @@ class Index extends Component
     public string $voidReason = '';
 
     public ?int $editingTransactionId = null;
+    public ?int $editStudentId = null;
+    public string $editStudentSearch = '';
     public string $editType = 'Income';
     public string $editCategory = '';
     public ?string $editSession = null;
@@ -1216,6 +1218,42 @@ class Index extends Component
         $this->voidReason = '';
     }
 
+    #[Computed]
+    public function editStudentResults()
+    {
+        $term = trim($this->editStudentSearch);
+        if (strlen($term) < 1) {
+            return collect();
+        }
+
+        if ($this->editStudentId) {
+            $sel = Student::find($this->editStudentId);
+            if ($sel && $this->editStudentSearch === ($sel->full_name . ' (' . ($sel->admission_number ?? 'No Adm #') . ')')) {
+                return collect();
+            }
+        }
+
+        return Student::query()
+            ->with(['schoolClass', 'section'])
+            ->whereRaw('LOWER(status) = ?', ['active'])
+            ->where(function ($q) use ($term) {
+                $q->where('first_name', 'like', "%{$term}%")
+                  ->orWhere('last_name', 'like', "%{$term}%")
+                  ->orWhere('admission_number', 'like', "%{$term}%");
+            })
+            ->limit(10)
+            ->get();
+    }
+
+    public function selectEditStudent(int $id): void
+    {
+        $student = Student::with(['schoolClass', 'section'])->find($id);
+        if ($student) {
+            $this->editStudentId = $student->id;
+            $this->editStudentSearch = $student->full_name . ' (' . ($student->admission_number ?? 'No Adm #') . ')';
+        }
+    }
+
     public function startEditTransaction(int $transactionId): void
     {
         $user = auth()->user();
@@ -1224,10 +1262,14 @@ class Index extends Component
         $this->cancelVoid();
         $this->cancelDeleteTransaction();
 
-        $transaction = Transaction::query()->findOrFail($transactionId);
+        $transaction = Transaction::query()->with('student')->findOrFail($transactionId);
 
         $this->editingTransactionId = $transaction->id;
         $this->editType = (string) ($transaction->type ?: 'Income');
+        $this->editStudentId = $transaction->student_id ? (int) $transaction->student_id : null;
+        $this->editStudentSearch = $transaction->student
+            ? ($transaction->student->full_name . ' (' . ($transaction->student->admission_number ?? 'No Adm #') . ')')
+            : '';
         $this->editCategory = (string) ($transaction->category ?: '');
         $this->editSession = $transaction->session ?: $this->defaultSession();
         $this->editTerm = $transaction->term ? (int) $transaction->term : null;
@@ -1242,7 +1284,10 @@ class Index extends Component
     public function cancelEditTransaction(): void
     {
         $this->editingTransactionId = null;
+        $this->editStudentId = null;
+        $this->editStudentSearch = '';
         $this->resetValidation([
+            'editStudentId',
             'editCategory',
             'editSession',
             'editTerm',
@@ -1268,7 +1313,15 @@ class Index extends Component
             $this->editTerm = null;
         }
 
+        $transaction = Transaction::query()->findOrFail($this->editingTransactionId);
+
         $data = $this->validate([
+            'editStudentId'     => [
+                Rule::requiredIf(fn () => $transaction->type === 'Income'),
+                'nullable',
+                'integer',
+                Rule::exists('students', 'id')->when($user?->tenant_id, fn ($q) => $q->where('tenant_id', $user->tenant_id)),
+            ],
             'editCategory'      => ['required', 'string', 'max:255'],
             'editSession'       => ['nullable', 'string', 'max:25'],
             'editTerm'          => ['nullable', 'integer', 'between:1,3'],
@@ -1279,15 +1332,15 @@ class Index extends Component
             'editNotes'         => ['nullable', 'string', 'max:500'],
             'editDate'          => ['required', 'date'],
         ], [
+            'editStudentId.required'  => 'Please select a student for this payment.',
             'editCategory.required'   => 'Category is required.',
             'editAmountPaid.required' => 'Amount is required.',
             'editAmountPaid.min'      => 'Amount must be greater than zero.',
             'editDate.required'       => 'Date is required.',
         ]);
 
-        $transaction = Transaction::query()->findOrFail($this->editingTransactionId);
-
         $before = [
+            'student_id'     => $transaction->student_id,
             'category'       => $transaction->category,
             'session'        => $transaction->session,
             'term'           => $transaction->term,
@@ -1299,6 +1352,7 @@ class Index extends Component
         ];
 
         $transaction->update([
+            'student_id'     => $transaction->type === 'Income' ? (int) $data['editStudentId'] : null,
             'category'       => trim((string) $data['editCategory']),
             'session'        => $transaction->type === 'Income' ? (trim((string) ($data['editSession'] ?? '')) ?: null) : null,
             'term'           => $transaction->type === 'Income' ? ($data['editTerm'] ? (int) $data['editTerm'] : null) : null,
@@ -1313,6 +1367,7 @@ class Index extends Component
         Audit::log('billing.transaction_updated', $transaction, [
             'before' => $before,
             'after'  => [
+                'student_id'     => $transaction->student_id,
                 'category'       => $transaction->category,
                 'session'        => $transaction->session,
                 'term'           => $transaction->term,
