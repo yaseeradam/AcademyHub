@@ -431,4 +431,137 @@ class Student extends Model
 
         return $this->id >= 200 ? (int) $this->id : null;
     }
+
+    /**
+     * Format used in Billing search inputs once a student is selected.
+     */
+    public function billingSearchLabel(): string
+    {
+        return $this->full_name . ' (' . ($this->admission_number ?? 'No Adm #') . ')';
+    }
+
+    /**
+     * Intelligent multi-token & punctuation-tolerant student search.
+     *
+     * Supports:
+     * - Multi-word full names in any order (e.g. "Hassana Ibrahim", "Muazu Hussaini", skipping middle names)
+     * - Apostrophe, hyphen, space & slash normalization ("Muazu" <-> "Mu'Azu", "Saidu" <-> "Sa'idu",
+     *   "Alamin" <-> "Al-Amin" / "Al Amin", "Danjumma" <-> "Dan Jumma", "1087" / "b261087" <-> "AIAA-B26-1087")
+     * - Class & Section keywords (e.g. "Hussaini Green", "Basic 1 Gold", "Nursery Blue")
+     * - Guardian & linked Parent name, email, or phone number (including last-10 digits)
+     */
+    public function scopeMatchingSearch($query, ?string $rawSearch)
+    {
+        $trimmed = trim((string) $rawSearch);
+        if ($trimmed === '') {
+            return $query;
+        }
+
+        $tokens = array_values(array_filter(
+            preg_split('/[\s,;]+/u', $trimmed) ?: [],
+            fn ($tok) => mb_strlen($tok) >= 1
+        ));
+
+        if (empty($tokens)) {
+            return $query;
+        }
+
+        $normExpr = static function (string $col): string {
+            return "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(LOWER(COALESCE({$col}, '')), '''', ''), '’', ''), '`', ''), '-', ''), '/', ''), '.', ''), ' ', '')";
+        };
+
+        $fnNorm = $normExpr('students.first_name');
+        $lnNorm = $normExpr('students.last_name');
+        $admNorm = $normExpr('students.admission_number');
+        $gnNorm = $normExpr('students.guardian_name');
+        $gpNorm = "REPLACE(REPLACE(REPLACE(COALESCE(students.guardian_phone, ''), ' ', ''), '+', ''), '-', '')";
+
+        return $query->where(function ($outer) use ($tokens, $fnNorm, $lnNorm, $admNorm, $gnNorm, $gpNorm) {
+            foreach ($tokens as $token) {
+                $rawLower = mb_strtolower($token);
+                $cleanToken = preg_replace('/[\'’`\-\/\.\(\)\s]/u', '', $rawLower) ?? $rawLower;
+                $digitsOnly = preg_replace('/\D/', '', $token) ?? '';
+                $phoneTail = strlen($digitsOnly) >= 7 ? substr($digitsOnly, -10) : '';
+
+                $outer->where(function ($q) use ($token, $cleanToken, $phoneTail, $fnNorm, $lnNorm, $admNorm, $gnNorm, $gpNorm) {
+                    $q->where('students.first_name', 'like', "%{$token}%")
+                      ->orWhere('students.last_name', 'like', "%{$token}%")
+                      ->orWhere('students.admission_number', 'like', "%{$token}%")
+                      ->orWhere('students.guardian_name', 'like', "%{$token}%");
+
+                    if ($cleanToken !== '') {
+                        $likeClean = "%{$cleanToken}%";
+                        $q->orWhereRaw("{$fnNorm} LIKE ?", [$likeClean])
+                          ->orWhereRaw("{$lnNorm} LIKE ?", [$likeClean])
+                          ->orWhereRaw("{$admNorm} LIKE ?", [$likeClean])
+                          ->orWhereRaw("{$gnNorm} LIKE ?", [$likeClean]);
+                    }
+
+                    if ($phoneTail !== '') {
+                        $q->orWhereRaw("{$gpNorm} LIKE ?", ["%{$phoneTail}%"]);
+                    }
+
+                    $q->orWhereHas('schoolClass', function ($cq) use ($token, $cleanToken) {
+                        $cq->where('name', 'like', "%{$token}%");
+                        if ($cleanToken !== '') {
+                            $cq->orWhereRaw("REPLACE(REPLACE(LOWER(name), '-', ''), ' ', '') LIKE ?", ["%{$cleanToken}%"]);
+                        }
+                    });
+
+                    $q->orWhereHas('section', function ($sq) use ($token) {
+                        $sq->where('name', 'like', "%{$token}%");
+                    });
+
+                    $q->orWhereHas('parents', function ($pq) use ($token, $cleanToken, $phoneTail) {
+                        $pq->where('users.name', 'like', "%{$token}%")
+                           ->orWhere('users.email', 'like', "%{$token}%");
+                        if ($cleanToken !== '') {
+                            $pq->orWhereRaw("REPLACE(REPLACE(REPLACE(REPLACE(LOWER(COALESCE(users.name, '')), '''', ''), '’', ''), '-', ''), ' ', '') LIKE ?", ["%{$cleanToken}%"]);
+                        }
+                        if ($phoneTail !== '') {
+                            $pq->orWhere('users.whatsapp_phone', 'like', "%{$phoneTail}%");
+                        }
+                    });
+                });
+            }
+        });
+    }
+
+    /**
+     * Ranks exact admission-number / first-name / prefix matches ahead of partial matches.
+     */
+    public function scopeOrderBySearchRelevance($query, ?string $rawSearch)
+    {
+        $trimmed = trim((string) $rawSearch);
+        if ($trimmed === '') {
+            return $query->orderBy('students.first_name')->orderBy('students.last_name');
+        }
+
+        $lowerFull = mb_strtolower($trimmed);
+        $firstToken = mb_strtolower((string) (preg_split('/[\s,;]+/u', $trimmed)[0] ?? $trimmed));
+        $cleanFirst = preg_replace('/[\'’`\-\/\.\(\)\s]/u', '', $firstToken) ?? $firstToken;
+
+        return $query
+            ->orderByRaw(
+                "CASE
+                    WHEN LOWER(COALESCE(students.admission_number, '')) = ? THEN 0
+                    WHEN LOWER(COALESCE(students.admission_number, '')) LIKE ? THEN 1
+                    WHEN LOWER(COALESCE(students.first_name, '')) = ? THEN 2
+                    WHEN LOWER(COALESCE(students.first_name, '')) LIKE ? THEN 3
+                    WHEN REPLACE(REPLACE(LOWER(COALESCE(students.first_name, '')), '''', ''), '-', '') LIKE ? THEN 4
+                    WHEN LOWER(COALESCE(students.last_name, '')) LIKE ? THEN 5
+                    ELSE 6
+                END ASC",
+                [
+                    $lowerFull,
+                    "%{$lowerFull}",
+                    $firstToken,
+                    "{$firstToken}%",
+                    "{$cleanFirst}%",
+                    "{$firstToken}%",
+                ]
+            )
+            ->orderBy('students.first_name')
+            ->orderBy('students.last_name');
+    }
 }

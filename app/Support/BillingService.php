@@ -505,12 +505,7 @@ class BillingService
         }
 
         if ($search && trim($search) !== '') {
-            $s = trim($search);
-            $studentQuery->where(function ($q) use ($s) {
-                $q->where('first_name', 'like', "%{$s}%")
-                    ->orWhere('last_name', 'like', "%{$s}%")
-                    ->orWhere('admission_number', 'like', "%{$s}%");
-            });
+            $studentQuery->matchingSearch($search)->orderBySearchRelevance($search);
         }
 
         return $studentQuery

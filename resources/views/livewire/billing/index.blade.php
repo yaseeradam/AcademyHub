@@ -175,11 +175,11 @@
                     <div class="lg:col-span-7 space-y-4">
                         @if ($type === 'Income')
                             {{-- Fast Student Search & Picker --}}
-                            <div class="space-y-3">
-                                <div class="flex items-center justify-between">
+                            <div class="space-y-2.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
                                     <label class="block text-xs font-semibold text-slate-700 flex items-center gap-1.5">
                                         <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-                                        <span>Search Student (Name or Admission #) *</span>
+                                        <span>Search Student (Full Name, Admission #, Class/Section, or Parent Phone) *</span>
                                     </label>
                                     @if($this->selectedStudent)
                                         <button type="button" wire:click="clearSelectedStudent" class="text-xs text-rose-500 hover:text-rose-700 font-bold flex items-center gap-1">
@@ -188,51 +188,139 @@
                                     @endif
                                 </div>
 
-                                {{-- Live Search Autocomplete Input --}}
-                                <div class="relative">
+                                {{-- Quick Class Filter Pills (Visible & Optional) --}}
+                                @if ($this->classes->count() > 1)
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mr-0.5">Scope:</span>
+                                        <button
+                                            type="button"
+                                            wire:click="setSearchClassFilter(null)"
+                                            class="px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer {{ !$searchClassId ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}"
+                                        >
+                                            All Classes
+                                        </button>
+                                        @foreach ($this->classes as $clsPill)
+                                            <button
+                                                type="button"
+                                                wire:click="setSearchClassFilter({{ $clsPill->id }})"
+                                                class="px-2.5 py-0.5 rounded-full text-[11px] font-bold transition-colors cursor-pointer {{ (int) $searchClassId === (int) $clsPill->id ? 'bg-emerald-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200' }}"
+                                            >
+                                                {{ $clsPill->name }}
+                                            </button>
+                                        @endforeach
+                                    </div>
+                                @endif
+
+                                {{-- Live Search Autocomplete Input with Keyboard Navigation --}}
+                                @php
+                                    $matches = $this->searchResults;
+                                    $paidMap = $this->searchResultsPaidMap;
+                                    $showNoMatches = !$this->selectedStudent && mb_strlen(trim($studentSearch)) >= 2 && $matches->isEmpty();
+                                    $currencySym = config('academyhub.currency_symbol', '₦');
+                                @endphp
+                                <div
+                                    class="relative"
+                                    x-data="{
+                                        activeIndex: 0,
+                                        selectActive() {
+                                            const items = this.$refs.resultsList ? this.$refs.resultsList.querySelectorAll('[data-student-option]') : [];
+                                            if (items.length > 0) {
+                                                const idx = Math.max(0, Math.min(this.activeIndex, items.length - 1));
+                                                items[idx].click();
+                                            }
+                                        },
+                                        move(delta) {
+                                            const items = this.$refs.resultsList ? this.$refs.resultsList.querySelectorAll('[data-student-option]') : [];
+                                            if (!items.length) return;
+                                            this.activeIndex = (this.activeIndex + delta + items.length) % items.length;
+                                            items[this.activeIndex]?.scrollIntoView({ block: 'nearest' });
+                                        }
+                                    }"
+                                    x-effect="activeIndex = 0"
+                                >
                                     <div class="relative rounded-xl shadow-xs">
                                         <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-                                            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+                                            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
                                         </div>
-                                        <input type="text" 
-                                               wire:model.live.debounce.250ms="studentSearch" 
-                                               placeholder="Type student name or admission number (e.g. John or 2024/001)..." 
+                                        <input type="text"
+                                               wire:model.live.debounce.200ms="studentSearch"
+                                               @keydown.arrow-down.prevent="move(1)"
+                                               @keydown.arrow-up.prevent="move(-1)"
+                                               @keydown.enter.prevent="selectActive()"
+                                               autocomplete="off"
+                                               placeholder="Try full name (e.g. Hussaini Muazu), section (Hussaini Green), Adm # (1087), or parent phone..."
                                                class="w-full pl-10 pr-10 py-2.5 text-sm font-medium rounded-xl border-slate-300 bg-white text-slate-900 shadow-sm focus:border-emerald-500 focus:ring-emerald-500" />
                                         @if($studentSearch)
-                                            <button type="button" wire:click="clearSelectedStudent" class="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-rose-500">
+                                            <button type="button" wire:click="clearSelectedStudent" title="Clear search" class="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-rose-500">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                                             </button>
                                         @endif
                                     </div>
 
                                     {{-- Dropdown Instant Matches --}}
-                                    @if($this->searchResults->isNotEmpty())
-                                        <div class="absolute z-30 mt-1 w-full bg-white rounded-2xl shadow-xl border border-slate-200 max-h-64 overflow-y-auto divide-y divide-slate-100">
-                                            @foreach($this->searchResults as $res)
-                                                <button type="button" 
-                                                        wire:click="selectStudent({{ $res->id }})" 
-                                                        class="w-full text-left px-4 py-2.5 hover:bg-emerald-50 flex items-center justify-between group transition-colors">
-                                                    <div class="flex items-center gap-3">
-                                                        <div class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xs shrink-0">
+                                    @if($matches->isNotEmpty())
+                                        <div x-ref="resultsList" class="absolute z-30 mt-1 w-full bg-white rounded-2xl shadow-xl border border-slate-200 max-h-72 overflow-y-auto divide-y divide-slate-100">
+                                            <div class="px-3.5 py-1.5 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500 flex items-center justify-between sticky top-0 z-10 border-b border-slate-100">
+                                                <span>{{ $matches->count() }}{{ $matches->count() >= 20 ? '+' : '' }} matching {{ \Illuminate\Support\Str::plural('student', $matches->count()) }}</span>
+                                                <span class="hidden sm:inline text-slate-400">↑↓ Navigate · Enter to select</span>
+                                            </div>
+                                            @foreach($matches as $idx => $res)
+                                                @php
+                                                    $paidInfo = $paidMap[$res->id] ?? null;
+                                                    $linkedParent = $res->parents->first();
+                                                    $guardianLabel = $linkedParent?->name ?: $res->guardian_name;
+                                                    $guardianPhone = $linkedParent?->whatsapp_phone ?: $res->guardian_phone;
+                                                @endphp
+                                                <button type="button"
+                                                        data-student-option
+                                                        wire:key="billing-search-opt-{{ $res->id }}"
+                                                        wire:click="selectStudent({{ $res->id }})"
+                                                        @mouseenter="activeIndex = {{ $idx }}"
+                                                        :class="activeIndex === {{ $idx }} ? 'bg-emerald-50/90' : 'bg-white hover:bg-emerald-50/60'"
+                                                        class="w-full text-left px-3.5 py-2.5 flex items-center justify-between gap-2 group transition-colors cursor-pointer">
+                                                    <div class="flex items-center gap-3 min-w-0">
+                                                        <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-extrabold text-xs shrink-0 border border-emerald-200">
                                                             {{ strtoupper(substr($res->first_name, 0, 1) . substr($res->last_name, 0, 1)) }}
                                                         </div>
-                                                        <div>
-                                                            <div class="text-sm font-bold text-slate-900 group-hover:text-emerald-700">
-                                                                {{ $res->full_name }}
+                                                        <div class="min-w-0">
+                                                            <div class="text-sm font-bold text-slate-900 group-hover:text-emerald-800 flex flex-wrap items-center gap-1.5">
+                                                                <span class="truncate">{{ $res->full_name }}</span>
+                                                                @if ($paidInfo)
+                                                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300" title="Already recorded for selected session/term">
+                                                                        ✓ Paid {{ $currencySym }}{{ number_format($paidInfo['paid'], 0) }}{{ $term ? ' · T' . $term : '' }}
+                                                                    </span>
+                                                                @endif
                                                             </div>
-                                                            <div class="text-xs text-slate-500 flex items-center gap-2">
-                                                                <span class="font-mono bg-slate-100 px-1.5 py-0.5 rounded text-[11px]">{{ $res->admission_number ?? 'No Adm #' }}</span>
-                                                                <span>&bull;</span>
-                                                                <span>{{ $res->schoolClass?->name ?? 'No Class' }} @if($res->section)({{ $res->section->name }})@endif</span>
+                                                            <div class="text-xs text-slate-500 flex flex-wrap items-center gap-1.5 mt-0.5">
+                                                                <span class="font-mono bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded text-[11px] border border-slate-200">{{ $res->admission_number ?? 'No Adm #' }}</span>
+                                                                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                                                    {{ $res->schoolClass?->name ?? 'No Class' }}{{ $res->section ? ' · ' . $res->section->name : '' }}
+                                                                </span>
+                                                                @if ($guardianLabel || $guardianPhone)
+                                                                    <span class="text-[11px] text-slate-400 truncate">
+                                                                        &bull; {{ $guardianLabel ?: 'Guardian' }}{{ $guardianPhone ? ' (' . $guardianPhone . ')' : '' }}
+                                                                    </span>
+                                                                @endif
                                                             </div>
                                                         </div>
                                                     </div>
-                                                    <span class="text-xs font-bold text-emerald-600 group-hover:translate-x-0.5 transition-transform flex items-center gap-1">
+                                                    <span class="text-xs font-bold text-emerald-600 group-hover:translate-x-0.5 transition-transform flex items-center gap-0.5 shrink-0">
                                                         Select
                                                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                                                     </span>
                                                 </button>
                                             @endforeach
+                                        </div>
+                                    @elseif($showNoMatches)
+                                        <div class="absolute z-30 mt-1 w-full bg-white rounded-2xl shadow-lg border border-slate-200 px-4 py-3.5 text-xs text-slate-600 flex items-center justify-between gap-2">
+                                            <div>
+                                                No active student matched <strong class="text-slate-900">"{{ trim($studentSearch) }}"</strong>{{ $searchClassId ? ' in the selected class' : '' }}.
+                                            </div>
+                                            @if ($searchClassId)
+                                                <button type="button" wire:click="setSearchClassFilter(null)" class="shrink-0 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold border border-emerald-200 hover:bg-emerald-100">
+                                                    Search All Classes
+                                                </button>
+                                            @endif
                                         </div>
                                     @endif
                                 </div>
@@ -645,6 +733,24 @@
                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                             <span>Export CSV</span>
                         </a>
+                    @endif
+                </div>
+            </div>
+            <div class="mb-3">
+                <div class="relative">
+                    <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    </div>
+                    <input
+                        wire:model.live.debounce.250ms="filterSearch"
+                        type="text"
+                        placeholder="Quick search payments by student full name, class/section, admission #, receipt # (e.g. REC-0004), payer, or reference..."
+                        class="input-compact text-xs sm:text-sm w-full pl-9 pr-9"
+                    />
+                    @if ($filterSearch !== '')
+                        <button type="button" wire:click="$set('filterSearch', '')" class="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-rose-500">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                        </button>
                     @endif
                 </div>
             </div>
@@ -1126,7 +1232,7 @@
                     <div>
                         <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Search Student</label>
                         <div class="relative">
-                            <input wire:model.live.debounce.300ms="debtorsSearch" type="text" placeholder="Name or Adm No..." class="input-compact text-xs sm:text-sm w-full pl-8" />
+                            <input wire:model.live.debounce.250ms="debtorsSearch" type="text" placeholder="Full name, section, Adm #, or phone..." class="input-compact text-xs sm:text-sm w-full pl-8" />
                             <svg class="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                         </div>
                     </div>
@@ -1328,7 +1434,7 @@
                     <div>
                         <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Filter in Class</label>
                         <div class="relative">
-                            <input wire:model.live.debounce.250ms="registerSearch" type="text" placeholder="Search student..." class="input-compact text-xs sm:text-sm w-full pl-8 bg-white" />
+                            <input wire:model.live.debounce.250ms="registerSearch" type="text" placeholder="Full name, section, Adm #, or phone..." class="input-compact text-xs sm:text-sm w-full pl-8 bg-white" />
                             <svg class="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                         </div>
                     </div>
@@ -1667,13 +1773,13 @@
                     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                         <div class="relative sm:col-span-2">
                             <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">Student *</label>
-                            <input type="text" wire:model.live.debounce.250ms="discountStudentSearch" placeholder="Search student name or admission #..." class="input-compact w-full text-sm" />
+                            <input type="text" wire:model.live.debounce.250ms="discountStudentSearch" placeholder="Full name, class/section, admission #, or parent phone..." class="input-compact w-full text-sm" />
                             @if($this->discountSearchResults->isNotEmpty())
                                 <div class="absolute z-30 mt-1 w-full bg-white rounded-xl shadow-lg border border-slate-200 max-h-56 overflow-y-auto divide-y divide-slate-100">
                                     @foreach($this->discountSearchResults as $st)
                                         <button type="button" wire:click="selectDiscountStudent({{ $st->id }})" class="w-full text-left px-3.5 py-2 hover:bg-teal-50 flex items-center justify-between text-xs">
                                             <span class="font-bold text-slate-900">{{ $st->full_name }}</span>
-                                            <span class="font-mono text-slate-500">{{ $st->admission_number }} · {{ $st->schoolClass?->name }}</span>
+                                            <span class="font-mono text-slate-500">{{ $st->admission_number }} · {{ $st->schoolClass?->name }}{{ $st->section ? ' (' . $st->section->name . ')' : '' }}</span>
                                         </button>
                                     @endforeach
                                 </div>

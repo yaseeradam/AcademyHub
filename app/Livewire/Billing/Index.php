@@ -34,6 +34,7 @@ class Index extends Component
 
     public ?int $studentId = null;
     public string $studentSearch = '';
+    public ?int $searchClassId = null;
     public ?int $selectedClassId = null;
     public string $type = 'Income';
     public string $category = 'Tuition';
@@ -56,6 +57,7 @@ class Index extends Component
     public string $registerCategory = 'Tuition';
     public string $registerSearch = '';
 
+    public string $filterSearch = '';
     public ?string $filterType = null;
     public string $filterCategory = '';
     public ?int $filterClassId = null;
@@ -176,6 +178,30 @@ class Index extends Component
         } elseif ($this->type === 'Income' && trim($this->category) === '') {
             $this->category = 'Tuition';
         }
+    }
+
+    public function updatedStudentSearch(): void
+    {
+        $this->confirmOverpayment = false;
+        $this->overpaymentWarning = '';
+
+        if ($this->studentId) {
+            $current = $this->selectedStudent;
+            if (! $current || trim($this->studentSearch) !== $current->billingSearchLabel()) {
+                $this->studentId = null;
+            }
+        }
+    }
+
+    public function setSearchClassFilter(?int $classId): void
+    {
+        $this->searchClassId = ($this->searchClassId === $classId) ? null : $classId;
+    }
+
+    public function updatedFilterSearch(): void
+    {
+        $this->resetPage();
+        $this->dispatch('$refresh');
     }
 
     public function updatedStudentId($value): void
@@ -365,26 +391,69 @@ class Index extends Component
     public function searchResults()
     {
         $term = trim($this->studentSearch);
-        if (strlen($term) < 1) {
+        if (mb_strlen($term) < 1) {
             return collect();
         }
 
         // If search string matches the current selected student's display text, don't show dropdown
-        if ($this->selectedStudent && $this->studentSearch === ($this->selectedStudent->full_name . ' (' . ($this->selectedStudent->admission_number ?? 'No Adm #') . ')')) {
+        if ($this->selectedStudent && $term === $this->selectedStudent->billingSearchLabel()) {
             return collect();
         }
 
         return Student::query()
-            ->with(['schoolClass', 'section'])
+            ->with(['schoolClass', 'section', 'parents:id,name,whatsapp_phone'])
             ->whereRaw('LOWER(status) = ?', ['active'])
-            ->where(function ($q) use ($term) {
-                $q->where('first_name', 'like', "%{$term}%")
-                  ->orWhere('last_name', 'like', "%{$term}%")
-                  ->orWhere('admission_number', 'like', "%{$term}%");
-            })
-            ->when($this->selectedClassId, fn($q) => $q->where('class_id', $this->selectedClassId))
-            ->limit(10)
+            ->when($this->searchClassId, fn ($q) => $q->where('class_id', $this->searchClassId))
+            ->matchingSearch($term)
+            ->orderBySearchRelevance($term)
+            ->limit(20)
             ->get();
+    }
+
+    /**
+     * Pre-aggregates recorded payments for the current dropdown candidates in the selected Session/Term/Category
+     * so the Bursar immediately sees which twin/student already paid before clicking.
+     *
+     * @return array<int, array{paid: float, count: int, last_receipt: ?string}>
+     */
+    #[Computed]
+    public function searchResultsPaidMap(): array
+    {
+        $results = $this->searchResults;
+        if ($results->isEmpty()) {
+            return [];
+        }
+
+        $ids = $results->pluck('id')->all();
+        $cat = trim($this->category) !== '' ? trim($this->category) : 'Tuition';
+        $sess = $this->session ?: $this->defaultSession();
+        $t = $this->term ? (int) $this->term : null;
+
+        $rows = Transaction::query()
+            ->whereIn('student_id', $ids)
+            ->where('type', 'Income')
+            ->where('is_void', false)
+            ->where('category', $cat)
+            ->when($sess, fn ($q) => $q->where('session', $sess))
+            ->when($t !== null, fn ($q) => $q->where('term', $t))
+            ->orderByDesc('id')
+            ->get(['student_id', 'amount_paid', 'receipt_number']);
+
+        $map = [];
+        foreach ($rows as $row) {
+            $sid = (int) $row->student_id;
+            if (! isset($map[$sid])) {
+                $map[$sid] = [
+                    'paid'         => 0.0,
+                    'count'        => 0,
+                    'last_receipt' => $row->receipt_number,
+                ];
+            }
+            $map[$sid]['paid'] += (float) $row->amount_paid;
+            $map[$sid]['count']++;
+        }
+
+        return $map;
     }
 
     #[Computed]
@@ -431,12 +500,7 @@ class Index extends Component
         }
 
         if (trim($this->registerSearch) !== '') {
-            $s = trim($this->registerSearch);
-            $query->where(function ($q) use ($s) {
-                $q->where('first_name', 'like', "%{$s}%")
-                  ->orWhere('last_name', 'like', "%{$s}%")
-                  ->orWhere('admission_number', 'like', "%{$s}%");
-            });
+            $query->matchingSearch($this->registerSearch);
         }
 
         $students = $query->get();
@@ -597,6 +661,18 @@ class Index extends Component
 
         if (!$this->includeVoided) {
             $query->where('is_void', false);
+        }
+
+        if (trim($this->filterSearch) !== '') {
+            $s = trim($this->filterSearch);
+            $query->where(function ($q) use ($s) {
+                $q->where('receipt_number', 'like', "%{$s}%")
+                  ->orWhere('payer_name', 'like', "%{$s}%")
+                  ->orWhere('reference', 'like', "%{$s}%")
+                  ->orWhere('notes', 'like', "%{$s}%")
+                  ->orWhere('category', 'like', "%{$s}%")
+                  ->orWhereHas('student', fn ($sq) => $sq->matchingSearch($s));
+            });
         }
 
         if ($this->filterType) {
@@ -908,24 +984,21 @@ class Index extends Component
     public function discountSearchResults()
     {
         $term = trim($this->discountStudentSearch);
-        if (strlen($term) < 1) {
+        if (mb_strlen($term) < 1) {
             return collect();
         }
         if ($this->discountStudentId) {
             $sel = Student::find($this->discountStudentId);
-            if ($sel && $this->discountStudentSearch === ($sel->full_name . ' (' . ($sel->admission_number ?? 'No Adm #') . ')')) {
+            if ($sel && $term === $sel->billingSearchLabel()) {
                 return collect();
             }
         }
         return Student::query()
-            ->with(['schoolClass'])
+            ->with(['schoolClass', 'section'])
             ->whereRaw('LOWER(status) = ?', ['active'])
-            ->where(function ($q) use ($term) {
-                $q->where('first_name', 'like', "%{$term}%")
-                  ->orWhere('last_name', 'like', "%{$term}%")
-                  ->orWhere('admission_number', 'like', "%{$term}%");
-            })
-            ->limit(10)
+            ->matchingSearch($term)
+            ->orderBySearchRelevance($term)
+            ->limit(15)
             ->get();
     }
 
@@ -1047,6 +1120,7 @@ class Index extends Component
     public function clearSelectedStudent(): void
     {
         $this->studentId = null;
+        $this->selectedClassId = null;
         $this->studentSearch = '';
         $this->amountPaid = '';
     }
@@ -1152,7 +1226,7 @@ class Index extends Component
                 $this->showReceiptModal = true;
             }
 
-            $this->reset(['studentId', 'studentSearch', 'amountPaid', 'reference', 'payerName', 'notes', 'confirmOverpayment', 'overpaymentWarning']);
+            $this->reset(['studentId', 'selectedClassId', 'studentSearch', 'amountPaid', 'reference', 'payerName', 'notes', 'confirmOverpayment', 'overpaymentWarning']);
             $this->clearBursarDashboardCache();
 
             // Force refresh of computed properties
@@ -1222,13 +1296,13 @@ class Index extends Component
     public function editStudentResults()
     {
         $term = trim($this->editStudentSearch);
-        if (strlen($term) < 1) {
+        if (mb_strlen($term) < 1) {
             return collect();
         }
 
         if ($this->editStudentId) {
             $sel = Student::find($this->editStudentId);
-            if ($sel && $this->editStudentSearch === ($sel->full_name . ' (' . ($sel->admission_number ?? 'No Adm #') . ')')) {
+            if ($sel && $term === $sel->billingSearchLabel()) {
                 return collect();
             }
         }
@@ -1236,12 +1310,9 @@ class Index extends Component
         return Student::query()
             ->with(['schoolClass', 'section'])
             ->whereRaw('LOWER(status) = ?', ['active'])
-            ->where(function ($q) use ($term) {
-                $q->where('first_name', 'like', "%{$term}%")
-                  ->orWhere('last_name', 'like', "%{$term}%")
-                  ->orWhere('admission_number', 'like', "%{$term}%");
-            })
-            ->limit(10)
+            ->matchingSearch($term)
+            ->orderBySearchRelevance($term)
+            ->limit(15)
             ->get();
     }
 
