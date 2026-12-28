@@ -74,14 +74,12 @@ class Index extends Component
     #[Computed]
     public function users()
     {
-        $query = User::query()->with(['tenant'])->orderBy('name');
+        $query = User::query()->with(['tenant']);
 
-        if ($this->search) {
-            $q = trim($this->search);
-            $query->where(function ($w) use ($q) {
-                $w->where('name', 'like', "%{$q}%")
-                    ->orWhere('email', 'like', "%{$q}%");
-            });
+        if (trim((string) $this->search) !== '') {
+            $query->matchingSearch($this->search)->orderBySearchRelevance($this->search);
+        } else {
+            $query->orderBy('name');
         }
 
         if ($this->roleFilter) {

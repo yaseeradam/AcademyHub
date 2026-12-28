@@ -69,12 +69,7 @@ class K40StudentsPdfController extends Controller
         }
 
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('first_name', 'like', "%{$search}%")
-                    ->orWhere('last_name', 'like', "%{$search}%")
-                    ->orWhere('admission_number', 'like', "%{$search}%")
-                    ->orWhere('k40_uid', 'like', "%{$search}%");
-            });
+            $query->matchingSearch($search);
         }
 
         // Sorting: Group by Class, then Section, then K40 UID (nulls last) or Name

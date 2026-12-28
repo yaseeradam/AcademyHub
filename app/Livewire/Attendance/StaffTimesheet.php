@@ -102,11 +102,12 @@ class StaffTimesheet extends Component
         $staffQuery = User::withoutGlobalScopes()
             ->when($tenantId, fn($q) => $q->where('tenant_id', $tenantId))
             ->whereIn('role', ['teacher', 'admin', 'bursar'])
-            ->where('is_active', true)
-            ->orderBy('name');
+            ->where('is_active', true);
 
-        if ($this->search) {
-            $staffQuery->where('name', 'like', '%' . trim($this->search) . '%');
+        if (trim((string) $this->search) !== '') {
+            $staffQuery->matchingSearch($this->search)->orderBySearchRelevance($this->search);
+        } else {
+            $staffQuery->orderBy('name');
         }
 
         $staffMembers = $staffQuery->get();

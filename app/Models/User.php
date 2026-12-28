@@ -398,5 +398,83 @@ class User extends Authenticatable
 
         return $url;
     }
+
+    /**
+     * Multi-token, punctuation- and phone-tolerant user search (staff, teachers, parents, admins).
+     * When $includeLinkedStudents is true, also matches parents by their children's name, class/section, or admission #.
+     */
+    public function scopeMatchingSearch($query, ?string $rawSearch, bool $includeLinkedStudents = false)
+    {
+        $trimmed = trim((string) $rawSearch);
+        if ($trimmed === '') {
+            return $query;
+        }
+
+        $tokens = array_values(array_filter(
+            preg_split('/[\s,;]+/u', $trimmed) ?: [],
+            fn ($tok) => mb_strlen($tok) >= 1
+        ));
+
+        if (empty($tokens)) {
+            return $query;
+        }
+
+        $nameNorm = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(LOWER(COALESCE(users.name, '')), '''', ''), '’', ''), '`', ''), '-', ''), '.', ''), ' ', '')";
+        $phoneNorm = "REPLACE(REPLACE(REPLACE(COALESCE(users.whatsapp_phone, ''), ' ', ''), '+', ''), '-', '')";
+
+        return $query->where(function ($outer) use ($tokens, $nameNorm, $phoneNorm, $includeLinkedStudents) {
+            foreach ($tokens as $token) {
+                $rawLower = mb_strtolower($token);
+                $cleanToken = preg_replace('/[\'’`\-\/\.\(\)\s]/u', '', $rawLower) ?? $rawLower;
+                $digitsOnly = preg_replace('/\D/', '', $token) ?? '';
+                $phoneTail = strlen($digitsOnly) >= 7 ? substr($digitsOnly, -10) : '';
+
+                $outer->where(function ($q) use ($token, $cleanToken, $phoneTail, $nameNorm, $phoneNorm, $includeLinkedStudents) {
+                    $q->where('users.name', 'like', "%{$token}%")
+                      ->orWhere('users.email', 'like', "%{$token}%")
+                      ->orWhere('users.role', 'like', "%{$token}%")
+                      ->orWhere('users.k40_uid', 'like', "%{$token}%");
+
+                    if ($cleanToken !== '') {
+                        $q->orWhereRaw("{$nameNorm} LIKE ?", ["%{$cleanToken}%"]);
+                    }
+
+                    if ($phoneTail !== '') {
+                        $q->orWhereRaw("{$phoneNorm} LIKE ?", ["%{$phoneTail}%"]);
+                    }
+
+                    if ($includeLinkedStudents) {
+                        $q->orWhereHas('students', fn ($sq) => $sq->matchingSearch($token));
+                    }
+                });
+            }
+        });
+    }
+
+    /**
+     * Ranks exact name/prefix matches ahead of partial matches.
+     */
+    public function scopeOrderBySearchRelevance($query, ?string $rawSearch)
+    {
+        $trimmed = trim((string) $rawSearch);
+        if ($trimmed === '') {
+            return $query->orderBy('users.name');
+        }
+
+        $lowerFull = mb_strtolower($trimmed);
+        $firstToken = mb_strtolower((string) (preg_split('/[\s,;]+/u', $trimmed)[0] ?? $trimmed));
+
+        return $query
+            ->orderByRaw(
+                "CASE
+                    WHEN LOWER(COALESCE(users.name, '')) = ? THEN 0
+                    WHEN LOWER(COALESCE(users.name, '')) LIKE ? THEN 1
+                    WHEN LOWER(COALESCE(users.email, '')) LIKE ? THEN 2
+                    ELSE 3
+                END ASC",
+                [$lowerFull, "{$firstToken}%", "{$firstToken}%"]
+            )
+            ->orderBy('users.name');
+    }
 }
 

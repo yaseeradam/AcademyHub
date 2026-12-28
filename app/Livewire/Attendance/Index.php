@@ -653,11 +653,17 @@ class Index extends Component
     {
         $query = trim($this->search);
         if ($query !== '') {
-            $q = mb_strtolower($query);
-            $students = $students->filter(function (Student $student) use ($q, $query) {
-                $name = mb_strtolower($student->full_name);
-                $adm  = (string) ($student->admission_number ?? '');
-                return str_contains($name, $q) || str_contains($adm, $query);
+            $students = $students->filter(function (Student $student) use ($query) {
+                $haystack = implode(' ', array_filter([
+                    $student->full_name,
+                    $student->admission_number,
+                    $student->guardian_name,
+                    $student->guardian_phone,
+                    $student->schoolClass?->name,
+                    $student->section?->name,
+                    $student->k40_uid ? (string) $student->k40_uid : null,
+                ]));
+                return Student::matchesSearchText($haystack, $query);
             });
         }
         if ($this->onlyExceptions) {

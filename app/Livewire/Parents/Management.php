@@ -71,17 +71,18 @@ class Management extends Component
     #[Computed]
     public function parents(): \Illuminate\Pagination\LengthAwarePaginator
     {
-        return User::query()
-            ->where('role', 'parent')
-            ->when($this->search, function ($query) {
-                $query->where(function ($q) {
-                    $q->where('name', 'like', '%' . $this->search . '%')
-                      ->orWhere('email', 'like', '%' . $this->search . '%');
-                });
-            })
+        $query = User::query()->where('role', 'parent');
+
+        if (trim((string) $this->search) !== '') {
+            $query->matchingSearch($this->search, includeLinkedStudents: true)
+                ->orderBySearchRelevance($this->search);
+        } else {
+            $query->orderBy('name');
+        }
+
+        return $query
             ->with(['students.schoolClass'])
             ->withCount('students')
-            ->orderBy('name')
             ->paginate(10);
     }
 
@@ -196,19 +197,8 @@ class Management extends Component
         return Student::query()
             ->when($user?->tenant_id, fn($q) => $q->where('tenant_id', $user->tenant_id))
             ->with(['schoolClass', 'section'])
-            ->when($search !== '', function ($query) use ($search) {
-                $escaped = addcslashes($search, '%_');
-                $query->where(function ($q) use ($escaped) {
-                    $q->where('first_name', 'like', "%{$escaped}%")
-                      ->orWhere('last_name', 'like', "%{$escaped}%")
-                      ->orWhere('admission_number', 'like', "%{$escaped}%")
-                      ->orWhereHas('schoolClass', function ($cq) use ($escaped) {
-                          $cq->where('name', 'like', "%{$escaped}%");
-                      });
-                });
-            })
-            ->orderBy('first_name')
-            ->orderBy('last_name')
+            ->when($search !== '', fn ($query) => $query->matchingSearch($search)->orderBySearchRelevance($search))
+            ->when($search === '', fn ($query) => $query->orderBy('first_name')->orderBy('last_name'))
             ->limit(60)
             ->get();
     }

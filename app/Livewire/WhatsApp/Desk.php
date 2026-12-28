@@ -73,10 +73,13 @@ class Desk extends Component
 
         if (trim($this->search) !== '') {
             $s = trim($this->search);
-            $query->where(function ($q) use ($s) {
+            $digits = preg_replace('/\D/', '', $s) ?? '';
+            $phoneTail = strlen($digits) >= 7 ? substr($digits, -10) : '';
+            $query->where(function ($q) use ($s, $phoneTail) {
                 $q->where('message', 'like', "%{$s}%")
                   ->orWhere('phone', 'like', "%{$s}%")
-                  ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$s}%")->orWhere('email', 'like', "%{$s}%"));
+                  ->when($phoneTail !== '', fn ($pq) => $pq->orWhere('phone', 'like', "%{$phoneTail}%"))
+                  ->orWhereHas('user', fn ($u) => $u->matchingSearch($s, includeLinkedStudents: true));
             });
         }
 

@@ -487,7 +487,8 @@ class Student extends Model
                     $q->where('students.first_name', 'like', "%{$token}%")
                       ->orWhere('students.last_name', 'like', "%{$token}%")
                       ->orWhere('students.admission_number', 'like', "%{$token}%")
-                      ->orWhere('students.guardian_name', 'like', "%{$token}%");
+                      ->orWhere('students.guardian_name', 'like', "%{$token}%")
+                      ->orWhere('students.k40_uid', 'like', "%{$token}%");
 
                     if ($cleanToken !== '') {
                         $likeClean = "%{$cleanToken}%";
@@ -563,5 +564,46 @@ class Student extends Model
             )
             ->orderBy('students.first_name')
             ->orderBy('students.last_name');
+    }
+
+    /**
+     * In-memory multi-token, punctuation- and space-normalized match helper
+     * (for pre-loaded collections like Attendance roll calls and Biometric punch logs).
+     */
+    public static function matchesSearchText(string $haystack, ?string $rawSearch): bool
+    {
+        $trimmed = trim((string) $rawSearch);
+        if ($trimmed === '') {
+            return true;
+        }
+
+        $tokens = array_values(array_filter(
+            preg_split('/[\s,;]+/u', $trimmed) ?: [],
+            fn ($tok) => mb_strlen($tok) >= 1
+        ));
+
+        if (empty($tokens)) {
+            return true;
+        }
+
+        $hayLower = mb_strtolower($haystack);
+        $hayClean = preg_replace('/[\'’`\-\/\.\(\)\s\+]/u', '', $hayLower) ?? $hayLower;
+
+        foreach ($tokens as $token) {
+            $tokLower = mb_strtolower($token);
+            $tokClean = preg_replace('/[\'’`\-\/\.\(\)\s\+]/u', '', $tokLower) ?? $tokLower;
+            $digits = preg_replace('/\D/', '', $token) ?? '';
+            $phoneTail = strlen($digits) >= 7 ? substr($digits, -10) : '';
+
+            $matched = str_contains($hayLower, $tokLower)
+                || ($tokClean !== '' && str_contains($hayClean, $tokClean))
+                || ($phoneTail !== '' && str_contains($hayClean, $phoneTail));
+
+            if (! $matched) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

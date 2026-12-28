@@ -139,16 +139,13 @@ class Manager extends Component
         $query = Student::query()
             ->with(['schoolClass', 'section', 'user'])
             ->where('class_id', $this->classId)
-            ->where('status', 'Active')
-            ->orderBy('last_name');
+            ->where('status', 'Active');
 
         $search = trim($this->search);
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('first_name', 'like', "%{$search}%")
-                    ->orWhere('last_name', 'like', "%{$search}%")
-                    ->orWhere('admission_number', 'like', "%{$search}%");
-            });
+            $query->matchingSearch($search)->orderBySearchRelevance($search);
+        } else {
+            $query->orderBy('last_name');
         }
 
         return $query->limit(200)->get();

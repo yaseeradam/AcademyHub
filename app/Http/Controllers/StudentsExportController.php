@@ -65,13 +65,7 @@ class StudentsExportController extends Controller
         }
 
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('first_name', 'like', "%{$search}%")
-                    ->orWhere('last_name', 'like', "%{$search}%")
-                    ->orWhere('admission_number', 'like', "%{$search}%")
-                    ->orWhere('guardian_name', 'like', "%{$search}%")
-                    ->orWhere('guardian_phone', 'like', "%{$search}%");
-            });
+            $query->matchingSearch($search);
         }
 
         if ($from) {

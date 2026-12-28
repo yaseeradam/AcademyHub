@@ -136,12 +136,7 @@ class Index extends Component
         }
 
         if (!empty(trim($this->search))) {
-            $term = '%' . trim($this->search) . '%';
-            $query->where(function ($q) use ($term) {
-                $q->where('first_name', 'like', $term)
-                  ->orWhere('last_name', 'like', $term)
-                  ->orWhere('admission_number', 'like', $term);
-            });
+            $query->matchingSearch($this->search);
         }
 
         return $query->pluck('id')->map(fn($id) => (int) $id)->toArray();
@@ -161,15 +156,12 @@ class Index extends Component
         }
 
         if (!empty(trim($this->search))) {
-            $term = '%' . trim($this->search) . '%';
-            $query->where(function ($q) use ($term) {
-                $q->where('first_name', 'like', $term)
-                  ->orWhere('last_name', 'like', $term)
-                  ->orWhere('admission_number', 'like', $term);
-            });
+            $query->matchingSearch($this->search)->orderBySearchRelevance($this->search);
+        } else {
+            $query->orderBy('first_name');
         }
 
-        return $query->orderBy('first_name')->paginate(15);
+        return $query->paginate(15);
     }
 
     #[Computed]

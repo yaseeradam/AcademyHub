@@ -193,15 +193,13 @@ class Index extends Component
         $query = User::query()
             ->where('is_active', true)
             ->where('id', '!=', $user->id)
-            ->whereIn('role', $allowedRoles)
-            ->orderBy('name');
+            ->whereIn('role', $allowedRoles);
 
         $search = trim($this->userSearch);
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%");
-            });
+            $query->matchingSearch($search, includeLinkedStudents: true)->orderBySearchRelevance($search);
+        } else {
+            $query->orderBy('name');
         }
 
         return $query->limit(50)->get(['id', 'name', 'role', 'profile_photo']);

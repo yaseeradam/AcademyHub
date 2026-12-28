@@ -1035,11 +1035,15 @@ class Index extends Component
         };
 
         if (trim($this->logSearch) !== '') {
-            $q = mb_strtolower(trim($this->logSearch));
+            $q = trim($this->logSearch);
             $filteredLogs = $filteredLogs->filter(function ($log) use ($q) {
-                return str_contains(mb_strtolower($log->name), $q)
-                    || str_contains(mb_strtolower($log->subtext), $q)
-                    || str_contains((string) ($log->k40_uid ?? ''), $q);
+                $haystack = implode(' ', array_filter([
+                    $log->name ?? '',
+                    $log->subtext ?? '',
+                    $log->type_label ?? '',
+                    $log->k40_uid ? (string) $log->k40_uid : '',
+                ]));
+                return Student::matchesSearchText($haystack, $q);
             })->values();
         }
 
@@ -1052,12 +1056,9 @@ class Index extends Component
                     ->where('tenant_id', $tenantId)
                     ->whereIn('role', ['teacher', 'admin', 'bursar'])
                     ->where('is_active', true)
-                    ->where(function ($q) use ($dq) {
-                        $q->where('name', 'like', "%{$dq}%")
-                          ->orWhere('email', 'like', "%{$dq}%")
-                          ->orWhere('k40_uid', 'like', "%{$dq}%");
-                    })
-                    ->limit(8)
+                    ->matchingSearch($dq)
+                    ->orderBySearchRelevance($dq)
+                    ->limit(15)
                     ->get()
                     ->map(fn ($u) => (object) [
                         'id'    => $u->id,
@@ -1066,14 +1067,10 @@ class Index extends Component
             } else {
                 $deskCandidates = Student::where('tenant_id', $tenantId)
                     ->whereRaw("(status IS NULL OR LOWER(status) = 'active')")
-                    ->where(function ($q) use ($dq) {
-                        $q->where('first_name', 'like', "%{$dq}%")
-                          ->orWhere('last_name', 'like', "%{$dq}%")
-                          ->orWhere('admission_number', 'like', "%{$dq}%")
-                          ->orWhere('k40_uid', 'like', "%{$dq}%");
-                    })
+                    ->matchingSearch($dq)
+                    ->orderBySearchRelevance($dq)
                     ->with(['schoolClass:id,name', 'section:id,name'])
-                    ->limit(8)
+                    ->limit(15)
                     ->get()
                     ->map(fn ($s) => (object) [
                         'id'    => $s->id,
@@ -1112,13 +1109,7 @@ class Index extends Component
                 $sq->whereNotNull('k40_uid');
             }
             if (trim($this->studentSearch) !== '') {
-                $term = trim($this->studentSearch);
-                $sq->where(function ($q) use ($term) {
-                    $q->where('first_name', 'like', "%{$term}%")
-                      ->orWhere('last_name', 'like', "%{$term}%")
-                      ->orWhere('admission_number', 'like', "%{$term}%")
-                      ->orWhere('k40_uid', 'like', "%{$term}%");
-                });
+                $sq->matchingSearch($this->studentSearch);
             }
 
             $studentsPaginator = $sq->orderByRaw('k40_uid IS NULL DESC, class_id ASC, last_name ASC')
@@ -1132,12 +1123,7 @@ class Index extends Component
             ->where('is_active', true);
 
         if (trim($this->staffSearch) !== '') {
-            $sterm = trim($this->staffSearch);
-            $staffQuery->where(function ($q) use ($sterm) {
-                $q->where('name', 'like', "%{$sterm}%")
-                  ->orWhere('email', 'like', "%{$sterm}%")
-                  ->orWhere('k40_uid', 'like', "%{$sterm}%");
-            });
+            $staffQuery->matchingSearch($this->staffSearch);
         }
 
         $staffMembers = $staffQuery->orderByRaw('k40_uid IS NULL DESC, k40_uid ASC, name ASC')->get();

@@ -155,13 +155,7 @@ class Index extends Component
 
         $search = trim($this->search);
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->where('first_name', 'like', "%{$search}%")
-                    ->orWhere('last_name', 'like', "%{$search}%")
-                    ->orWhereRaw("CONCAT(first_name, ' ', last_name) LIKE ?", ["%{$search}%"])
-                    ->orWhere('admission_number', 'like', "%{$search}%")
-                    ->orWhere('guardian_name', 'like', "%{$search}%");
-            });
+            $query->matchingSearch($search);
         }
 
         return $query->orderBy($this->sortBy, $this->sortDir)->paginate(15);

@@ -146,16 +146,13 @@ class ExcuseRequest extends Component
             $query->whereRaw('LOWER(status) = ?', [strtolower($this->statusFilter)]);
         }
 
-        if ($this->search) {
-            $term = '%' . trim($this->search) . '%';
-            $query->where(function ($q) use ($term) {
+        if (trim((string) $this->search) !== '') {
+            $raw = trim((string) $this->search);
+            $term = '%' . $raw . '%';
+            $query->where(function ($q) use ($term, $raw) {
                 $q->where('reason', 'like', $term)
                   ->orWhere('notes', 'like', $term)
-                  ->orWhereHas('student', function ($sq) use ($term) {
-                      $sq->where('first_name', 'like', $term)
-                         ->orWhere('last_name', 'like', $term)
-                         ->orWhere('admission_number', 'like', $term);
-                  });
+                  ->orWhereHas('student', fn ($sq) => $sq->matchingSearch($raw));
             });
         }
 

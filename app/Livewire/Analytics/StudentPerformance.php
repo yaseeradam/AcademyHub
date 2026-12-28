@@ -83,15 +83,13 @@ class StudentPerformance extends Component
             $query->where('class_id', $this->selectedClass);
         }
 
-        if ($this->searchTerm) {
-            $query->where(function($q) {
-                $q->where('first_name', 'like', '%' . $this->searchTerm . '%')
-                  ->orWhere('last_name', 'like', '%' . $this->searchTerm . '%')
-                  ->orWhere('admission_number', 'like', '%' . $this->searchTerm . '%');
-            });
+        if (trim((string) $this->searchTerm) !== '') {
+            $query->matchingSearch($this->searchTerm)->orderBySearchRelevance($this->searchTerm);
+        } else {
+            $query->orderBy('first_name');
         }
 
-        return $query->with(['schoolClass', 'section', 'user', 'scores'])->orderBy('first_name')->get();
+        return $query->with(['schoolClass', 'section', 'user', 'scores'])->get();
     }
 
     #[Computed]

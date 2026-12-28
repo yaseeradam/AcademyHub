@@ -261,17 +261,15 @@ class CashFlow extends Component
             if ($this->endDate) {
                 $inflowQ->whereDate('date', '<=', $this->endDate);
             }
-            if (!empty($this->ledgerSearch)) {
-                $s = '%' . trim($this->ledgerSearch) . '%';
-                $inflowQ->where(function ($q) use ($s) {
+            if (!empty(trim((string) $this->ledgerSearch))) {
+                $raw = trim((string) $this->ledgerSearch);
+                $s = '%' . $raw . '%';
+                $inflowQ->where(function ($q) use ($s, $raw) {
                     $q->where('category', 'like', $s)
                         ->orWhere('receipt_number', 'like', $s)
+                        ->orWhere('payer_name', 'like', $s)
                         ->orWhere('payment_method', 'like', $s)
-                        ->orWhereHas('student', function ($sq) use ($s) {
-                            $sq->where('first_name', 'like', $s)
-                                ->orWhere('last_name', 'like', $s)
-                                ->orWhere('admission_number', 'like', $s);
-                        });
+                        ->orWhereHas('student', fn ($sq) => $sq->matchingSearch($raw));
                 });
             }
 

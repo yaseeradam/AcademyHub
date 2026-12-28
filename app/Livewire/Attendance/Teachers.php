@@ -138,12 +138,16 @@ class Teachers extends Component
 
         $query = trim($this->search);
         if ($query !== '') {
-            $q = mb_strtolower($query);
-            $teachers = $teachers->filter(function (User $teacher) use ($q, $query) {
-                $name = mb_strtolower((string) $teacher->name);
-                $email = mb_strtolower((string) $teacher->email);
+            $teachers = $teachers->filter(function (User $teacher) use ($query) {
+                $haystack = implode(' ', array_filter([
+                    $teacher->name,
+                    $teacher->email,
+                    $teacher->role,
+                    $teacher->whatsapp_phone,
+                    $teacher->k40_uid ? (string) $teacher->k40_uid : null,
+                ]));
 
-                return str_contains($name, $q) || str_contains($email, mb_strtolower($query));
+                return \App\Models\Student::matchesSearchText($haystack, $query);
             });
         }
 
