@@ -1,18 +1,18 @@
 <div class="space-y-4" x-data="{}">
     <!-- Compact Header -->
-    <div class="rounded-xl bg-white border border-slate-200/80 px-4 py-3.5 sm:px-5 sm:py-4 shadow-2xs">
+    <div class="rounded-xl bg-gradient-to-r from-indigo-50/80 via-white to-violet-50/60 border border-indigo-200/70 px-4 py-3.5 sm:px-5 sm:py-4 shadow-2xs">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">Analytics Dashboard</h1>
-                <p class="mt-0.5 text-xs sm:text-sm text-slate-500">Comprehensive insights into school performance</p>
+                <h1 class="text-lg sm:text-xl font-extrabold text-indigo-950 tracking-tight">Analytics Dashboard</h1>
+                <p class="mt-0.5 text-xs sm:text-sm text-indigo-900/70">Comprehensive insights into school performance</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <select wire:model.live="selectedPeriod" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 focus:border-indigo-500 focus:bg-white">
+                <select wire:model.live="selectedPeriod" class="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 focus:border-indigo-500">
                     <option value="current_week">This Week</option>
                     <option value="current_month">This Month</option>
                     <option value="current_term">Current Term</option>
                 </select>
-                <select wire:model.live="selectedClass" class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 focus:border-indigo-500 focus:bg-white">
+                <select wire:model.live="selectedClass" class="rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs sm:text-sm font-semibold text-slate-700 focus:border-indigo-500">
                     <option value="">All Classes</option>
                     @foreach($this->classes as $class)
                         <option value="{{ $class->id }}">{{ $class->name }}</option>
@@ -25,14 +25,14 @@
     <!-- Compact Key Metrics Strip -->
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <!-- Students Card -->
-        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-blue-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+        <div class="rounded-xl bg-gradient-to-br from-blue-50 via-sky-50/50 to-white border border-blue-200/90 border-l-4 border-l-blue-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Students</p>
-                    <p class="mt-1 text-lg sm:text-xl font-extrabold text-slate-900 tabular-nums">{{ number_format($this->studentStats['total']) }}</p>
-                    <p class="mt-1 text-[11px] text-slate-500">{{ $this->studentStats['active_percentage'] }}% Active</p>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-blue-700">Total Students</p>
+                    <p class="mt-1 text-lg sm:text-xl font-extrabold text-blue-950 tabular-nums">{{ number_format($this->studentStats['total']) }}</p>
+                    <p class="mt-1 text-[11px] text-blue-800/75 font-medium">{{ $this->studentStats['active_percentage'] }}% Active</p>
                 </div>
-                <div class="rounded-lg bg-blue-50 text-blue-600 p-2 shrink-0">
+                <div class="rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-xs p-2 shrink-0">
                     <svg class="h-4.5 w-4.5" fill="currentColor" viewBox="0 0 20 20">
                         <path d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/>
                     </svg>
@@ -41,14 +41,14 @@
         </div>
 
         <!-- Academic Performance Card -->
-        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-emerald-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+        <div class="rounded-xl bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white border border-emerald-200/90 border-l-4 border-l-emerald-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Avg Score</p>
-                    <p class="mt-1 text-lg sm:text-xl font-extrabold text-emerald-700 tabular-nums">{{ $this->academicPerformance['average_score'] }}</p>
-                    <p class="mt-1 text-[11px] text-slate-500">{{ $this->academicPerformance['total_assessments'] }} Assessments</p>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Avg Score</p>
+                    <p class="mt-1 text-lg sm:text-xl font-extrabold text-emerald-950 tabular-nums">{{ $this->academicPerformance['average_score'] }}</p>
+                    <p class="mt-1 text-[11px] text-emerald-800/75 font-medium">{{ $this->academicPerformance['total_assessments'] }} Assessments</p>
                 </div>
-                <div class="rounded-lg bg-emerald-50 text-emerald-600 p-2 shrink-0">
+                <div class="rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs p-2 shrink-0">
                     <svg class="h-4.5 w-4.5" fill="currentColor" viewBox="0 0 20 20">
                         <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/>
                     </svg>
@@ -57,14 +57,14 @@
         </div>
 
         <!-- Attendance Card -->
-        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-amber-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+        <div class="rounded-xl bg-gradient-to-br from-amber-50 via-orange-50/50 to-white border border-amber-200/90 border-l-4 border-l-amber-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Attendance</p>
-                    <p class="mt-1 text-lg sm:text-xl font-extrabold text-amber-700 tabular-nums">{{ $this->attendanceStats['attendance_rate'] }}%</p>
-                    <p class="mt-1 text-[11px] text-slate-500">{{ number_format($this->attendanceStats['present']) }} Present</p>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Attendance</p>
+                    <p class="mt-1 text-lg sm:text-xl font-extrabold text-amber-950 tabular-nums">{{ $this->attendanceStats['attendance_rate'] }}%</p>
+                    <p class="mt-1 text-[11px] text-amber-800/75 font-medium">{{ number_format($this->attendanceStats['present']) }} Present</p>
                 </div>
-                <div class="rounded-lg bg-amber-50 text-amber-600 p-2 shrink-0">
+                <div class="rounded-lg bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-xs p-2 shrink-0">
                     <svg class="h-4.5 w-4.5" fill="currentColor" viewBox="0 0 20 20">
                         <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
                     </svg>
@@ -74,14 +74,14 @@
 
         <!-- Financial Card -->
         @if(in_array(auth()->user()->role, ['admin', 'bursar', 'proprietor'], true))
-        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-purple-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+        <div class="rounded-xl bg-gradient-to-br from-purple-50 via-violet-50/50 to-white border border-purple-200/90 border-l-4 border-l-purple-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Revenue</p>
-                    <p class="mt-1 text-lg sm:text-xl font-extrabold text-purple-700 tabular-nums whitespace-nowrap">{{ config('academyhub.currency_symbol', '₦') }}{{ number_format($this->financialStats['total_revenue']) }}</p>
-                    <p class="mt-1 text-[11px] text-slate-500">{{ $this->financialStats['transaction_count'] }} Transactions</p>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-purple-700">Revenue</p>
+                    <p class="mt-1 text-lg sm:text-xl font-extrabold text-purple-950 tabular-nums whitespace-nowrap">{{ config('academyhub.currency_symbol', '₦') }}{{ number_format($this->financialStats['total_revenue']) }}</p>
+                    <p class="mt-1 text-[11px] text-purple-800/75 font-medium">{{ $this->financialStats['transaction_count'] }} Transactions</p>
                 </div>
-                <div class="rounded-lg bg-purple-50 text-purple-600 p-2 shrink-0">
+                <div class="rounded-lg bg-gradient-to-br from-purple-500 to-violet-600 text-white shadow-xs p-2 shrink-0">
                     <svg class="h-4.5 w-4.5" fill="currentColor" viewBox="0 0 20 20">
                         <path d="M8.433 7.418c.155-.103.346-.196.567-.267v1.698a2.305 2.305 0 01-.567-.267C8.07 8.34 8 8.114 8 8c0-.114.07-.34.433-.582zM11 12.849v-1.698c.22.071.412.164.567.267.364.243.433.468.433.582 0 .114-.07.34-.433.582a2.305 2.305 0 01-.567.267z"/>
                         <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-13a1 1 0 10-2 0v.092a4.535 4.535 0 00-1.676.662C6.602 6.234 6 7.009 6 8c0 .99.602 1.765 1.324 2.246.48.32 1.054.545 1.676.662v1.941c-.391-.127-.68-.317-.843-.504a1 1 0 10-1.51 1.31c.562.649 1.413 1.076 2.353 1.253V15a1 1 0 102 0v-.092a4.535 4.535 0 001.676-.662C13.398 13.766 14 12.991 14 12c0-.99-.602-1.765-1.324-2.246A4.535 4.535 0 0011 9.092V7.151c.391.127.68.317.843.504a1 1 0 101.511-1.31c-.563-.649-1.413-1.076-2.354-1.253V5z" clip-rule="evenodd"/>

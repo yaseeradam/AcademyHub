@@ -60,54 +60,54 @@
     @if ($user?->role === 'admin' || $user?->role === 'bursar' || $user?->role === 'proprietor')
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
             {{-- Total Income --}}
-            <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-emerald-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex items-center justify-between gap-3">
+            <div class="rounded-xl bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white border border-emerald-200/90 border-l-4 border-l-emerald-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex items-center justify-between gap-3">
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                        <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Total Income</p>
+                        <p class="text-[11px] font-bold text-emerald-700 uppercase tracking-wider truncate">Total Income</p>
                     </div>
-                    <h3 class="mt-1 text-lg sm:text-xl font-extrabold text-emerald-700 tabular-nums tracking-tight whitespace-nowrap">
+                    <h3 class="mt-1 text-lg sm:text-xl font-extrabold text-emerald-950 tabular-nums tracking-tight whitespace-nowrap">
                         {{ config('academyhub.currency_symbol', '₦') }}{{ number_format($this->totalIncome, 2) }}
                     </h3>
-                    <p class="mt-0.5 text-[11px] font-medium text-slate-500">All-time verified fees</p>
+                    <p class="mt-0.5 text-[11px] font-medium text-emerald-800/75">All-time verified fees</p>
                 </div>
-                <div class="h-9 w-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <div class="h-9 w-9 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs flex items-center justify-center shrink-0">
                     <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"></path></svg>
                 </div>
             </div>
 
             {{-- Total Expenses --}}
-            <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-rose-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex items-center justify-between gap-3">
+            <div class="rounded-xl bg-gradient-to-br from-rose-50 via-pink-50/50 to-white border border-rose-200/90 border-l-4 border-l-rose-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex items-center justify-between gap-3">
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5">
                         <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
-                        <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Total Expenses</p>
+                        <p class="text-[11px] font-bold text-rose-700 uppercase tracking-wider truncate">Total Expenses</p>
                     </div>
-                    <h3 class="mt-1 text-lg sm:text-xl font-extrabold text-rose-700 tabular-nums tracking-tight whitespace-nowrap">
+                    <h3 class="mt-1 text-lg sm:text-xl font-extrabold text-rose-950 tabular-nums tracking-tight whitespace-nowrap">
                         {{ config('academyhub.currency_symbol', '₦') }}{{ number_format($this->totalExpenses, 2) }}
                     </h3>
-                    <p class="mt-0.5 text-[11px] font-medium text-slate-500">All-time operational spend</p>
+                    <p class="mt-0.5 text-[11px] font-medium text-rose-800/75">All-time operational spend</p>
                 </div>
-                <div class="h-9 w-9 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                <div class="h-9 w-9 rounded-lg bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-xs flex items-center justify-center shrink-0">
                     <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M20 12H4"></path></svg>
                 </div>
             </div>
 
             {{-- Net Balance --}}
-            <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 {{ $this->netBalance >= 0 ? 'border-t-indigo-500' : 'border-t-rose-500' }} p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex items-center justify-between gap-3">
+            <div class="rounded-xl bg-gradient-to-br {{ $this->netBalance >= 0 ? 'from-indigo-50 via-violet-50/50 to-white border-indigo-200/90 border-l-indigo-500' : 'from-rose-50 via-pink-50/50 to-white border-rose-200/90 border-l-rose-500' }} border border-l-4 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex items-center justify-between gap-3">
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5">
                         <span class="w-1.5 h-1.5 rounded-full {{ $this->netBalance >= 0 ? 'bg-indigo-500' : 'bg-rose-500' }}"></span>
-                        <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Net Balance</p>
+                        <p class="text-[11px] font-bold {{ $this->netBalance >= 0 ? 'text-indigo-700' : 'text-rose-700' }} uppercase tracking-wider truncate">Net Balance</p>
                     </div>
-                    <h3 class="mt-1 text-lg sm:text-xl font-extrabold tabular-nums tracking-tight whitespace-nowrap {{ $this->netBalance >= 0 ? 'text-indigo-700' : 'text-rose-700' }}">
+                    <h3 class="mt-1 text-lg sm:text-xl font-extrabold tabular-nums tracking-tight whitespace-nowrap {{ $this->netBalance >= 0 ? 'text-indigo-950' : 'text-rose-950' }}">
                         {{ config('academyhub.currency_symbol', '₦') }}{{ number_format($this->netBalance, 2) }}
                     </h3>
-                    <p class="mt-0.5 text-[11px] font-medium text-slate-500">
+                    <p class="mt-0.5 text-[11px] font-medium {{ $this->netBalance >= 0 ? 'text-indigo-800/75' : 'text-rose-800/75' }}">
                         {{ $this->netBalance >= 0 ? 'Liquid reserve' : 'Net deficit' }}
                     </p>
                 </div>
-                <div class="h-9 w-9 rounded-lg {{ $this->netBalance >= 0 ? 'bg-indigo-50 text-indigo-600' : 'bg-rose-50 text-rose-600' }} flex items-center justify-center shrink-0">
+                <div class="h-9 w-9 rounded-lg {{ $this->netBalance >= 0 ? 'bg-gradient-to-br from-indigo-500 to-violet-600' : 'bg-gradient-to-br from-rose-500 to-pink-600' }} text-white shadow-xs flex items-center justify-center shrink-0">
                     <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"></path></svg>
                 </div>
             </div>

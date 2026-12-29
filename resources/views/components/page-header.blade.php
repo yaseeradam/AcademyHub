@@ -25,7 +25,7 @@
     $config = $accents[$accent] ?? $accents['brand'];
 @endphp
 
-<section {{ $attributes->class('relative overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-2xs') }}>
+<section {{ $attributes->class('relative overflow-hidden rounded-xl border border-slate-200/80 bg-gradient-to-r ' . $config['bg'] . ' via-white to-white shadow-2xs') }}>
     <div class="relative px-4 py-3.5 sm:px-5 sm:py-4">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             @php

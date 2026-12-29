@@ -41,62 +41,62 @@
 
     {{-- 2. Compact KPI Summary Strip --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-slate-700 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
+        <div class="rounded-xl bg-gradient-to-br from-slate-100/90 via-indigo-50/40 to-white border border-slate-300/80 border-l-4 border-l-slate-700 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Spend</span>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-700">Total Spend</span>
                     <div class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1 tabular-nums tracking-tight whitespace-nowrap">{{ $currency }}{{ number_format($totalSpendAllTime, 2) }}</div>
                 </div>
-                <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-slate-700 to-slate-900 text-white shadow-xs flex items-center justify-center shrink-0">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>
                 </div>
             </div>
-            <div class="mt-2.5 pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium">
+            <div class="mt-2.5 pt-2 border-t border-slate-200/70 text-[11px] text-slate-600 font-medium">
                 {{ number_format($totalItemsCount) }} purchase record(s) logged
             </div>
         </div>
 
-        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-indigo-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
+        <div class="rounded-xl bg-gradient-to-br from-indigo-50 via-violet-50/50 to-white border border-indigo-200/90 border-l-4 border-l-indigo-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">This Month</span>
-                    <div class="text-lg sm:text-xl font-extrabold text-indigo-700 mt-1 tabular-nums tracking-tight whitespace-nowrap">{{ $currency }}{{ number_format($thisMonthSpend, 2) }}</div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">This Month</span>
+                    <div class="text-lg sm:text-xl font-extrabold text-indigo-950 mt-1 tabular-nums tracking-tight whitespace-nowrap">{{ $currency }}{{ number_format($thisMonthSpend, 2) }}</div>
                 </div>
-                <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-xs flex items-center justify-center shrink-0">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                 </div>
             </div>
-            <div class="mt-2.5 pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium">
+            <div class="mt-2.5 pt-2 border-t border-indigo-200/60 text-[11px] text-indigo-800/80 font-medium">
                 {{ now()->format('F Y') }} expenditure
             </div>
         </div>
 
-        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-emerald-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
+        <div class="rounded-xl bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white border border-emerald-200/90 border-l-4 border-l-emerald-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Tracked Assets</span>
-                    <div class="text-lg sm:text-xl font-extrabold text-emerald-700 mt-1 tabular-nums tracking-tight whitespace-nowrap">{{ number_format($totalAssetsCount) }} Items</div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Tracked Assets</span>
+                    <div class="text-lg sm:text-xl font-extrabold text-emerald-950 mt-1 tabular-nums tracking-tight whitespace-nowrap">{{ number_format($totalAssetsCount) }} Items</div>
                 </div>
-                <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs flex items-center justify-center shrink-0">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                 </div>
             </div>
-            <div class="mt-2.5 pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium">
+            <div class="mt-2.5 pt-2 border-t border-emerald-200/60 text-[11px] text-emerald-800/80 font-medium">
                 Assigned across rooms &amp; labs
             </div>
         </div>
 
-        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-amber-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
+        <div class="rounded-xl bg-gradient-to-br from-amber-50 via-orange-50/50 to-white border border-amber-200/90 border-l-4 border-l-amber-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Top Category</span>
-                    <div class="text-base sm:text-lg font-extrabold text-slate-900 mt-1 tracking-tight truncate">{{ $topCategory }}</div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Top Category</span>
+                    <div class="text-base sm:text-lg font-extrabold text-amber-950 mt-1 tracking-tight truncate">{{ $topCategory }}</div>
                 </div>
-                <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-xs flex items-center justify-center shrink-0">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
                 </div>
             </div>
-            <div class="mt-2.5 pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium tabular-nums">
+            <div class="mt-2.5 pt-2 border-t border-amber-200/60 text-[11px] text-amber-800/80 font-medium tabular-nums">
                 {{ $currency }}{{ number_format($topCategorySpend, 2) }} total spend
             </div>
         </div>

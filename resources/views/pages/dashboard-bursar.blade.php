@@ -168,14 +168,14 @@
             </div>
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-emerald-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+                <div class="rounded-xl bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white border border-emerald-200/90 border-l-4 border-l-emerald-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0 flex-1">
-                            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Today's Collection</div>
-                            <div class="mt-1 text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 tabular-nums whitespace-nowrap">{{ config('academyhub.currency_symbol') }}{{ number_format($feesCollectedToday, 2) }}</div>
-                            <div class="mt-1 text-[11px] text-slate-500">{{ $totalTransactionsToday }} transaction(s)</div>
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Today's Collection</div>
+                            <div class="mt-1 text-lg sm:text-xl font-extrabold tracking-tight text-emerald-950 tabular-nums whitespace-nowrap">{{ config('academyhub.currency_symbol') }}{{ number_format($feesCollectedToday, 2) }}</div>
+                            <div class="mt-1 text-[11px] text-emerald-800/75 font-medium">{{ $totalTransactionsToday }} transaction(s)</div>
                         </div>
-                        <div class="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600 shrink-0">
+                        <div class="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs shrink-0">
                             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <line x1="12" y1="1" x2="12" y2="23"/>
                                 <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
@@ -184,14 +184,14 @@
                     </div>
                 </div>
 
-                <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-blue-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+                <div class="rounded-xl bg-gradient-to-br from-blue-50 via-sky-50/50 to-white border border-blue-200/90 border-l-4 border-l-blue-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0 flex-1">
-                            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">This Week</div>
-                            <div class="mt-1 text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 tabular-nums whitespace-nowrap">{{ config('academyhub.currency_symbol') }}{{ number_format($feesCollectedThisWeek, 2) }}</div>
-                            <div class="mt-1 text-[11px] text-slate-500">Weekly collection</div>
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-blue-700">This Week</div>
+                            <div class="mt-1 text-lg sm:text-xl font-extrabold tracking-tight text-blue-950 tabular-nums whitespace-nowrap">{{ config('academyhub.currency_symbol') }}{{ number_format($feesCollectedThisWeek, 2) }}</div>
+                            <div class="mt-1 text-[11px] text-blue-800/75 font-medium">Weekly collection</div>
                         </div>
-                        <div class="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600 shrink-0">
+                        <div class="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-xs shrink-0">
                             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
                                 <line x1="16" y1="2" x2="16" y2="6"/>
@@ -202,14 +202,14 @@
                     </div>
                 </div>
 
-                <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-purple-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+                <div class="rounded-xl bg-gradient-to-br from-violet-50 via-purple-50/50 to-white border border-violet-200/90 border-l-4 border-l-violet-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0 flex-1">
-                            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">This Month</div>
-                            <div class="mt-1 text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 tabular-nums whitespace-nowrap">{{ config('academyhub.currency_symbol') }}{{ number_format($feesCollectedThisMonth, 2) }}</div>
-                            <div class="mt-1 text-[11px] text-slate-500">Monthly total</div>
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-violet-700">This Month</div>
+                            <div class="mt-1 text-lg sm:text-xl font-extrabold tracking-tight text-violet-950 tabular-nums whitespace-nowrap">{{ config('academyhub.currency_symbol') }}{{ number_format($feesCollectedThisMonth, 2) }}</div>
+                            <div class="mt-1 text-[11px] text-violet-800/75 font-medium">Monthly total</div>
                         </div>
-                        <div class="grid h-8 w-8 place-items-center rounded-lg bg-purple-50 text-purple-600 shrink-0">
+                        <div class="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-violet-500 to-purple-600 text-white shadow-xs shrink-0">
                             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <rect x="1" y="4" width="22" height="16" rx="2" ry="2"/>
                                 <line x1="1" y1="10" x2="23" y2="10"/>
@@ -218,14 +218,14 @@
                     </div>
                 </div>
 
-                <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-rose-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+                <div class="rounded-xl bg-gradient-to-br from-rose-50 via-pink-50/50 to-white border border-rose-200/90 border-l-4 border-l-rose-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0 flex-1">
-                            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Outstanding</div>
-                            <div class="mt-1 text-lg sm:text-xl font-extrabold tracking-tight text-rose-700 tabular-nums whitespace-nowrap">{{ config('academyhub.currency_symbol') }}{{ number_format($outstandingPaymentsEstimate, 2) }}</div>
-                            <div class="mt-1 text-[11px] text-slate-500">{{ $overdueInvoices }} owing student(s)</div>
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-rose-700">Outstanding</div>
+                            <div class="mt-1 text-lg sm:text-xl font-extrabold tracking-tight text-rose-950 tabular-nums whitespace-nowrap">{{ config('academyhub.currency_symbol') }}{{ number_format($outstandingPaymentsEstimate, 2) }}</div>
+                            <div class="mt-1 text-[11px] text-rose-800/75 font-medium">{{ $overdueInvoices }} owing student(s)</div>
                         </div>
-                        <div class="grid h-8 w-8 place-items-center rounded-lg bg-rose-50 text-rose-600 shrink-0">
+                        <div class="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-xs shrink-0">
                             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
                                 <line x1="12" y1="9" x2="12" y2="13"/>

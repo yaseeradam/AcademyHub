@@ -3,13 +3,13 @@
     {{-- Compact Stat Strip --}}
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {{-- Total Students --}}
-        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-amber-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+        <div class="rounded-xl bg-gradient-to-br from-amber-50 via-orange-50/50 to-white border border-amber-200/90 border-l-4 border-l-amber-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
             <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">Total Students</div>
-                    <div class="mt-1 text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums tracking-tight">{{ number_format($this->stats['total']) }}</div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700 truncate">Total Students</div>
+                    <div class="mt-1 text-xl sm:text-2xl font-extrabold text-amber-950 tabular-nums tracking-tight">{{ number_format($this->stats['total']) }}</div>
                 </div>
-                <div class="grid h-9 w-9 place-items-center rounded-lg bg-amber-50 text-amber-600 shrink-0">
+                <div class="grid h-9 w-9 place-items-center rounded-lg bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-xs shrink-0">
                     <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path d="M22 10 12 5 2 10l10 5 10-5z"/>
                         <path d="M6 12v5a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-5"/>
@@ -19,13 +19,13 @@
         </div>
 
         {{-- Boys --}}
-        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-violet-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+        <div class="rounded-xl bg-gradient-to-br from-violet-50 via-purple-50/50 to-white border border-violet-200/90 border-l-4 border-l-violet-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
             <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">Boys</div>
-                    <div class="mt-1 text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums tracking-tight">{{ number_format($this->stats['boys']) }}</div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-violet-700 truncate">Boys</div>
+                    <div class="mt-1 text-xl sm:text-2xl font-extrabold text-violet-950 tabular-nums tracking-tight">{{ number_format($this->stats['boys']) }}</div>
                 </div>
-                <div class="grid h-9 w-9 place-items-center rounded-lg bg-violet-50 text-violet-600 shrink-0">
+                <div class="grid h-9 w-9 place-items-center rounded-lg bg-gradient-to-br from-violet-500 to-purple-600 text-white shadow-xs shrink-0">
                     <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <circle cx="10" cy="14" r="5"/>
                         <path d="M13.5 10.5 21 3"/><path d="M16 3h5v5"/>
@@ -35,13 +35,13 @@
         </div>
 
         {{-- Girls --}}
-        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-cyan-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+        <div class="rounded-xl bg-gradient-to-br from-cyan-50 via-sky-50/50 to-white border border-cyan-200/90 border-l-4 border-l-cyan-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
             <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">Girls</div>
-                    <div class="mt-1 text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums tracking-tight">{{ number_format($this->stats['girls']) }}</div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-700 truncate">Girls</div>
+                    <div class="mt-1 text-xl sm:text-2xl font-extrabold text-cyan-950 tabular-nums tracking-tight">{{ number_format($this->stats['girls']) }}</div>
                 </div>
-                <div class="grid h-9 w-9 place-items-center rounded-lg bg-cyan-50 text-cyan-600 shrink-0">
+                <div class="grid h-9 w-9 place-items-center rounded-lg bg-gradient-to-br from-cyan-500 to-teal-600 text-white shadow-xs shrink-0">
                     <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <circle cx="12" cy="9" r="5"/>
                         <path d="M12 14v7"/><path d="M9 18h6"/>
@@ -51,13 +51,13 @@
         </div>
 
         {{-- Alumni --}}
-        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-rose-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+        <div class="rounded-xl bg-gradient-to-br from-rose-50 via-pink-50/50 to-white border border-rose-200/90 border-l-4 border-l-rose-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
             <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">Alumni</div>
-                    <div class="mt-1 text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums tracking-tight">{{ number_format($this->stats['alumni']) }}</div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-rose-700 truncate">Alumni</div>
+                    <div class="mt-1 text-xl sm:text-2xl font-extrabold text-rose-950 tabular-nums tracking-tight">{{ number_format($this->stats['alumni']) }}</div>
                 </div>
-                <div class="grid h-9 w-9 place-items-center rounded-lg bg-rose-50 text-rose-600 shrink-0">
+                <div class="grid h-9 w-9 place-items-center rounded-lg bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-xs shrink-0">
                     <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path d="M22 10 12 5 2 10l10 5 10-5z"/>
                         <path d="M6 12v5a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-5"/>
