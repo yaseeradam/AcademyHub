@@ -25,35 +25,32 @@
     $config = $accents[$accent] ?? $accents['brand'];
 @endphp
 
-<section {{ $attributes->class('relative overflow-hidden rounded-2xl border border-gray-100 bg-gradient-to-br ' . $config['bg'] . ' shadow-sm') }}>
-    <div class="absolute inset-0 bg-white/60 backdrop-blur-sm"></div>
-    <div class="absolute right-0 top-0 h-32 w-32 translate-x-8 -translate-y-8 rounded-full bg-gradient-to-br {{ $config['icon'] }} opacity-10"></div>
-    
-    <div class="relative px-6 py-5">
-        <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+<section {{ $attributes->class('relative overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-2xs') }}>
+    <div class="relative px-4 py-3.5 sm:px-5 sm:py-4">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             @php
                 $leadingSlot = $leading ?? null;
                 $leadingContent = $leadingSlot && ! $leadingSlot->isEmpty() ? $leadingSlot : null;
             @endphp
 
-            <div class="flex min-w-0 items-center gap-4">
+            <div class="flex min-w-0 items-center gap-3">
                 @if ($leadingContent)
                     <div class="shrink-0">
                         {{ $leadingContent }}
                     </div>
                 @else
-                    <div class="icon-3d grid h-12 w-12 place-items-center rounded-xl bg-gradient-to-br {{ $config['icon'] }} text-white shadow-lg {{ $config['shadow'] }} shrink-0">
-                        <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                    <div class="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br {{ $config['icon'] }} text-white shadow-sm shrink-0">
+                        <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                             <path d="M3 13h8V3H3v10zM13 21h8V11h-8v10zM13 3h8v6h-8V3zM3 21h8v-6H3v6z" />
                         </svg>
                     </div>
                 @endif
                 <div class="min-w-0">
-                    <h1 class="text-2xl font-black tracking-tight text-gray-900">
+                    <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 leading-tight">
                         {{ $title }}
                     </h1>
                     @if ($subtitle)
-                        <p class="mt-1 text-sm font-semibold text-gray-600">{{ $subtitle }}</p>
+                        <p class="mt-0.5 text-xs sm:text-sm font-medium text-slate-500 leading-snug">{{ $subtitle }}</p>
                     @endif
                 </div>
             </div>
@@ -66,7 +63,7 @@
         </div>
 
         @isset($after)
-            <div class="mt-4 border-t border-gray-200/50 pt-4">
+            <div class="mt-3 border-t border-slate-100 pt-3">
                 {{ $after }}
             </div>
         @endisset

@@ -118,82 +118,65 @@
 @extends('layouts.app')
 
 @section('content')
-    <div class="space-y-6">
-        <section class="space-y-4">
-            <div class="group relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-600 via-green-600 to-teal-700 shadow-2xl transition-all duration-500 hover:shadow-emerald-500/50">
-                <div class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNjAiIGhlaWdodD0iNjAiIHZpZXdCb3g9IjAgMCA2MCA2MCIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48ZyBmaWxsPSJub25lIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiPjxnIGZpbGw9IiNmZmYiIGZpbGwtb3BhY2l0eT0iMC4xIj48cGF0aCBkPSJNMzYgMzRjMC0yLjIxLTEuNzktNC00LTRzLTQgMS43OS00IDQgMS43OSA0IDQgNCA0LTEuNzkgNC00em0wLTEwYzAtMi4yMS0xLjc5LTQtNC00cy00IDEuNzktNCA0IDEuNzkgNCA0IDQgNC0xLjc5IDQtNHptMC0xMGMwLTIuMjEtMS43OS00LTQtNHMtNCAxLjc5LTQgNCAxLjc5IDQgNCA0IDQtMS43OSA0LTR6Ii8+PC9nPjwvZz48L3N2Zz4=')] opacity-30"></div>
-                <div class="absolute right-0 top-0 h-96 w-96 -translate-y-32 translate-x-32 rounded-full bg-white/10"></div>
-                <div class="absolute left-0 bottom-0 h-64 w-64 -translate-x-24 translate-y-24 rounded-full bg-black/10"></div>
-                
-                <div class="relative w-full p-6 sm:p-8 flex flex-col justify-end">
-                    <div class="max-w-3xl">
-                        <div class="inline-flex items-center gap-2 rounded-full bg-white/20 px-4 py-2 backdrop-blur-md">
-                            <div class="h-2 w-2 animate-pulse rounded-full bg-green-400"></div>
-                            <span class="text-sm font-bold text-white">Finance Dashboard</span>
+    <div class="space-y-4">
+        <section>
+            <div class="relative overflow-hidden rounded-xl bg-gradient-to-r from-emerald-700 to-teal-700 shadow-sm px-5 py-4 sm:px-6 sm:py-5">
+                <div class="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-50">
+                                <span class="h-1.5 w-1.5 rounded-full bg-emerald-300"></span>
+                                Finance Dashboard
+                            </span>
+                            <span class="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                                {{ $currentTerm ? $currentTerm->name : 'No Active Term' }}
+                            </span>
                         </div>
-                        
-                        <div class="mt-4 text-4xl font-black tracking-tight text-white sm:text-5xl">
+                        <h1 class="mt-1.5 text-xl sm:text-2xl font-extrabold tracking-tight text-white">
                             {{ $schoolName }}
-                        </div>
-                        
-                        <div class="mt-3 flex flex-wrap items-center gap-3">
-                            <div class="inline-flex items-center gap-2 rounded-xl bg-white/20 px-4 py-2 backdrop-blur-md">
-                                <svg class="h-4 w-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-                                    <line x1="16" y1="2" x2="16" y2="6"/>
-                                    <line x1="8" y1="2" x2="8" y2="6"/>
-                                    <line x1="3" y1="10" x2="21" y2="10"/>
-                                </svg>
-                                <span class="text-sm font-bold text-white">{{ $currentTerm ? $currentTerm->name : 'No Active Term' }}</span>
-                            </div>
-                            <div class="inline-flex items-center gap-2 rounded-xl bg-white/20 px-4 py-2 backdrop-blur-md">
-                                <svg class="h-4 w-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <line x1="12" y1="1" x2="12" y2="23"/>
-                                    <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
-                                </svg>
-                                <span class="text-sm font-bold text-white">{{ config('academyhub.currency_symbol') }}{{ number_format($feesCollectedToday, 2) }} Today</span>
-                            </div>
-                        </div>
+                        </h1>
+                        <p class="text-xs text-emerald-100/90 mt-0.5">
+                            Today's collection: <span class="font-bold text-white tabular-nums">{{ config('academyhub.currency_symbol') }}{{ number_format($feesCollectedToday, 2) }}</span>
+                        </p>
+                    </div>
 
-                        <div class="mt-6 flex flex-wrap gap-3">
-                            <a href="{{ route('billing.index') }}" class="group/btn inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 font-bold text-emerald-600 shadow-lg transition-shadow duration-200 hover:shadow-xl">
-                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <line x1="12" y1="1" x2="12" y2="23"/>
-                                    <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
-                                </svg>
-                                Record Payment
-                            </a>
-                            <a href="{{ route('billing.export.transactions') }}" class="inline-flex items-center gap-2 rounded-xl bg-white/20 px-5 py-3 font-bold text-white backdrop-blur-md transition-all hover:bg-white/30">
-                                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                                    <polyline points="7 10 12 15 17 10"/>
-                                    <line x1="12" y1="15" x2="12" y2="3"/>
-                                </svg>
-                                Export Reports
-                            </a>
-                        </div>
+                    <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <a href="{{ route('billing.index') }}" class="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs sm:text-sm font-bold text-emerald-700 shadow-xs hover:bg-emerald-50 transition-colors">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                <line x1="12" y1="5" x2="12" y2="19"/>
+                                <line x1="5" y1="12" x2="19" y2="12"/>
+                            </svg>
+                            Record Payment
+                        </a>
+                        <a href="{{ route('billing.export.transactions') }}" class="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-3.5 py-2 text-xs sm:text-sm font-bold text-white hover:bg-white/25 transition-colors">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                                <polyline points="7 10 12 15 17 10"/>
+                                <line x1="12" y1="15" x2="12" y2="3"/>
+                            </svg>
+                            Export Reports
+                        </a>
                     </div>
                 </div>
             </div>
         </section>
 
-        <section class="space-y-3">
+        <section class="space-y-2.5">
             <div class="flex items-center justify-between">
-                <div class="text-sm font-semibold text-slate-900">Financial Overview</div>
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Financial Overview</div>
                 <div class="text-xs text-slate-500">Signed in as {{ $user?->name ?? 'Bursar' }}</div>
             </div>
 
-            <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-                <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-50 to-emerald-100/50 p-3.5 sm:p-5 lg:p-6 shadow-sm ring-1 ring-emerald-200/50 transition-all duration-300 hover:shadow-lg active:scale-[0.98] sm:hover:-translate-y-1">
-                    <div class="absolute -right-8 -top-8 h-24 w-24 rounded-full bg-emerald-500/5"></div>
-                    <div class="flex items-start justify-between gap-2 sm:gap-4">
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-emerald-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+                    <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0 flex-1">
-                            <div class="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-emerald-600 truncate">Today's Collection</div>
-                            <div class="mt-1.5 sm:mt-2.5 text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight text-slate-900 truncate">{{ config('academyhub.currency_symbol') }}{{ number_format($feesCollectedToday, 2) }}</div>
-                            <div class="mt-1 text-[10px] sm:text-xs text-slate-600 truncate">{{ $totalTransactionsToday }} transactions</div>
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Today's Collection</div>
+                            <div class="mt-1 text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 tabular-nums whitespace-nowrap">{{ config('academyhub.currency_symbol') }}{{ number_format($feesCollectedToday, 2) }}</div>
+                            <div class="mt-1 text-[11px] text-slate-500">{{ $totalTransactionsToday }} transaction(s)</div>
                         </div>
-                        <div class="icon-3d grid h-9 w-9 sm:h-12 sm:w-12 lg:h-14 lg:w-14 place-items-center rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-md sm:shadow-lg shadow-emerald-500/30 shrink-0">
-                            <svg class="h-4.5 w-4.5 sm:h-6 sm:w-6 lg:h-7 lg:w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <div class="grid h-8 w-8 place-items-center rounded-lg bg-emerald-50 text-emerald-600 shrink-0">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <line x1="12" y1="1" x2="12" y2="23"/>
                                 <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
                             </svg>
@@ -201,16 +184,15 @@
                     </div>
                 </div>
 
-                <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-50 to-blue-100/50 p-3.5 sm:p-5 lg:p-6 shadow-sm ring-1 ring-blue-200/50 transition-all duration-300 hover:shadow-lg active:scale-[0.98] sm:hover:-translate-y-1">
-                    <div class="absolute -right-8 -top-8 h-24 w-24 rounded-full bg-blue-500/5"></div>
-                    <div class="flex items-start justify-between gap-2 sm:gap-4">
+                <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-blue-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+                    <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0 flex-1">
-                            <div class="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-blue-600 truncate">This Week</div>
-                            <div class="mt-1.5 sm:mt-2.5 text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight text-slate-900 truncate">{{ config('academyhub.currency_symbol') }}{{ number_format($feesCollectedThisWeek, 2) }}</div>
-                            <div class="mt-1 text-[10px] sm:text-xs text-slate-600 truncate">weekly collection</div>
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">This Week</div>
+                            <div class="mt-1 text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 tabular-nums whitespace-nowrap">{{ config('academyhub.currency_symbol') }}{{ number_format($feesCollectedThisWeek, 2) }}</div>
+                            <div class="mt-1 text-[11px] text-slate-500">Weekly collection</div>
                         </div>
-                        <div class="icon-3d grid h-9 w-9 sm:h-12 sm:w-12 lg:h-14 lg:w-14 place-items-center rounded-xl bg-gradient-to-br from-blue-400 to-blue-600 text-white shadow-md sm:shadow-lg shadow-blue-500/30 shrink-0">
-                            <svg class="h-4.5 w-4.5 sm:h-6 sm:w-6 lg:h-7 lg:w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <div class="grid h-8 w-8 place-items-center rounded-lg bg-blue-50 text-blue-600 shrink-0">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
                                 <line x1="16" y1="2" x2="16" y2="6"/>
                                 <line x1="8" y1="2" x2="8" y2="6"/>
@@ -220,16 +202,15 @@
                     </div>
                 </div>
 
-                <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-purple-50 to-purple-100/50 p-3.5 sm:p-5 lg:p-6 shadow-sm ring-1 ring-purple-200/50 transition-all duration-300 hover:shadow-lg active:scale-[0.98] sm:hover:-translate-y-1">
-                    <div class="absolute -right-8 -top-8 h-24 w-24 rounded-full bg-purple-500/5"></div>
-                    <div class="flex items-start justify-between gap-2 sm:gap-4">
+                <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-purple-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+                    <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0 flex-1">
-                            <div class="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-purple-600 truncate">This Month</div>
-                            <div class="mt-1.5 sm:mt-2.5 text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight text-slate-900 truncate">{{ config('academyhub.currency_symbol') }}{{ number_format($feesCollectedThisMonth, 2) }}</div>
-                            <div class="mt-1 text-[10px] sm:text-xs text-slate-600 truncate">monthly total</div>
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">This Month</div>
+                            <div class="mt-1 text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 tabular-nums whitespace-nowrap">{{ config('academyhub.currency_symbol') }}{{ number_format($feesCollectedThisMonth, 2) }}</div>
+                            <div class="mt-1 text-[11px] text-slate-500">Monthly total</div>
                         </div>
-                        <div class="icon-3d grid h-9 w-9 sm:h-12 sm:w-12 lg:h-14 lg:w-14 place-items-center rounded-xl bg-gradient-to-br from-purple-400 to-purple-600 text-white shadow-md sm:shadow-lg shadow-purple-500/30 shrink-0">
-                            <svg class="h-4.5 w-4.5 sm:h-6 sm:w-6 lg:h-7 lg:w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <div class="grid h-8 w-8 place-items-center rounded-lg bg-purple-50 text-purple-600 shrink-0">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <rect x="1" y="4" width="22" height="16" rx="2" ry="2"/>
                                 <line x1="1" y1="10" x2="23" y2="10"/>
                             </svg>
@@ -237,16 +218,15 @@
                     </div>
                 </div>
 
-                <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-red-50 to-red-100/50 p-3.5 sm:p-5 lg:p-6 shadow-sm ring-1 ring-red-200/50 transition-all duration-300 hover:shadow-lg active:scale-[0.98] sm:hover:-translate-y-1">
-                    <div class="absolute -right-8 -top-8 h-24 w-24 rounded-full bg-red-500/5"></div>
-                    <div class="flex items-start justify-between gap-2 sm:gap-4">
+                <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-rose-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+                    <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0 flex-1">
-                            <div class="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-red-600 truncate">Outstanding</div>
-                            <div class="mt-1.5 sm:mt-2.5 text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight text-slate-900 truncate">{{ config('academyhub.currency_symbol') }}{{ number_format($outstandingPaymentsEstimate, 2) }}</div>
-                            <div class="mt-1 text-[10px] sm:text-xs text-slate-600 truncate">{{ $overdueInvoices }} overdue</div>
+                            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Outstanding</div>
+                            <div class="mt-1 text-lg sm:text-xl font-extrabold tracking-tight text-rose-700 tabular-nums whitespace-nowrap">{{ config('academyhub.currency_symbol') }}{{ number_format($outstandingPaymentsEstimate, 2) }}</div>
+                            <div class="mt-1 text-[11px] text-slate-500">{{ $overdueInvoices }} owing student(s)</div>
                         </div>
-                        <div class="icon-3d grid h-9 w-9 sm:h-12 sm:w-12 lg:h-14 lg:w-14 place-items-center rounded-xl bg-gradient-to-br from-red-400 to-red-600 text-white shadow-md sm:shadow-lg shadow-red-500/30 shrink-0">
-                            <svg class="h-4.5 w-4.5 sm:h-6 sm:w-6 lg:h-7 lg:w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <div class="grid h-8 w-8 place-items-center rounded-lg bg-rose-50 text-rose-600 shrink-0">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
                                 <line x1="12" y1="9" x2="12" y2="13"/>
                                 <line x1="12" y1="17" x2="12.01" y2="17"/>

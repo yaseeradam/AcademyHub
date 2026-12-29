@@ -1,19 +1,16 @@
 <div class="space-y-6">
 
-    {{-- Stat Cards --}}
-    <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-
+    {{-- Compact Stat Strip --}}
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {{-- Total Students --}}
-        <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-400 to-amber-500 p-3.5 sm:p-5 lg:p-6 text-white shadow-md active:scale-[0.98] transition-transform">
-            <div class="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-white/10"></div>
-            <div class="absolute right-4 bottom-4 h-16 w-16 rounded-full bg-white/10"></div>
-            <div class="relative flex items-start justify-between gap-2">
+        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-amber-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+            <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                    <div class="text-xl sm:text-3xl lg:text-4xl font-black tracking-tight truncate">{{ $this->stats['total'] }}</div>
-                    <div class="mt-1 text-xs sm:text-sm font-semibold text-white/90 truncate">Total Students</div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">Total Students</div>
+                    <div class="mt-1 text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums tracking-tight">{{ number_format($this->stats['total']) }}</div>
                 </div>
-                <div class="grid h-8 w-8 sm:h-11 sm:w-11 lg:h-12 lg:w-12 place-items-center rounded-lg sm:rounded-xl bg-white/20 shrink-0">
-                    <svg class="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <div class="grid h-9 w-9 place-items-center rounded-lg bg-amber-50 text-amber-600 shrink-0">
+                    <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path d="M22 10 12 5 2 10l10 5 10-5z"/>
                         <path d="M6 12v5a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-5"/>
                     </svg>
@@ -22,16 +19,14 @@
         </div>
 
         {{-- Boys --}}
-        <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-violet-500 to-purple-600 p-3.5 sm:p-5 lg:p-6 text-white shadow-md active:scale-[0.98] transition-transform">
-            <div class="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-white/10"></div>
-            <div class="absolute right-4 bottom-4 h-16 w-16 rounded-full bg-white/10"></div>
-            <div class="relative flex items-start justify-between gap-2">
+        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-violet-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+            <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                    <div class="text-xl sm:text-3xl lg:text-4xl font-black tracking-tight truncate">{{ $this->stats['boys'] }}</div>
-                    <div class="mt-1 text-xs sm:text-sm font-semibold text-white/90 truncate">Boys</div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">Boys</div>
+                    <div class="mt-1 text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums tracking-tight">{{ number_format($this->stats['boys']) }}</div>
                 </div>
-                <div class="grid h-8 w-8 sm:h-11 sm:w-11 lg:h-12 lg:w-12 place-items-center rounded-lg sm:rounded-xl bg-white/20 shrink-0">
-                    <svg class="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <div class="grid h-9 w-9 place-items-center rounded-lg bg-violet-50 text-violet-600 shrink-0">
+                    <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <circle cx="10" cy="14" r="5"/>
                         <path d="M13.5 10.5 21 3"/><path d="M16 3h5v5"/>
                     </svg>
@@ -40,16 +35,14 @@
         </div>
 
         {{-- Girls --}}
-        <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-cyan-400 to-teal-500 p-3.5 sm:p-5 lg:p-6 text-white shadow-md active:scale-[0.98] transition-transform">
-            <div class="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-white/10"></div>
-            <div class="absolute right-4 bottom-4 h-16 w-16 rounded-full bg-white/10"></div>
-            <div class="relative flex items-start justify-between gap-2">
+        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-cyan-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+            <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                    <div class="text-xl sm:text-3xl lg:text-4xl font-black tracking-tight truncate">{{ $this->stats['girls'] }}</div>
-                    <div class="mt-1 text-xs sm:text-sm font-semibold text-white/90 truncate">Girls</div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">Girls</div>
+                    <div class="mt-1 text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums tracking-tight">{{ number_format($this->stats['girls']) }}</div>
                 </div>
-                <div class="grid h-8 w-8 sm:h-11 sm:w-11 lg:h-12 lg:w-12 place-items-center rounded-lg sm:rounded-xl bg-white/20 shrink-0">
-                    <svg class="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <div class="grid h-9 w-9 place-items-center rounded-lg bg-cyan-50 text-cyan-600 shrink-0">
+                    <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <circle cx="12" cy="9" r="5"/>
                         <path d="M12 14v7"/><path d="M9 18h6"/>
                     </svg>
@@ -58,16 +51,14 @@
         </div>
 
         {{-- Alumni --}}
-        <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-pink-400 to-rose-500 p-3.5 sm:p-5 lg:p-6 text-white shadow-md active:scale-[0.98] transition-transform">
-            <div class="absolute -right-6 -top-6 h-28 w-28 rounded-full bg-white/10"></div>
-            <div class="absolute right-4 bottom-4 h-16 w-16 rounded-full bg-white/10"></div>
-            <div class="relative flex items-start justify-between gap-2">
+        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-rose-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+            <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                    <div class="text-xl sm:text-3xl lg:text-4xl font-black tracking-tight truncate">{{ $this->stats['alumni'] }}</div>
-                    <div class="mt-1 text-xs sm:text-sm font-semibold text-white/90 truncate">Alumni</div>
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">Alumni</div>
+                    <div class="mt-1 text-xl sm:text-2xl font-extrabold text-slate-900 tabular-nums tracking-tight">{{ number_format($this->stats['alumni']) }}</div>
                 </div>
-                <div class="grid h-8 w-8 sm:h-11 sm:w-11 lg:h-12 lg:w-12 place-items-center rounded-lg sm:rounded-xl bg-white/20 shrink-0">
-                    <svg class="h-4 w-4 sm:h-5 sm:w-5 lg:h-6 lg:w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <div class="grid h-9 w-9 place-items-center rounded-lg bg-rose-50 text-rose-600 shrink-0">
+                    <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path d="M22 10 12 5 2 10l10 5 10-5z"/>
                         <path d="M6 12v5a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-5"/>
                         <path d="M2 10v6"/>

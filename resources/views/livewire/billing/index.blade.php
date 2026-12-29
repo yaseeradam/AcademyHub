@@ -56,65 +56,59 @@
         </x-slot:after>
     </x-page-header>
 
-    {{-- Financial Overview Cards --}}
+    {{-- Compact Financial Overview Strip --}}
     @if ($user?->role === 'admin' || $user?->role === 'bursar' || $user?->role === 'proprietor')
-        <div class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 mb-4 sm:mb-6">
-            {{-- Total Income Card --}}
-            <div class="relative overflow-hidden bg-gradient-to-br from-emerald-50/90 via-white to-teal-50/40 rounded-2xl p-4 sm:p-5 lg:p-6 shadow-sm hover:shadow-md border-2 border-emerald-200/80 flex items-center justify-between active:scale-[0.98] transition-all group">
-                <div class="min-w-0 flex-1 pr-2">
-                    <div class="flex items-center gap-1.5 mb-1">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        <p class="text-[10px] sm:text-xs font-bold text-emerald-800 uppercase tracking-wider truncate">Total Income (Inflow)</p>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+            {{-- Total Income --}}
+            <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-emerald-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex items-center justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                        <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Total Income</p>
                     </div>
-                    <h3 class="text-xl sm:text-2xl lg:text-3xl font-black text-emerald-600 font-mono tracking-tight truncate">
+                    <h3 class="mt-1 text-lg sm:text-xl font-extrabold text-emerald-700 tabular-nums tracking-tight whitespace-nowrap">
                         {{ config('academyhub.currency_symbol', '₦') }}{{ number_format($this->totalIncome, 2) }}
                     </h3>
-                    <div class="mt-1 flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                        <span class="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-100/90 text-emerald-800">All-Time Verified Fees</span>
-                    </div>
+                    <p class="mt-0.5 text-[11px] font-medium text-slate-500">All-time verified fees</p>
                 </div>
-                <div class="h-11 w-11 sm:h-14 sm:w-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/25 group-hover:scale-105 transition-transform">
-                    <svg class="h-6 w-6 sm:h-7 sm:w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                <div class="h-9 w-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"></path></svg>
                 </div>
             </div>
 
-            {{-- Total Expenses Card --}}
-            <div class="relative overflow-hidden bg-gradient-to-br from-rose-50/90 via-white to-pink-50/40 rounded-2xl p-4 sm:p-5 lg:p-6 shadow-sm hover:shadow-md border-2 border-rose-200/80 flex items-center justify-between active:scale-[0.98] transition-all group">
-                <div class="min-w-0 flex-1 pr-2">
-                    <div class="flex items-center gap-1.5 mb-1">
-                        <span class="w-2 h-2 rounded-full bg-rose-500"></span>
-                        <p class="text-[10px] sm:text-xs font-bold text-rose-800 uppercase tracking-wider truncate">Total Expenses (Outflow)</p>
+            {{-- Total Expenses --}}
+            <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-rose-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex items-center justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                        <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Total Expenses</p>
                     </div>
-                    <h3 class="text-xl sm:text-2xl lg:text-3xl font-black text-rose-600 font-mono tracking-tight truncate">
+                    <h3 class="mt-1 text-lg sm:text-xl font-extrabold text-rose-700 tabular-nums tracking-tight whitespace-nowrap">
                         {{ config('academyhub.currency_symbol', '₦') }}{{ number_format($this->totalExpenses, 2) }}
                     </h3>
-                    <div class="mt-1 flex items-center gap-1 text-[11px] font-semibold text-rose-700">
-                        <span class="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold bg-rose-100/90 text-rose-800">All-Time Operational Spending</span>
-                    </div>
+                    <p class="mt-0.5 text-[11px] font-medium text-slate-500">All-time operational spend</p>
                 </div>
-                <div class="h-11 w-11 sm:h-14 sm:w-14 rounded-2xl bg-gradient-to-br from-rose-500 to-pink-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-rose-500/25 group-hover:scale-105 transition-transform">
-                    <svg class="h-6 w-6 sm:h-7 sm:w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path></svg>
+                <div class="h-9 w-9 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                    <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M20 12H4"></path></svg>
                 </div>
             </div>
 
-            {{-- Net Balance Card --}}
-            <div class="col-span-2 sm:col-span-1 relative overflow-hidden bg-gradient-to-br from-indigo-50/90 via-white to-blue-50/40 rounded-2xl p-4 sm:p-5 lg:p-6 shadow-sm hover:shadow-md border-2 border-indigo-200/80 flex items-center justify-between active:scale-[0.98] transition-all group">
-                <div class="min-w-0 flex-1 pr-2">
-                    <div class="flex items-center gap-1.5 mb-1">
-                        <span class="w-2 h-2 rounded-full {{ $this->netBalance >= 0 ? 'bg-indigo-500' : 'bg-rose-500' }}"></span>
-                        <p class="text-[10px] sm:text-xs font-bold text-indigo-900 uppercase tracking-wider truncate">Net School Balance</p>
+            {{-- Net Balance --}}
+            <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 {{ $this->netBalance >= 0 ? 'border-t-indigo-500' : 'border-t-rose-500' }} p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex items-center justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full {{ $this->netBalance >= 0 ? 'bg-indigo-500' : 'bg-rose-500' }}"></span>
+                        <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider truncate">Net Balance</p>
                     </div>
-                    <h3 class="text-xl sm:text-2xl lg:text-3xl font-black font-mono tracking-tight truncate {{ $this->netBalance >= 0 ? 'text-indigo-700' : 'text-rose-600' }}">
+                    <h3 class="mt-1 text-lg sm:text-xl font-extrabold tabular-nums tracking-tight whitespace-nowrap {{ $this->netBalance >= 0 ? 'text-indigo-700' : 'text-rose-700' }}">
                         {{ config('academyhub.currency_symbol', '₦') }}{{ number_format($this->netBalance, 2) }}
                     </h3>
-                    <div class="mt-1 flex items-center gap-1 text-[11px] font-semibold {{ $this->netBalance >= 0 ? 'text-indigo-700' : 'text-rose-700' }}">
-                        <span class="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-bold {{ $this->netBalance >= 0 ? 'bg-indigo-100/90 text-indigo-800' : 'bg-rose-100/90 text-rose-800' }}">
-                            {{ $this->netBalance >= 0 ? 'All-Time Liquid Reserve' : 'All-Time Deficit' }}
-                        </span>
-                    </div>
+                    <p class="mt-0.5 text-[11px] font-medium text-slate-500">
+                        {{ $this->netBalance >= 0 ? 'Liquid reserve' : 'Net deficit' }}
+                    </p>
                 </div>
-                <div class="h-11 w-11 sm:h-14 sm:w-14 rounded-2xl bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-indigo-600/25 group-hover:scale-105 transition-transform">
-                    <svg class="h-6 w-6 sm:h-7 sm:w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"></path></svg>
+                <div class="h-9 w-9 rounded-lg {{ $this->netBalance >= 0 ? 'bg-indigo-50 text-indigo-600' : 'bg-rose-50 text-rose-600' }} flex items-center justify-center shrink-0">
+                    <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"></path></svg>
                 </div>
             </div>
         </div>

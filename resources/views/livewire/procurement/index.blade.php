@@ -11,7 +11,7 @@
     };
 @endphp
 
-<div class="space-y-6 font-sans pb-10">
+<div class="space-y-4 font-sans pb-10">
     {{-- 1. Modern Page Header --}}
     <x-page-header
         title="Procurement &amp; Asset Register"
@@ -39,64 +39,64 @@
         </x-slot>
     </x-page-header>
 
-    {{-- 2. KPI Summary Cards --}}
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 text-white shadow-lg shadow-slate-900/10 bg-gradient-to-br from-slate-800 to-slate-950 flex flex-col justify-between">
-            <div class="flex items-start justify-between gap-3">
+    {{-- 2. Compact KPI Summary Strip --}}
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-slate-700 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <span class="text-[10px] font-black uppercase tracking-wider text-slate-300">Total Spend (All Time)</span>
-                    <div class="text-2xl font-black text-white mt-1.5 tracking-tight truncate">{{ $currency }}{{ number_format($totalSpendAllTime, 2) }}</div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Spend</span>
+                    <div class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1 tabular-nums tracking-tight whitespace-nowrap">{{ $currency }}{{ number_format($totalSpendAllTime, 2) }}</div>
                 </div>
-                <div class="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>
+                <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>
                 </div>
             </div>
-            <div class="mt-3 pt-2.5 border-t border-white/10 text-xs text-slate-300 font-medium">
+            <div class="mt-2.5 pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium">
                 {{ number_format($totalItemsCount) }} purchase record(s) logged
             </div>
         </div>
 
-        <div class="relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 text-white shadow-lg shadow-indigo-500/15 bg-gradient-to-br from-indigo-500 to-violet-700 flex flex-col justify-between">
-            <div class="flex items-start justify-between gap-3">
+        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-indigo-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <span class="text-[10px] font-black uppercase tracking-wider text-indigo-100">This Month's Spend</span>
-                    <div class="text-2xl font-black text-white mt-1.5 tracking-tight truncate">{{ $currency }}{{ number_format($thisMonthSpend, 2) }}</div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">This Month</span>
+                    <div class="text-lg sm:text-xl font-extrabold text-indigo-700 mt-1 tabular-nums tracking-tight whitespace-nowrap">{{ $currency }}{{ number_format($thisMonthSpend, 2) }}</div>
                 </div>
-                <div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                 </div>
             </div>
-            <div class="mt-3 pt-2.5 border-t border-white/15 text-xs text-indigo-100 font-medium">
+            <div class="mt-2.5 pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium">
                 {{ now()->format('F Y') }} expenditure
             </div>
         </div>
 
-        <div class="relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 text-white shadow-lg shadow-emerald-500/15 bg-gradient-to-br from-emerald-500 to-teal-700 flex flex-col justify-between">
-            <div class="flex items-start justify-between gap-3">
+        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-emerald-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <span class="text-[10px] font-black uppercase tracking-wider text-emerald-100">Tracked School Assets</span>
-                    <div class="text-2xl font-black text-white mt-1.5 tracking-tight truncate">{{ number_format($totalAssetsCount) }} Items</div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Tracked Assets</span>
+                    <div class="text-lg sm:text-xl font-extrabold text-emerald-700 mt-1 tabular-nums tracking-tight whitespace-nowrap">{{ number_format($totalAssetsCount) }} Items</div>
                 </div>
-                <div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                 </div>
             </div>
-            <div class="mt-3 pt-2.5 border-t border-white/15 text-xs text-emerald-100 font-medium">
+            <div class="mt-2.5 pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium">
                 Assigned across rooms &amp; labs
             </div>
         </div>
 
-        <div class="relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 text-white shadow-lg shadow-amber-500/15 bg-gradient-to-br from-amber-500 to-orange-600 flex flex-col justify-between">
-            <div class="flex items-start justify-between gap-3">
+        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-amber-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <span class="text-[10px] font-black uppercase tracking-wider text-amber-100">Top Expense Category</span>
-                    <div class="text-lg font-black text-white mt-1.5 tracking-tight truncate">{{ $topCategory }}</div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Top Category</span>
+                    <div class="text-base sm:text-lg font-extrabold text-slate-900 mt-1 tracking-tight truncate">{{ $topCategory }}</div>
                 </div>
-                <div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
                 </div>
             </div>
-            <div class="mt-3 pt-2.5 border-t border-white/15 text-xs text-amber-100 font-medium">
+            <div class="mt-2.5 pt-2 border-t border-slate-100 text-[11px] text-slate-500 font-medium tabular-nums">
                 {{ $currency }}{{ number_format($topCategorySpend, 2) }} total spend
             </div>
         </div>

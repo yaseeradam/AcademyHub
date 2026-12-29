@@ -1,4 +1,4 @@
-<div class="space-y-6 font-sans">
+<div class="space-y-4 font-sans">
     @php
         $currency = config('academyhub.currency_symbol', '₦');
         $metrics = $this->financialMetrics;
@@ -44,7 +44,7 @@
     {{-- ══════════════════════════════════════════════════════════════
          2. TIME HORIZON FILTER BAR
     ══════════════════════════════════════════════════════════════ --}}
-    <div class="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
+    <div class="bg-white px-4 py-3 rounded-xl border border-slate-200/80 shadow-2xs">
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
             <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-xs font-bold text-slate-500 uppercase tracking-wider mr-2">Horizon:</span>
@@ -106,86 +106,86 @@
     </div>
 
     {{-- ══════════════════════════════════════════════════════════════
-         3. EXECUTIVE FINANCIAL KPI CARDS (4 TILES)
+         3. COMPACT EXECUTIVE FINANCIAL KPI STRIP (4 TILES)
     ══════════════════════════════════════════════════════════════ --}}
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {{-- Card 1: Revenue Inflows (Emerald Gradient) --}}
-        <div class="relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 sm:p-6 text-white shadow-lg shadow-emerald-500/15 bg-gradient-to-br from-[#10b981] to-[#047857] flex flex-col justify-between">
-            <div class="flex items-start justify-between gap-3">
+    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        {{-- Card 1: Revenue Inflows --}}
+        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-emerald-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <span class="text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-emerald-100/90">Total Inflows (Revenue)</span>
-                    <div class="text-2xl sm:text-3xl font-black text-white mt-1.5 tracking-tight truncate">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Inflows</span>
+                    <div class="text-lg sm:text-xl font-extrabold text-emerald-700 mt-1 tabular-nums tracking-tight whitespace-nowrap">
                         {{ $currency }}{{ number_format($metrics['totalInflow'], 2) }}
                     </div>
                 </div>
-                <div class="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm text-white flex items-center justify-center shrink-0 shadow-sm border border-white/20">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+                <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/></svg>
                 </div>
             </div>
-            <div class="mt-4 pt-3 border-t border-white/15 flex items-center gap-1.5 text-xs text-emerald-100 font-medium">
-                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-white/20 text-white backdrop-blur-sm">Verified</span>
-                <span>{{ number_format($metrics['inflowCount']) }} receipts reconciled</span>
+            <div class="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 font-medium">
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700">Verified</span>
+                <span>{{ number_format($metrics['inflowCount']) }} receipts</span>
             </div>
         </div>
 
-        {{-- Card 2: Operating Outflows (Rose Gradient) --}}
-        <div class="relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 sm:p-6 text-white shadow-lg shadow-rose-500/15 bg-gradient-to-br from-[#f43f5e] to-[#be123c] flex flex-col justify-between">
-            <div class="flex items-start justify-between gap-3">
+        {{-- Card 2: Operating Outflows --}}
+        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-rose-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <span class="text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-rose-100/90">Total Outflows (Spend)</span>
-                    <div class="text-2xl sm:text-3xl font-black text-white mt-1.5 tracking-tight truncate">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Outflows</span>
+                    <div class="text-lg sm:text-xl font-extrabold text-rose-700 mt-1 tabular-nums tracking-tight whitespace-nowrap">
                         {{ $currency }}{{ number_format($metrics['totalOutflow'], 2) }}
                     </div>
                 </div>
-                <div class="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm text-white flex items-center justify-center shrink-0 shadow-sm border border-white/20">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
+                <div class="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
                 </div>
             </div>
-            <div class="mt-4 pt-3 border-t border-white/15 flex items-center gap-1.5 text-xs text-rose-100 font-medium">
-                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-white/20 text-white backdrop-blur-sm">Expenses</span>
-                <span>{{ number_format($metrics['outflowCount']) }} purchases logged</span>
+            <div class="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 font-medium">
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 text-rose-700">Expenses</span>
+                <span>{{ number_format($metrics['outflowCount']) }} logged</span>
             </div>
         </div>
 
-        {{-- Card 3: Net Cash Flow Position (Indigo Gradient) --}}
-        <div class="relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 sm:p-6 text-white shadow-lg shadow-indigo-500/15 bg-gradient-to-br from-[#6366f1] to-[#4338ca] flex flex-col justify-between">
-            <div class="flex items-start justify-between gap-3">
+        {{-- Card 3: Net Cash Flow Position --}}
+        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-indigo-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <span class="text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-indigo-100/90">Net Liquidity Position</span>
-                    <div class="text-2xl sm:text-3xl font-black text-white mt-1.5 tracking-tight truncate">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Net Liquidity</span>
+                    <div class="text-lg sm:text-xl font-extrabold {{ $isSurplus ? 'text-indigo-700' : 'text-rose-700' }} mt-1 tabular-nums tracking-tight whitespace-nowrap">
                         {{ $isSurplus ? '+' : '-' }}{{ $currency }}{{ number_format(abs($metrics['netPosition']), 2) }}
                     </div>
                 </div>
-                <div class="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm text-white flex items-center justify-center shrink-0 shadow-sm border border-white/20">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                 </div>
             </div>
-            <div class="mt-4 pt-3 border-t border-white/15 flex items-center gap-1.5 text-xs text-indigo-100 font-medium">
-                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-white/20 text-white backdrop-blur-sm">
-                    {{ $isSurplus ? 'Surplus (+'.$metrics['profitMargin'].'%)' : 'Deficit ('.$metrics['profitMargin'].'%)' }}
+            <div class="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 font-medium">
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold {{ $isSurplus ? 'bg-indigo-50 text-indigo-700' : 'bg-rose-50 text-rose-700' }}">
+                    {{ $isSurplus ? 'Surplus +' . $metrics['profitMargin'] . '%' : 'Deficit ' . $metrics['profitMargin'] . '%' }}
                 </span>
-                <span>Operating Margin</span>
+                <span>Margin</span>
             </div>
         </div>
 
-        {{-- Card 4: Operating Expense Ratio (Cyan Gradient) --}}
-        <div class="relative overflow-hidden rounded-2xl sm:rounded-3xl p-5 sm:p-6 text-white shadow-lg shadow-cyan-500/15 bg-gradient-to-br from-[#06b6d4] to-[#0e7490] flex flex-col justify-between">
-            <div class="flex items-start justify-between gap-3">
+        {{-- Card 4: Operating Expense Ratio --}}
+        <div class="rounded-xl bg-white border border-slate-200/80 border-t-2 border-t-cyan-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <span class="text-[10px] sm:text-[11px] font-black uppercase tracking-wider text-cyan-100/90">Expense / Inflow Ratio</span>
-                    <div class="text-2xl sm:text-3xl font-black text-white mt-1.5 tracking-tight truncate">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Expense Ratio</span>
+                    <div class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1 tabular-nums tracking-tight whitespace-nowrap">
                         {{ $metrics['operatingRatio'] }}%
                     </div>
                 </div>
-                <div class="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-sm text-white flex items-center justify-center shrink-0 shadow-sm border border-white/20">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+                <div class="w-8 h-8 rounded-lg bg-cyan-50 text-cyan-600 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
                 </div>
             </div>
-            <div class="mt-4 pt-3 border-t border-white/15 flex items-center gap-1.5 text-xs text-cyan-100 font-medium">
-                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black bg-white/20 text-white backdrop-blur-sm">
+            <div class="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 font-medium">
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-cyan-50 text-cyan-700">
                     {{ $metrics['healthStatus'] }}
                 </span>
-                <span>Efficiency Index</span>
+                <span>Efficiency</span>
             </div>
         </div>
     </div>
