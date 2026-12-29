@@ -3,7 +3,7 @@
     {{-- Compact Stat Strip --}}
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {{-- Total Students --}}
-        <div class="rounded-xl bg-gradient-to-br from-amber-50 via-orange-50/50 to-white border border-amber-200/90 border-l-4 border-l-amber-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+        <div class="rounded-xl bg-gradient-to-br from-amber-50 via-orange-50/50 to-white border border-amber-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
             <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0 flex-1">
                     <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700 truncate">Total Students</div>
@@ -19,7 +19,7 @@
         </div>
 
         {{-- Boys --}}
-        <div class="rounded-xl bg-gradient-to-br from-violet-50 via-purple-50/50 to-white border border-violet-200/90 border-l-4 border-l-violet-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+        <div class="rounded-xl bg-gradient-to-br from-violet-50 via-purple-50/50 to-white border border-violet-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
             <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0 flex-1">
                     <div class="text-[11px] font-bold uppercase tracking-wider text-violet-700 truncate">Boys</div>
@@ -35,7 +35,7 @@
         </div>
 
         {{-- Girls --}}
-        <div class="rounded-xl bg-gradient-to-br from-cyan-50 via-sky-50/50 to-white border border-cyan-200/90 border-l-4 border-l-cyan-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+        <div class="rounded-xl bg-gradient-to-br from-cyan-50 via-sky-50/50 to-white border border-cyan-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
             <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0 flex-1">
                     <div class="text-[11px] font-bold uppercase tracking-wider text-cyan-700 truncate">Girls</div>
@@ -51,7 +51,7 @@
         </div>
 
         {{-- Alumni --}}
-        <div class="rounded-xl bg-gradient-to-br from-rose-50 via-pink-50/50 to-white border border-rose-200/90 border-l-4 border-l-rose-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+        <div class="rounded-xl bg-gradient-to-br from-rose-50 via-pink-50/50 to-white border border-rose-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
             <div class="flex items-center justify-between gap-2">
                 <div class="min-w-0 flex-1">
                     <div class="text-[11px] font-bold uppercase tracking-wider text-rose-700 truncate">Alumni</div>

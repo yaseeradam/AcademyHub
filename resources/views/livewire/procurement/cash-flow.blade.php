@@ -110,7 +110,7 @@
     ══════════════════════════════════════════════════════════════ --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         {{-- Card 1: Revenue Inflows --}}
-        <div class="rounded-xl bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white border border-emerald-200/90 border-l-4 border-l-emerald-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
+        <div class="rounded-xl bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white border border-emerald-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                     <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Total Inflows</span>
@@ -129,7 +129,7 @@
         </div>
 
         {{-- Card 2: Operating Outflows --}}
-        <div class="rounded-xl bg-gradient-to-br from-rose-50 via-pink-50/50 to-white border border-rose-200/90 border-l-4 border-l-rose-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
+        <div class="rounded-xl bg-gradient-to-br from-rose-50 via-pink-50/50 to-white border border-rose-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                     <span class="text-[11px] font-bold uppercase tracking-wider text-rose-700">Total Outflows</span>
@@ -148,7 +148,7 @@
         </div>
 
         {{-- Card 3: Net Cash Flow Position --}}
-        <div class="rounded-xl bg-gradient-to-br from-indigo-50 via-violet-50/50 to-white border border-indigo-200/90 border-l-4 border-l-indigo-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
+        <div class="rounded-xl bg-gradient-to-br from-indigo-50 via-violet-50/50 to-white border border-indigo-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                     <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Net Liquidity</span>
@@ -169,7 +169,7 @@
         </div>
 
         {{-- Card 4: Operating Expense Ratio --}}
-        <div class="rounded-xl bg-gradient-to-br from-cyan-50 via-sky-50/50 to-white border border-cyan-200/90 border-l-4 border-l-cyan-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
+        <div class="rounded-xl bg-gradient-to-br from-cyan-50 via-sky-50/50 to-white border border-cyan-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                     <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-700">Expense Ratio</span>

@@ -25,7 +25,7 @@
     <!-- Compact Key Metrics Strip -->
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <!-- Students Card -->
-        <div class="rounded-xl bg-gradient-to-br from-blue-50 via-sky-50/50 to-white border border-blue-200/90 border-l-4 border-l-blue-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+        <div class="rounded-xl bg-gradient-to-br from-blue-50 via-sky-50/50 to-white border border-blue-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                     <p class="text-[11px] font-bold uppercase tracking-wider text-blue-700">Total Students</p>
@@ -41,7 +41,7 @@
         </div>
 
         <!-- Academic Performance Card -->
-        <div class="rounded-xl bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white border border-emerald-200/90 border-l-4 border-l-emerald-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+        <div class="rounded-xl bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white border border-emerald-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                     <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Avg Score</p>
@@ -57,7 +57,7 @@
         </div>
 
         <!-- Attendance Card -->
-        <div class="rounded-xl bg-gradient-to-br from-amber-50 via-orange-50/50 to-white border border-amber-200/90 border-l-4 border-l-amber-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+        <div class="rounded-xl bg-gradient-to-br from-amber-50 via-orange-50/50 to-white border border-amber-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                     <p class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Attendance</p>
@@ -74,7 +74,7 @@
 
         <!-- Financial Card -->
         @if(in_array(auth()->user()->role, ['admin', 'bursar', 'proprietor'], true))
-        <div class="rounded-xl bg-gradient-to-br from-purple-50 via-violet-50/50 to-white border border-purple-200/90 border-l-4 border-l-purple-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
+        <div class="rounded-xl bg-gradient-to-br from-purple-50 via-violet-50/50 to-white border border-purple-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                     <p class="text-[11px] font-bold uppercase tracking-wider text-purple-700">Revenue</p>

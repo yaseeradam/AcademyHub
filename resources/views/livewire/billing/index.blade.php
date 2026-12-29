@@ -60,7 +60,7 @@
     @if ($user?->role === 'admin' || $user?->role === 'bursar' || $user?->role === 'proprietor')
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
             {{-- Total Income --}}
-            <div class="rounded-xl bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white border border-emerald-200/90 border-l-4 border-l-emerald-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex items-center justify-between gap-3">
+            <div class="rounded-xl bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white border border-emerald-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex items-center justify-between gap-3">
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
@@ -77,7 +77,7 @@
             </div>
 
             {{-- Total Expenses --}}
-            <div class="rounded-xl bg-gradient-to-br from-rose-50 via-pink-50/50 to-white border border-rose-200/90 border-l-4 border-l-rose-500 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex items-center justify-between gap-3">
+            <div class="rounded-xl bg-gradient-to-br from-rose-50 via-pink-50/50 to-white border border-rose-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex items-center justify-between gap-3">
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5">
                         <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
@@ -94,7 +94,7 @@
             </div>
 
             {{-- Net Balance --}}
-            <div class="rounded-xl bg-gradient-to-br {{ $this->netBalance >= 0 ? 'from-indigo-50 via-violet-50/50 to-white border-indigo-200/90 border-l-indigo-500' : 'from-rose-50 via-pink-50/50 to-white border-rose-200/90 border-l-rose-500' }} border border-l-4 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex items-center justify-between gap-3">
+            <div class="rounded-xl bg-gradient-to-br {{ $this->netBalance >= 0 ? 'from-indigo-50 via-violet-50/50 to-white border-indigo-200/90' : 'from-rose-50 via-pink-50/50 to-white border-rose-200/90' }} border p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex items-center justify-between gap-3">
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5">
                         <span class="w-1.5 h-1.5 rounded-full {{ $this->netBalance >= 0 ? 'bg-indigo-500' : 'bg-rose-500' }}"></span>
