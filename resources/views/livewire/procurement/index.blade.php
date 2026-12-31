@@ -14,7 +14,7 @@
 <div class="space-y-4 font-sans pb-10">
     {{-- 1. Modern Page Header --}}
     <x-page-header
-        title="Procurement &amp; Asset Register"
+        title="Procurement & Asset Register"
         subtitle="Track school purchases, operational expenses, vendor receipts, and physical assets."
         accent="billing">
         <x-slot name="actions">
