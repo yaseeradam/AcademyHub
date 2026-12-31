@@ -29,6 +29,8 @@ class Index extends Component
     public string $dateRangeFilter = 'this_month';
     public string $locationFilter = 'all';
     public string $inventoryStatusFilter = 'all';
+    public int $filterMonth = 0;
+    public int $filterYear = 0;
     public ?string $customStartDate = null;
     public ?string $customEndDate = null;
 
@@ -101,6 +103,8 @@ class Index extends Component
         );
         $this->purchasedAt = Carbon::today()->format('Y-m-d');
         $this->purchaserId = auth()->id();
+        $this->filterMonth = (int) now()->month;
+        $this->filterYear = (int) now()->year;
     }
 
     public static function locations(): array
@@ -136,6 +140,34 @@ class Index extends Component
 
     public function updatingDateRangeFilter(): void
     {
+        $this->resetPage();
+    }
+
+    public function updatingFilterMonth(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingFilterYear(): void
+    {
+        $this->resetPage();
+    }
+
+    public function previousFilterMonth(): void
+    {
+        $date = Carbon::create($this->filterYear ?: now()->year, $this->filterMonth ?: now()->month, 1)->subMonth();
+        $this->filterMonth = (int) $date->month;
+        $this->filterYear = (int) $date->year;
+        $this->dateRangeFilter = 'month';
+        $this->resetPage();
+    }
+
+    public function nextFilterMonth(): void
+    {
+        $date = Carbon::create($this->filterYear ?: now()->year, $this->filterMonth ?: now()->month, 1)->addMonth();
+        $this->filterMonth = (int) $date->month;
+        $this->filterYear = (int) $date->year;
+        $this->dateRangeFilter = 'month';
         $this->resetPage();
     }
 
@@ -418,6 +450,13 @@ class Index extends Component
             case 'this_month':
                 $query->whereBetween('purchased_at', [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()]);
                 break;
+            case 'month':
+                $m = ($this->filterMonth >= 1 && $this->filterMonth <= 12) ? $this->filterMonth : (int) now()->month;
+                $y = ($this->filterYear >= 2020 && $this->filterYear <= 2100) ? $this->filterYear : (int) now()->year;
+                $start = Carbon::create($y, $m, 1)->startOfMonth();
+                $end = (clone $start)->endOfMonth();
+                $query->whereBetween('purchased_at', [$start, $end]);
+                break;
             case 'this_term':
                 $query->whereBetween('purchased_at', [Carbon::now()->subMonths(3)->startOfDay(), Carbon::now()->endOfDay()]);
                 break;
@@ -444,11 +483,36 @@ class Index extends Component
         // Stats
         $baseQuery = ProcurementRecord::forTenant();
         $totalSpendAllTime = (clone $baseQuery)->sum('total_amount');
-        $thisMonthSpend = (clone $baseQuery)
-            ->whereBetween('purchased_at', [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()])
-            ->sum('total_amount');
+
+        if ($this->dateRangeFilter === 'month') {
+            $m = ($this->filterMonth >= 1 && $this->filterMonth <= 12) ? $this->filterMonth : (int) now()->month;
+            $y = ($this->filterYear >= 2020 && $this->filterYear <= 2100) ? $this->filterYear : (int) now()->year;
+            $monthStart = Carbon::create($y, $m, 1)->startOfMonth();
+            $monthEnd = (clone $monthStart)->endOfMonth();
+            $thisMonthSpend = (clone $baseQuery)->whereBetween('purchased_at', [$monthStart, $monthEnd])->sum('total_amount');
+            $monthCardTitle = 'Selected Month';
+            $monthCardSubtitle = $monthStart->format('F Y') . ' expenditure';
+        } else {
+            $thisMonthSpend = (clone $baseQuery)
+                ->whereBetween('purchased_at', [Carbon::now()->startOfMonth(), Carbon::now()->endOfMonth()])
+                ->sum('total_amount');
+            $monthCardTitle = 'This Month';
+            $monthCardSubtitle = now()->format('F Y') . ' expenditure';
+        }
+
         $totalItemsCount = (clone $baseQuery)->count();
         $totalAssetsCount = (clone $baseQuery)->where('is_inventory_item', true)->count();
+
+        $minDate = (clone $baseQuery)->min('purchased_at');
+        $minYear = $minDate ? min((int) Carbon::parse($minDate)->year, (int) now()->year - 2) : ((int) now()->year - 2);
+        $maxYear = (int) now()->year + 1;
+        $availableYears = range($maxYear, $minYear);
+
+        $monthNames = [
+            1 => 'January', 2 => 'February', 3 => 'March', 4 => 'April',
+            5 => 'May', 6 => 'June', 7 => 'July', 8 => 'August',
+            9 => 'September', 10 => 'October', 11 => 'November', 12 => 'December',
+        ];
 
         $topCategory = (clone $baseQuery)
             ->selectRaw('category, SUM(total_amount) as total_cat_spend')
@@ -467,6 +531,8 @@ class Index extends Component
             'records'           => $records,
             'totalSpendAllTime' => $totalSpendAllTime,
             'thisMonthSpend'    => $thisMonthSpend,
+            'monthCardTitle'    => $monthCardTitle,
+            'monthCardSubtitle' => $monthCardSubtitle,
             'totalItemsCount'   => $totalItemsCount,
             'totalAssetsCount'  => $totalAssetsCount,
             'topCategory'       => $topCategory?->category ?? 'None',
@@ -476,6 +542,8 @@ class Index extends Component
             'inventoryStatuses' => ProcurementRecord::inventoryStatuses(),
             'locations'         => self::locations(),
             'staffUsers'        => $staffUsers,
+            'availableYears'    => $availableYears,
+            'monthNames'        => $monthNames,
         ]);
     }
 }
