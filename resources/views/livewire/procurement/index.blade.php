@@ -414,43 +414,58 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-3 gap-3">
-                        <div>
-                            <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1">Quantity <span class="text-rose-500">*</span></label>
-                            <input type="number" step="0.01" min="0.01" wire:model.live.debounce.300ms="quantity"
-                                   class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:bg-white">
-                            @error('quantity') <span class="mt-1 block text-xs font-bold text-rose-600">{{ $message }}</span> @enderror
-                        </div>
-                        <div>
-                            <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1">Unit</label>
-                            <input type="text" wire:model="unit" placeholder="pcs, litres"
-                                   class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:bg-white">
-                        </div>
-                        <div>
-                            <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1">Unit Price ({{ $currency }})</label>
-                            <input type="number" step="0.01" min="0" wire:model.live.debounce.300ms="unitPrice" placeholder="0.00"
-                                   class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:bg-white">
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1">Total Amount ({{ $currency }}) <span class="text-rose-500">*</span></label>
-                            <div class="relative">
-                                <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-bold text-slate-400">{{ $currency }}</span>
-                                <input type="number" step="0.01" min="0" wire:model="totalAmount"
-                                       class="w-full rounded-xl border border-slate-200 bg-slate-50/60 pl-8 pr-3.5 py-2.5 text-sm font-black text-slate-900 focus:border-indigo-500 focus:bg-white">
+                    <div x-data="{
+                            recalcTotal() {
+                                const q = parseFloat($refs.qtyInput?.value ?? '');
+                                const p = parseFloat($refs.unitPriceInput?.value ?? '');
+                                if (!isNaN(q) && q > 0 && !isNaN(p) && p >= 0) {
+                                    const total = Math.round(q * p * 100) / 100;
+                                    $refs.totalAmountInput.value = total;
+                                    $refs.totalAmountInput.dispatchEvent(new Event('input', { bubbles: true }));
+                                }
+                            }
+                        }" class="space-y-4">
+                        <div class="grid grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1">Quantity <span class="text-rose-500">*</span></label>
+                                <input type="number" step="any" min="0.01" inputmode="decimal"
+                                       x-ref="qtyInput" wire:model="quantity" @input="recalcTotal()"
+                                       class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:bg-white">
+                                @error('quantity') <span class="mt-1 block text-xs font-bold text-rose-600">{{ $message }}</span> @enderror
                             </div>
-                            @error('totalAmount') <span class="mt-1 block text-xs font-bold text-rose-600">{{ $message }}</span> @enderror
+                            <div>
+                                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1">Unit</label>
+                                <input type="text" wire:model="unit" placeholder="pcs, litres"
+                                       class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1">Unit Price ({{ $currency }})</label>
+                                <input type="number" step="any" min="0" inputmode="decimal"
+                                       x-ref="unitPriceInput" wire:model="unitPrice" @input="recalcTotal()" placeholder="0.00"
+                                       class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:bg-white">
+                            </div>
                         </div>
-                        <div>
-                            <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1">Payment Method</label>
-                            <select wire:model="paymentMethod"
-                                    class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:bg-white">
-                                @foreach($paymentMethods as $pm)
-                                    <option value="{{ $pm }}">{{ $pm }}</option>
-                                @endforeach
-                            </select>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1">Total Amount ({{ $currency }}) <span class="text-rose-500">*</span></label>
+                                <div class="relative">
+                                    <span class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-bold text-slate-400">{{ $currency }}</span>
+                                    <input type="number" step="any" min="0" inputmode="decimal"
+                                           x-ref="totalAmountInput" wire:model="totalAmount" placeholder="0.00"
+                                           class="w-full rounded-xl border border-slate-200 bg-slate-50/60 pl-8 pr-3.5 py-2.5 text-sm font-black text-slate-900 focus:border-indigo-500 focus:bg-white">
+                                </div>
+                                @error('totalAmount') <span class="mt-1 block text-xs font-bold text-rose-600">{{ $message }}</span> @enderror
+                            </div>
+                            <div>
+                                <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1">Payment Method</label>
+                                <select wire:model="paymentMethod"
+                                        class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-indigo-500 focus:bg-white">
+                                    @foreach($paymentMethods as $pm)
+                                        <option value="{{ $pm }}">{{ $pm }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
                         </div>
                     </div>
 

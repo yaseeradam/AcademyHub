@@ -42,10 +42,10 @@ class Index extends Component
     public ?int $editingId = null;
     public string $itemName = '';
     public string $category = 'General & Miscellaneous';
-    public float $quantity = 1.0;
+    public $quantity = '1';
     public string $unit = 'pcs';
-    public ?float $unitPrice = null;
-    public float $totalAmount = 0.0;
+    public $unitPrice = '';
+    public $totalAmount = '';
     public string $purchasedAt = '';
     public ?int $purchaserId = null;
     public string $purchaserName = '';
@@ -144,20 +144,22 @@ class Index extends Component
         $this->resetPage();
     }
 
-    public function updatedQuantity(): void
+    private function normalizeNumericInputs(): void
     {
-        $this->calculateTotal();
-    }
+        $this->quantity = ($this->quantity === '' || $this->quantity === null)
+            ? 0.0
+            : (float) $this->quantity;
 
-    public function updatedUnitPrice(): void
-    {
-        $this->calculateTotal();
-    }
+        $this->unitPrice = ($this->unitPrice === '' || $this->unitPrice === null)
+            ? null
+            : (float) $this->unitPrice;
 
-    private function calculateTotal(): void
-    {
-        if ($this->unitPrice !== null && $this->unitPrice > 0 && $this->quantity > 0) {
-            $this->totalAmount = round($this->quantity * $this->unitPrice, 2);
+        if ($this->totalAmount === '' || $this->totalAmount === null) {
+            $this->totalAmount = ($this->unitPrice !== null && $this->quantity > 0)
+                ? round($this->quantity * $this->unitPrice, 2)
+                : 0.0;
+        } else {
+            $this->totalAmount = (float) $this->totalAmount;
         }
     }
 
@@ -171,6 +173,7 @@ class Index extends Component
 
     public function savePurchase(): void
     {
+        $this->normalizeNumericInputs();
         $this->validate();
 
         $tenantId = auth()->user()?->tenant_id ?? 1;
@@ -215,10 +218,10 @@ class Index extends Component
         $this->editingId = $record->id;
         $this->itemName = $record->item_name;
         $this->category = $record->category;
-        $this->quantity = (float) $record->quantity;
+        $this->quantity = (string) (float) $record->quantity;
         $this->unit = $record->unit;
-        $this->unitPrice = $record->unit_price ? (float) $record->unit_price : null;
-        $this->totalAmount = (float) $record->total_amount;
+        $this->unitPrice = $record->unit_price !== null ? (string) (float) $record->unit_price : '';
+        $this->totalAmount = (string) (float) $record->total_amount;
         $this->purchasedAt = $record->purchased_at ? $record->purchased_at->format('Y-m-d') : Carbon::today()->format('Y-m-d');
         $this->purchaserId = $record->purchaser_id;
         $this->purchaserName = $record->purchaser_name ?? '';
@@ -240,6 +243,7 @@ class Index extends Component
     public function updatePurchase(): void
     {
         abort_unless(in_array(auth()->user()?->role, ['admin', 'bursar'], true), 403);
+        $this->normalizeNumericInputs();
         $this->validate();
 
         $record = ProcurementRecord::forTenant()->findOrFail($this->editingId);
@@ -312,8 +316,9 @@ class Index extends Component
         ]);
         $this->category = 'General & Miscellaneous';
         $this->unit = 'pcs';
-        $this->quantity = 1.0;
-        $this->totalAmount = 0.0;
+        $this->quantity = '1';
+        $this->unitPrice = '';
+        $this->totalAmount = '';
         $this->paymentMethod = 'Cash';
         $this->purchasedAt = Carbon::today()->format('Y-m-d');
         $this->purchaserId = auth()->id();
