@@ -299,6 +299,10 @@ Route::middleware(['auth', 'active'])->group(function () {
             ->middleware('permission:billing.export')
             ->name('billing.export.transactions');
 
+        Route::get('/salaries', \App\Livewire\Salaries\Index::class)->name('salaries.index');
+        Route::get('/salaries/payslip/{salaryPayment}', [\App\Http\Controllers\SalaryPayslipController::class, 'download'])
+            ->name('salaries.payslip');
+
         Route::get('/savings-loan', SavingsLoanIndex::class)
             ->middleware('plugin:savings-loan')
             ->name('savings-loan.index');

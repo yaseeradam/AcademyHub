@@ -1,0 +1,925 @@
+<?php
+
+namespace App\Livewire\Salaries;
+
+use App\Models\SalaryPayment;
+use App\Models\StaffSalaryAdjustment;
+use App\Models\StaffSalaryProfile;
+use App\Models\TeacherAttendanceMark;
+use App\Models\TeacherAttendanceSheet;
+use App\Models\User;
+use App\Support\Audit;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Layout;
+use Livewire\Attributes\Title;
+use Livewire\Component;
+use Livewire\WithPagination;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+#[Layout('layouts.app')]
+#[Title('Salaries & Payroll')]
+class Index extends Component
+{
+    use WithPagination;
+
+    public string $tab = 'payroll'; // 'payroll', 'profiles', 'history'
+
+    // Shared Filters
+    public string $selectedMonth = ''; // YYYY-MM
+    public string $search = '';
+    public string $roleFilter = 'all'; // all, teacher, bursar, admin
+    public string $statusFilter = 'all'; // all, draft, part_paid, paid, on_hold, void
+
+    // History Filters
+    public string $historySearch = '';
+    public ?int $historyStaffId = null;
+    public string $historyMonth = '';
+    public string $historyStatus = 'all';
+    public string $historyMethod = 'all';
+
+    // Profile Create/Edit Modal
+    public bool $showProfileModal = false;
+    public ?int $profileUserId = null;
+    public string $profileUserName = '';
+    public string $profileUserRole = '';
+    public string $profileBaseSalary = '';
+    public string $profileAllowances = '0';
+    public string $profileAllowanceNote = '';
+    public string $profileDeductions = '0';
+    public string $profileDeductionNote = '';
+    public string $profilePayFrequency = 'Monthly';
+    public string $profileBankName = '';
+    public string $profileAccountNumber = '';
+    public string $profileAccountName = '';
+    public string $profileEffectiveDate = '';
+    public string $profileStatus = 'active';
+    public string $profileChangeReason = '';
+    public string $profileNotes = '';
+
+    // Payment Create/Edit Modal
+    public bool $showPaymentModal = false;
+    public ?int $editingPaymentId = null;
+    public ?int $payUserId = null;
+    public string $payMonth = '';
+    public string $payBaseSalary = '0';
+    public string $payAllowances = '0';
+    public string $payBonus = '0';
+    public string $payDeductions = '0';
+    public string $payAttendanceDeduction = '0';
+    public string $payAmountPaid = '0';
+    public string $payMethod = 'Bank Transfer';
+    public string $payDate = '';
+    public string $payReference = '';
+    public string $payNotes = '';
+    public string $payStatusOverride = '';
+
+    // Teacher Salary History Drawer Modal
+    public bool $showHistoryDrawer = false;
+    public ?int $drawerStaffId = null;
+
+    // Delete / Void confirmation
+    public ?int $deletingPaymentId = null;
+    public ?int $deletingProfileUserId = null;
+
+    public function mount(): void
+    {
+        $user = auth()->user();
+        abort_unless(
+            $user && in_array($user->role, ['admin', 'bursar', 'proprietor'], true),
+            403,
+            'Only administrators, bursars, and proprietors may access salaries and payroll.'
+        );
+
+        $this->selectedMonth = now()->format('Y-m');
+        $this->payMonth = $this->selectedMonth;
+        $this->payDate = now()->toDateString();
+        $this->profileEffectiveDate = now()->toDateString();
+
+        $reqTab = request('tab');
+        if (is_string($reqTab) && in_array($reqTab, ['payroll', 'profiles', 'history'], true)) {
+            $this->tab = $reqTab;
+        }
+    }
+
+    public function updatedSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedRoleFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedStatusFilter(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedSelectedMonth(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedHistorySearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedHistoryStaffId(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedHistoryMonth(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedHistoryStatus(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedHistoryMethod(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatedPayUserId($value): void
+    {
+        if (! $value || $this->editingPaymentId) {
+            return;
+        }
+
+        $profile = StaffSalaryProfile::query()->where('user_id', (int) $value)->first();
+        if ($profile) {
+            $this->payBaseSalary = (string) $profile->base_salary;
+            $this->payAllowances = (string) $profile->allowances;
+            $this->payDeductions = (string) $profile->deductions;
+            $this->payBonus = '0';
+            $this->payAttendanceDeduction = '0';
+            $this->payAmountPaid = (string) $profile->estimated_net_pay;
+        }
+    }
+
+    #[Computed]
+    public function canManage(): bool
+    {
+        return in_array(auth()->user()?->role, ['admin', 'bursar', 'proprietor'], true);
+    }
+
+    #[Computed]
+    public function staffMembers()
+    {
+        $tenantId = auth()->user()?->tenant_id;
+
+        return User::query()
+            ->when($tenantId, fn ($q) => $q->where('tenant_id', $tenantId))
+            ->whereIn('role', ['teacher', 'bursar', 'admin'])
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'email', 'role', 'whatsapp_phone']);
+    }
+
+    #[Computed]
+    public function monthlyKpis(): array
+    {
+        $month = $this->selectedMonth ?: now()->format('Y-m');
+
+        $rows = SalaryPayment::query()
+            ->where('pay_month', $month)
+            ->where('is_void', false)
+            ->get(['net_pay', 'amount_paid', 'balance', 'status']);
+
+        $expected = (float) $rows->sum('net_pay');
+        $paid = (float) $rows->sum('amount_paid');
+        $pending = (float) $rows->sum('balance');
+        $paidCount = $rows->where('status', 'paid')->count();
+        $totalCount = $rows->count();
+
+        $profiledCount = StaffSalaryProfile::query()
+            ->where('status', 'active')
+            ->count();
+
+        $estimatedMonthlyBase = (float) StaffSalaryProfile::query()
+            ->where('status', 'active')
+            ->get()
+            ->sum(fn ($p) => $p->estimated_net_pay);
+
+        return [
+            'expected'       => $totalCount > 0 ? $expected : $estimatedMonthlyBase,
+            'paid'           => $paid,
+            'pending'        => $totalCount > 0 ? $pending : $estimatedMonthlyBase,
+            'paid_count'     => $paidCount,
+            'total_count'    => $totalCount > 0 ? $totalCount : $profiledCount,
+            'profiled_count' => $profiledCount,
+            'has_generated'  => $totalCount > 0,
+        ];
+    }
+
+    #[Computed]
+    public function payrollRecords()
+    {
+        $month = $this->selectedMonth ?: now()->format('Y-m');
+
+        $query = SalaryPayment::query()
+            ->with(['staff:id,name,email,role,whatsapp_phone', 'payer:id,name'])
+            ->where('pay_month', $month)
+            ->orderByRaw("CASE status WHEN 'draft' THEN 0 WHEN 'part_paid' THEN 1 WHEN 'on_hold' THEN 2 WHEN 'paid' THEN 3 ELSE 4 END ASC")
+            ->orderByDesc('id');
+
+        if ($this->statusFilter === 'void') {
+            $query->where('is_void', true);
+        } elseif ($this->statusFilter !== 'all') {
+            $query->where('is_void', false)->where('status', $this->statusFilter);
+        } else {
+            $query->where('is_void', false);
+        }
+
+        if ($this->roleFilter !== 'all') {
+            $query->whereHas('staff', fn ($uq) => $uq->where('role', $this->roleFilter));
+        }
+
+        if (trim($this->search) !== '') {
+            $s = trim($this->search);
+            $query->where(function ($q) use ($s) {
+                $q->where('payslip_number', 'like', "%{$s}%")
+                  ->orWhere('reference', 'like', "%{$s}%")
+                  ->orWhereHas('staff', fn ($uq) => $uq->matchingSearch($s));
+            });
+        }
+
+        return $query->paginate(25, ['*'], 'payrollPage');
+    }
+
+    #[Computed]
+    public function staffProfilesList()
+    {
+        $tenantId = auth()->user()?->tenant_id;
+
+        $query = User::query()
+            ->when($tenantId, fn ($q) => $q->where('tenant_id', $tenantId))
+            ->whereIn('role', ['teacher', 'bursar', 'admin'])
+            ->where('is_active', true);
+
+        if ($this->roleFilter !== 'all') {
+            $query->where('role', $this->roleFilter);
+        }
+
+        if (trim($this->search) !== '') {
+            $query->matchingSearch($this->search)->orderBySearchRelevance($this->search);
+        } else {
+            $query->orderBy('name');
+        }
+
+        $staff = $query->paginate(25, ['*'], 'profilesPage');
+        $ids = $staff->pluck('id')->all();
+
+        $profiles = StaffSalaryProfile::query()
+            ->whereIn('user_id', $ids)
+            ->get()
+            ->keyBy('user_id');
+
+        $paidTotals = SalaryPayment::query()
+            ->whereIn('user_id', $ids)
+            ->where('is_void', false)
+            ->selectRaw('user_id, COUNT(*) as months_count, COALESCE(SUM(amount_paid), 0) as total_paid, MAX(payment_date) as last_paid_at')
+            ->groupBy('user_id')
+            ->get()
+            ->keyBy('user_id');
+
+        return [
+            'paginator'  => $staff,
+            'profiles'   => $profiles,
+            'paidTotals' => $paidTotals,
+        ];
+    }
+
+    #[Computed]
+    public function historyRecords()
+    {
+        $query = SalaryPayment::query()
+            ->with(['staff:id,name,email,role,whatsapp_phone', 'payer:id,name'])
+            ->orderByDesc('pay_month')
+            ->orderByDesc('payment_date')
+            ->orderByDesc('id');
+
+        if ($this->historyStaffId) {
+            $query->where('user_id', $this->historyStaffId);
+        }
+
+        if (trim($this->historyMonth) !== '') {
+            $query->where('pay_month', trim($this->historyMonth));
+        }
+
+        if ($this->historyStatus === 'void') {
+            $query->where('is_void', true);
+        } elseif ($this->historyStatus !== 'all') {
+            $query->where('is_void', false)->where('status', $this->historyStatus);
+        } else {
+            $query->where('is_void', false);
+        }
+
+        if ($this->historyMethod !== 'all') {
+            $query->where('payment_method', $this->historyMethod);
+        }
+
+        if (trim($this->historySearch) !== '') {
+            $s = trim($this->historySearch);
+            $query->where(function ($q) use ($s) {
+                $q->where('payslip_number', 'like', "%{$s}%")
+                  ->orWhere('reference', 'like', "%{$s}%")
+                  ->orWhere('notes', 'like', "%{$s}%")
+                  ->orWhereHas('staff', fn ($uq) => $uq->matchingSearch($s));
+            });
+        }
+
+        return $query->paginate(25, ['*'], 'historyPage');
+    }
+
+    #[Computed]
+    public function drawerData(): ?array
+    {
+        if (! $this->drawerStaffId) {
+            return null;
+        }
+
+        $staff = User::query()->find($this->drawerStaffId);
+        if (! $staff) {
+            return null;
+        }
+
+        $profile = StaffSalaryProfile::query()->where('user_id', $staff->id)->first();
+        $adjustments = StaffSalaryAdjustment::query()
+            ->with('changer:id,name')
+            ->where('user_id', $staff->id)
+            ->orderByDesc('effective_date')
+            ->orderByDesc('id')
+            ->get();
+
+        $payments = SalaryPayment::query()
+            ->with('payer:id,name')
+            ->where('user_id', $staff->id)
+            ->orderByDesc('pay_month')
+            ->orderByDesc('id')
+            ->get();
+
+        $activePayments = $payments->where('is_void', false);
+
+        return [
+            'staff'          => $staff,
+            'profile'        => $profile,
+            'adjustments'    => $adjustments,
+            'payments'       => $payments,
+            'total_paid'     => (float) $activePayments->sum('amount_paid'),
+            'total_balance'  => (float) $activePayments->sum('balance'),
+            'months_paid'    => $activePayments->where('status', 'paid')->count(),
+            'records_count'  => $activePayments->count(),
+        ];
+    }
+
+    #[Computed]
+    public function previewNetPay(): float
+    {
+        $gross = (float) ($this->payBaseSalary ?: 0) + (float) ($this->payAllowances ?: 0) + (float) ($this->payBonus ?: 0);
+        $ded = (float) ($this->payDeductions ?: 0) + (float) ($this->payAttendanceDeduction ?: 0);
+
+        return max(0.0, round($gross - $ded, 2));
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // STAFF SALARY PROFILE CRUD
+    // ─────────────────────────────────────────────────────────────
+
+    public function openProfileModal(int $userId): void
+    {
+        abort_unless($this->canManage, 403);
+        $staff = User::query()->findOrFail($userId);
+        $profile = StaffSalaryProfile::query()->where('user_id', $staff->id)->first();
+
+        $this->profileUserId = $staff->id;
+        $this->profileUserName = $staff->name;
+        $this->profileUserRole = ucfirst((string) $staff->role);
+        $this->profileBaseSalary = $profile ? (string) $profile->base_salary : '';
+        $this->profileAllowances = $profile ? (string) $profile->allowances : '0';
+        $this->profileAllowanceNote = (string) ($profile?->allowance_note ?? '');
+        $this->profileDeductions = $profile ? (string) $profile->deductions : '0';
+        $this->profileDeductionNote = (string) ($profile?->deduction_note ?? '');
+        $this->profilePayFrequency = (string) ($profile?->pay_frequency ?: 'Monthly');
+        $this->profileBankName = (string) ($profile?->bank_name ?? '');
+        $this->profileAccountNumber = (string) ($profile?->account_number ?? '');
+        $this->profileAccountName = (string) ($profile?->account_name ?? $staff->name);
+        $this->profileEffectiveDate = $profile?->effective_date?->format('Y-m-d') ?? now()->toDateString();
+        $this->profileStatus = (string) ($profile?->status ?: 'active');
+        $this->profileChangeReason = '';
+        $this->profileNotes = (string) ($profile?->notes ?? '');
+
+        $this->resetValidation();
+        $this->showProfileModal = true;
+    }
+
+    public function closeProfileModal(): void
+    {
+        $this->showProfileModal = false;
+        $this->profileUserId = null;
+        $this->resetValidation();
+    }
+
+    public function saveProfile(): void
+    {
+        abort_unless($this->canManage, 403);
+
+        $data = $this->validate([
+            'profileUserId'        => ['required', 'integer', 'exists:users,id'],
+            'profileBaseSalary'    => ['required', 'numeric', 'min:0'],
+            'profileAllowances'    => ['nullable', 'numeric', 'min:0'],
+            'profileAllowanceNote' => ['nullable', 'string', 'max:255'],
+            'profileDeductions'    => ['nullable', 'numeric', 'min:0'],
+            'profileDeductionNote' => ['nullable', 'string', 'max:255'],
+            'profilePayFrequency'  => ['required', Rule::in(['Monthly', 'Bi-Weekly', 'Weekly'])],
+            'profileBankName'      => ['nullable', 'string', 'max:120'],
+            'profileAccountNumber' => ['nullable', 'string', 'max:30'],
+            'profileAccountName'   => ['nullable', 'string', 'max:150'],
+            'profileEffectiveDate' => ['nullable', 'date'],
+            'profileStatus'        => ['required', Rule::in(['active', 'on_leave', 'inactive'])],
+            'profileChangeReason'  => ['nullable', 'string', 'max:255'],
+            'profileNotes'         => ['nullable', 'string', 'max:1000'],
+        ], [
+            'profileBaseSalary.required' => 'Please enter a base monthly salary.',
+        ]);
+
+        $existing = StaffSalaryProfile::query()->where('user_id', (int) $data['profileUserId'])->first();
+        $newBase = round((float) $data['profileBaseSalary'], 2);
+        $newAllow = round((float) ($data['profileAllowances'] ?? 0), 2);
+        $newDed = round((float) ($data['profileDeductions'] ?? 0), 2);
+
+        $profile = StaffSalaryProfile::query()->updateOrCreate(
+            ['user_id' => (int) $data['profileUserId']],
+            [
+                'base_salary'    => $newBase,
+                'allowances'     => $newAllow,
+                'allowance_note' => trim((string) ($data['profileAllowanceNote'] ?? '')) ?: null,
+                'deductions'     => $newDed,
+                'deduction_note' => trim((string) ($data['profileDeductionNote'] ?? '')) ?: null,
+                'pay_frequency'  => $data['profilePayFrequency'],
+                'bank_name'      => trim((string) ($data['profileBankName'] ?? '')) ?: null,
+                'account_number' => trim((string) ($data['profileAccountNumber'] ?? '')) ?: null,
+                'account_name'   => trim((string) ($data['profileAccountName'] ?? '')) ?: null,
+                'effective_date' => $data['profileEffectiveDate'] ?: now()->toDateString(),
+                'status'         => $data['profileStatus'],
+                'notes'          => trim((string) ($data['profileNotes'] ?? '')) ?: null,
+            ]
+        );
+
+        // Log immutable salary adjustment whenever initial salary is set or any rate changes
+        $rateChanged = ! $existing
+            || abs((float) $existing->base_salary - $newBase) > 0.009
+            || abs((float) $existing->allowances - $newAllow) > 0.009
+            || abs((float) $existing->deductions - $newDed) > 0.009;
+
+        if ($rateChanged) {
+            StaffSalaryAdjustment::query()->create([
+                'user_id'         => (int) $data['profileUserId'],
+                'profile_id'      => $profile->id,
+                'old_base_salary' => $existing ? (float) $existing->base_salary : 0.0,
+                'new_base_salary' => $newBase,
+                'old_allowances'  => $existing ? (float) $existing->allowances : 0.0,
+                'new_allowances'  => $newAllow,
+                'old_deductions'  => $existing ? (float) $existing->deductions : 0.0,
+                'new_deductions'  => $newDed,
+                'reason'          => trim((string) ($data['profileChangeReason'] ?? '')) ?: ($existing ? 'Salary profile updated' : 'Initial salary configured'),
+                'effective_date'  => $data['profileEffectiveDate'] ?: now()->toDateString(),
+                'changed_by'      => auth()->id(),
+            ]);
+        }
+
+        Audit::log('salaries.profile_saved', $profile, [
+            'user_id'     => $profile->user_id,
+            'base_salary' => (string) $profile->base_salary,
+            'allowances'  => (string) $profile->allowances,
+            'deductions'  => (string) $profile->deductions,
+            'status'      => $profile->status,
+        ]);
+
+        $this->closeProfileModal();
+        $this->dispatch('alert', message: 'Staff salary profile saved successfully!', type: 'success');
+    }
+
+    public function confirmDeleteProfile(int $userId): void
+    {
+        $this->deletingProfileUserId = $userId;
+    }
+
+    public function cancelDeleteProfile(): void
+    {
+        $this->deletingProfileUserId = null;
+    }
+
+    public function deleteProfile(int $userId): void
+    {
+        abort_unless($this->canManage, 403);
+        $profile = StaffSalaryProfile::query()->where('user_id', $userId)->first();
+        if ($profile) {
+            Audit::log('salaries.profile_deleted', $profile, [
+                'user_id'     => $profile->user_id,
+                'base_salary' => (string) $profile->base_salary,
+            ]);
+            $profile->delete();
+        }
+        $this->deletingProfileUserId = null;
+        $this->dispatch('alert', message: 'Salary profile removed. Historical payments are preserved.', type: 'success');
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // MONTHLY PAYROLL GENERATION & PAYMENT CRUD
+    // ─────────────────────────────────────────────────────────────
+
+    public function generateMonthlyPayroll(): void
+    {
+        abort_unless($this->canManage, 403);
+        $month = $this->selectedMonth ?: now()->format('Y-m');
+        $tenantId = auth()->user()?->tenant_id;
+
+        $profiles = StaffSalaryProfile::query()
+            ->where('status', 'active')
+            ->whereHas('staff', fn ($q) => $q->where('is_active', true))
+            ->get();
+
+        if ($profiles->isEmpty()) {
+            $this->tab = 'profiles';
+            $this->dispatch('alert', message: 'Set up at least one active staff salary profile first.', type: 'warning');
+            return;
+        }
+
+        $created = 0;
+        foreach ($profiles as $profile) {
+            $exists = SalaryPayment::query()
+                ->where('user_id', $profile->user_id)
+                ->where('pay_month', $month)
+                ->where('is_void', false)
+                ->exists();
+
+            if ($exists) {
+                continue;
+            }
+
+            SalaryPayment::query()->create([
+                'user_id'              => $profile->user_id,
+                'pay_month'            => $month,
+                'payslip_number'       => SalaryPayment::generatePayslipNumber($month, $tenantId),
+                'base_salary'          => (float) $profile->base_salary,
+                'allowances'           => (float) $profile->allowances,
+                'bonus'                => 0.0,
+                'deductions'           => (float) $profile->deductions,
+                'attendance_deduction' => 0.0,
+                'amount_paid'          => 0.0,
+                'status'               => 'draft',
+                'payment_method'       => 'Bank Transfer',
+            ]);
+            $created++;
+        }
+
+        if ($created > 0) {
+            $this->dispatch('alert', message: "Generated {$created} payroll " . \Illuminate\Support\Str::plural('entry', $created) . " for {$month}!", type: 'success');
+        } else {
+            $this->dispatch('alert', message: "All active profiled staff already have payroll entries for {$month}.", type: 'info');
+        }
+    }
+
+    public function markAllPendingPaid(): void
+    {
+        abort_unless($this->canManage, 403);
+        $month = $this->selectedMonth ?: now()->format('Y-m');
+
+        $pendingRows = SalaryPayment::query()
+            ->where('pay_month', $month)
+            ->where('is_void', false)
+            ->whereIn('status', ['draft', 'part_paid'])
+            ->get();
+
+        if ($pendingRows->isEmpty()) {
+            $this->dispatch('alert', message: 'No unpaid payroll rows found for this month.', type: 'info');
+            return;
+        }
+
+        $count = 0;
+        DB::transaction(function () use ($pendingRows, &$count) {
+            foreach ($pendingRows as $row) {
+                $row->amount_paid = (float) $row->net_pay;
+                $row->payment_date = $row->payment_date ?: now()->toDateString();
+                $row->payment_method = $row->payment_method ?: 'Bank Transfer';
+                $row->paid_by = auth()->id();
+                $row->save();
+                $count++;
+            }
+        });
+
+        Audit::log('salaries.bulk_paid', null, [
+            'pay_month' => $month,
+            'count'     => $count,
+        ]);
+
+        $this->dispatch('alert', message: "Marked {$count} staff salary " . \Illuminate\Support\Str::plural('record', $count) . " as Paid!", type: 'success');
+    }
+
+    public function openCreatePaymentModal(?int $userId = null): void
+    {
+        abort_unless($this->canManage, 403);
+        $this->editingPaymentId = null;
+        $this->payUserId = $userId;
+        $this->payMonth = $this->selectedMonth ?: now()->format('Y-m');
+        $this->payBaseSalary = '0';
+        $this->payAllowances = '0';
+        $this->payBonus = '0';
+        $this->payDeductions = '0';
+        $this->payAttendanceDeduction = '0';
+        $this->payAmountPaid = '0';
+        $this->payMethod = 'Bank Transfer';
+        $this->payDate = now()->toDateString();
+        $this->payReference = '';
+        $this->payNotes = '';
+        $this->payStatusOverride = '';
+
+        if ($userId) {
+            $this->updatedPayUserId($userId);
+        }
+
+        $this->resetValidation();
+        $this->showPaymentModal = true;
+    }
+
+    public function openEditPaymentModal(int $paymentId, bool $prefillFullPay = false): void
+    {
+        abort_unless($this->canManage, 403);
+        $payment = SalaryPayment::query()->findOrFail($paymentId);
+
+        $this->editingPaymentId = $payment->id;
+        $this->payUserId = $payment->user_id;
+        $this->payMonth = $payment->pay_month;
+        $this->payBaseSalary = (string) $payment->base_salary;
+        $this->payAllowances = (string) $payment->allowances;
+        $this->payBonus = (string) $payment->bonus;
+        $this->payDeductions = (string) $payment->deductions;
+        $this->payAttendanceDeduction = (string) $payment->attendance_deduction;
+        $this->payAmountPaid = $prefillFullPay && (float) $payment->amount_paid < (float) $payment->net_pay
+            ? (string) $payment->net_pay
+            : (string) $payment->amount_paid;
+        $this->payMethod = (string) ($payment->payment_method ?: 'Bank Transfer');
+        $this->payDate = $payment->payment_date?->format('Y-m-d') ?? now()->toDateString();
+        $this->payReference = (string) ($payment->reference ?? '');
+        $this->payNotes = (string) ($payment->notes ?? '');
+        $this->payStatusOverride = $payment->status === 'on_hold' ? 'on_hold' : '';
+
+        $this->resetValidation();
+        $this->showPaymentModal = true;
+    }
+
+    public function closePaymentModal(): void
+    {
+        $this->showPaymentModal = false;
+        $this->editingPaymentId = null;
+        $this->resetValidation();
+    }
+
+    public function fillFullNetPay(): void
+    {
+        $this->payAmountPaid = (string) $this->previewNetPay;
+    }
+
+    /**
+     * Optional 1-click import of monthly absence deduction count from TeacherAttendanceMark.
+     */
+    public function syncAttendanceDeduction(): void
+    {
+        if (! $this->payUserId || ! preg_match('/^\d{4}-\d{2}$/', $this->payMonth)) {
+            return;
+        }
+
+        $start = Carbon::createFromFormat('Y-m', $this->payMonth)->startOfMonth()->toDateString();
+        $end = Carbon::createFromFormat('Y-m', $this->payMonth)->endOfMonth()->toDateString();
+        $tenantId = auth()->user()?->tenant_id;
+
+        $sheetIds = TeacherAttendanceSheet::withoutGlobalScopes()
+            ->when($tenantId, fn ($q) => $q->where(fn ($sub) => $sub->where('tenant_id', $tenantId)->orWhereNull('tenant_id')))
+            ->whereBetween('date', [$start, $end])
+            ->pluck('id');
+
+        $absentDays = TeacherAttendanceMark::withoutGlobalScopes()
+            ->whereIn('sheet_id', $sheetIds)
+            ->where('teacher_id', $this->payUserId)
+            ->whereRaw('LOWER(status) = ?', ['absent'])
+            ->count();
+
+        $lateDays = TeacherAttendanceMark::withoutGlobalScopes()
+            ->whereIn('sheet_id', $sheetIds)
+            ->where('teacher_id', $this->payUserId)
+            ->whereRaw('LOWER(status) = ?', ['late'])
+            ->count();
+
+        $base = (float) ($this->payBaseSalary ?: 0);
+        $dailyRate = $base > 0 ? round($base / 22, 2) : 0.0;
+        $suggested = round($absentDays * $dailyRate, 2);
+
+        $this->payAttendanceDeduction = (string) $suggested;
+        $this->dispatch(
+            'alert',
+            message: "Attendance check ({$this->payMonth}): {$absentDays} absent day(s), {$lateDays} late day(s). Suggested deduction applied (editable).",
+            type: 'info'
+        );
+    }
+
+    public function savePayment(): void
+    {
+        abort_unless($this->canManage, 403);
+
+        $data = $this->validate([
+            'payUserId'              => ['required', 'integer', 'exists:users,id'],
+            'payMonth'               => ['required', 'regex:/^\d{4}-\d{2}$/'],
+            'payBaseSalary'          => ['required', 'numeric', 'min:0'],
+            'payAllowances'          => ['nullable', 'numeric', 'min:0'],
+            'payBonus'               => ['nullable', 'numeric', 'min:0'],
+            'payDeductions'          => ['nullable', 'numeric', 'min:0'],
+            'payAttendanceDeduction' => ['nullable', 'numeric', 'min:0'],
+            'payAmountPaid'          => ['required', 'numeric', 'min:0'],
+            'payMethod'              => ['required', Rule::in(['Bank Transfer', 'Cash', 'Cheque', 'POS'])],
+            'payDate'                => ['nullable', 'date'],
+            'payReference'           => ['nullable', 'string', 'max:120'],
+            'payNotes'               => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $tenantId = auth()->user()?->tenant_id;
+
+        if ($this->editingPaymentId) {
+            $payment = SalaryPayment::query()->findOrFail($this->editingPaymentId);
+            $payment->fill([
+                'user_id'              => (int) $data['payUserId'],
+                'pay_month'            => $data['payMonth'],
+                'base_salary'          => (float) $data['payBaseSalary'],
+                'allowances'           => (float) ($data['payAllowances'] ?? 0),
+                'bonus'                => (float) ($data['payBonus'] ?? 0),
+                'deductions'           => (float) ($data['payDeductions'] ?? 0),
+                'attendance_deduction' => (float) ($data['payAttendanceDeduction'] ?? 0),
+                'amount_paid'          => (float) $data['payAmountPaid'],
+                'payment_method'       => $data['payMethod'],
+                'payment_date'         => (float) $data['payAmountPaid'] > 0 ? ($data['payDate'] ?: now()->toDateString()) : null,
+                'reference'            => trim((string) ($data['payReference'] ?? '')) ?: null,
+                'notes'                => trim((string) ($data['payNotes'] ?? '')) ?: null,
+                'status'               => $this->payStatusOverride === 'on_hold' ? 'on_hold' : 'draft',
+                'paid_by'              => (float) $data['payAmountPaid'] > 0 ? auth()->id() : $payment->paid_by,
+            ]);
+            $payment->save();
+
+            Audit::log('salaries.payment_updated', $payment, [
+                'user_id'     => $payment->user_id,
+                'pay_month'   => $payment->pay_month,
+                'net_pay'     => (string) $payment->net_pay,
+                'amount_paid' => (string) $payment->amount_paid,
+                'status'      => $payment->status,
+            ]);
+            $msg = 'Salary payment updated successfully!';
+        } else {
+            $duplicate = SalaryPayment::query()
+                ->where('user_id', (int) $data['payUserId'])
+                ->where('pay_month', $data['payMonth'])
+                ->where('is_void', false)
+                ->first();
+
+            if ($duplicate) {
+                $this->addError('payUserId', 'This staff member already has a salary record for ' . $data['payMonth'] . '. Edit the existing entry instead.');
+                return;
+            }
+
+            $payment = SalaryPayment::query()->create([
+                'user_id'              => (int) $data['payUserId'],
+                'pay_month'            => $data['payMonth'],
+                'payslip_number'       => SalaryPayment::generatePayslipNumber($data['payMonth'], $tenantId),
+                'base_salary'          => (float) $data['payBaseSalary'],
+                'allowances'           => (float) ($data['payAllowances'] ?? 0),
+                'bonus'                => (float) ($data['payBonus'] ?? 0),
+                'deductions'           => (float) ($data['payDeductions'] ?? 0),
+                'attendance_deduction' => (float) ($data['payAttendanceDeduction'] ?? 0),
+                'amount_paid'          => (float) $data['payAmountPaid'],
+                'payment_method'       => $data['payMethod'],
+                'payment_date'         => (float) $data['payAmountPaid'] > 0 ? ($data['payDate'] ?: now()->toDateString()) : null,
+                'reference'            => trim((string) ($data['payReference'] ?? '')) ?: null,
+                'notes'                => trim((string) ($data['payNotes'] ?? '')) ?: null,
+                'status'               => $this->payStatusOverride === 'on_hold' ? 'on_hold' : 'draft',
+                'paid_by'              => (float) $data['payAmountPaid'] > 0 ? auth()->id() : null,
+            ]);
+
+            Audit::log('salaries.payment_created', $payment, [
+                'user_id'     => $payment->user_id,
+                'pay_month'   => $payment->pay_month,
+                'net_pay'     => (string) $payment->net_pay,
+                'amount_paid' => (string) $payment->amount_paid,
+                'status'      => $payment->status,
+            ]);
+            $msg = 'Salary payment recorded successfully!';
+        }
+
+        $this->closePaymentModal();
+        $this->dispatch('alert', message: $msg, type: 'success');
+    }
+
+    public function confirmDeletePayment(int $paymentId): void
+    {
+        $this->deletingPaymentId = $paymentId;
+    }
+
+    public function cancelDeletePayment(): void
+    {
+        $this->deletingPaymentId = null;
+    }
+
+    public function deletePayment(int $paymentId): void
+    {
+        abort_unless($this->canManage, 403);
+        $payment = SalaryPayment::query()->findOrFail($paymentId);
+
+        Audit::log('salaries.payment_deleted', $payment, [
+            'user_id'        => $payment->user_id,
+            'pay_month'      => $payment->pay_month,
+            'payslip_number' => $payment->payslip_number,
+            'amount_paid'    => (string) $payment->amount_paid,
+        ]);
+
+        $payment->delete();
+        $this->deletingPaymentId = null;
+        $this->dispatch('alert', message: 'Salary payment record deleted.', type: 'success');
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // INDIVIDUAL TEACHER SALARY HISTORY DRAWER & CSV EXPORT
+    // ─────────────────────────────────────────────────────────────
+
+    public function openHistoryDrawer(int $staffId): void
+    {
+        $this->drawerStaffId = $staffId;
+        $this->showHistoryDrawer = true;
+    }
+
+    public function closeHistoryDrawer(): void
+    {
+        $this->showHistoryDrawer = false;
+        $this->drawerStaffId = null;
+    }
+
+    public function exportCsv(): StreamedResponse
+    {
+        abort_unless($this->canManage, 403);
+
+        $rows = SalaryPayment::query()
+            ->with(['staff:id,name,email,role', 'payer:id,name'])
+            ->where('is_void', false)
+            ->when($this->tab === 'payroll', fn ($q) => $q->where('pay_month', $this->selectedMonth ?: now()->format('Y-m')))
+            ->when($this->tab === 'history' && $this->historyStaffId, fn ($q) => $q->where('user_id', $this->historyStaffId))
+            ->when($this->tab === 'history' && trim($this->historyMonth) !== '', fn ($q) => $q->where('pay_month', trim($this->historyMonth)))
+            ->orderByDesc('pay_month')
+            ->orderByDesc('id')
+            ->get();
+
+        $filename = 'salary-payroll-' . ($this->selectedMonth ?: now()->format('Y-m')) . '.csv';
+
+        return response()->streamDownload(function () use ($rows) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, [
+                'Payslip #', 'Month', 'Staff Name', 'Role', 'Base Salary', 'Allowances',
+                'Bonus', 'Deductions', 'Attendance Deduction', 'Net Pay', 'Amount Paid',
+                'Balance', 'Status', 'Payment Method', 'Payment Date', 'Reference', 'Recorded By',
+            ]);
+
+            foreach ($rows as $r) {
+                fputcsv($out, [
+                    $r->payslip_number,
+                    $r->pay_month,
+                    $r->staff?->name ?? '',
+                    ucfirst((string) ($r->staff?->role ?? '')),
+                    $r->base_salary,
+                    $r->allowances,
+                    $r->bonus,
+                    $r->deductions,
+                    $r->attendance_deduction,
+                    $r->net_pay,
+                    $r->amount_paid,
+                    $r->balance,
+                    strtoupper(str_replace('_', ' ', (string) $r->status)),
+                    $r->payment_method,
+                    $r->payment_date?->format('Y-m-d') ?? '',
+                    $r->reference ?? '',
+                    $r->payer?->name ?? '',
+                ]);
+            }
+
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function render()
+    {
+        return view('livewire.salaries.index');
+    }
+}

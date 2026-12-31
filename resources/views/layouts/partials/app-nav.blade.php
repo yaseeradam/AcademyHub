@@ -91,6 +91,11 @@ HTML;
         '<path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>',
         request()->routeIs('billing.*')) !!}
 
+    {!! $navLink(route('salaries.index'), 'Salaries & Payroll',
+        'bg-amber-100', 'text-amber-600',
+        '<path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>',
+        request()->routeIs('salaries.*')) !!}
+
     {!! $navLink(route('parents.index'), 'Parents Registry',
         'bg-pink-100', 'text-pink-500',
         '<path stroke-linecap="round" stroke-linejoin="round" d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path stroke-linecap="round" stroke-linejoin="round" d="M9 22V12h6v10"/>',
@@ -326,6 +331,11 @@ HTML;
         'bg-emerald-100', 'text-emerald-600',
         '<path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>',
         request()->routeIs('billing.*')) !!}
+
+    {!! $navLink(route('salaries.index'), 'Salaries & Payroll',
+        'bg-amber-100', 'text-amber-600',
+        '<path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>',
+        request()->routeIs('salaries.*')) !!}
 
     @if($bursarComponents->has('whatsapp-bot'))
         {!! $navLink(route('whatsapp.desk'), 'WhatsApp Desk',
@@ -661,7 +671,7 @@ HTML;
 
     {{-- Dropdown 4: System Administration & Finance --}}
     @php
-        $isSystemActive = request()->routeIs('settings.index') || request()->routeIs('settings.subscription') || request()->routeIs('more-features') || request()->routeIs('timetable*') || request()->routeIs('billing.*') || request()->routeIs('profile');
+        $isSystemActive = request()->routeIs('settings.index') || request()->routeIs('settings.subscription') || request()->routeIs('more-features') || request()->routeIs('timetable*') || request()->routeIs('billing.*') || request()->routeIs('salaries.*') || request()->routeIs('profile');
         $hasSystemAccess = $user?->role === 'admin';
     @endphp
     @if($hasSystemAccess)
@@ -720,6 +730,11 @@ HTML;
                 @endif
                 
                 @if($user?->role === 'admin')
+                    {!! $navLink(route('salaries.index'), 'Salaries & Payroll',
+                        'bg-amber-100', 'text-amber-600',
+                        '<path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>',
+                        request()->routeIs('salaries.*')) !!}
+
                     {!! $navLink(route('more-features'), 'More Features',
                         'bg-amber-100', 'text-amber-500',
                         '<path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>',
