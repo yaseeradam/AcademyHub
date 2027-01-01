@@ -989,7 +989,7 @@ class Index extends Component
             ->values()
             ->toArray();
 
-        $defaults = ['Tuition', 'Development Levy', 'Uniform', 'Books', 'Transportation', 'Examination', 'Registration'];
+        $defaults = ['Tuition', 'Development Levy', 'Uniform', 'Books', 'Transport', 'Examination', 'Registration', 'PTA Levy', 'Graduation'];
 
         return array_values(array_unique(array_merge($defaults, $dbCats)));
     }
@@ -1484,6 +1484,78 @@ class Index extends Component
     public function setCategory(string $category): void
     {
         $this->category = $category;
+        $this->confirmOverpayment = false;
+        $this->overpaymentWarning = '';
+        $info = $this->selectedStudentBalance;
+        if ($info && ($info['balance'] ?? 0) > 0) {
+            $this->amountPaid = (string) round((float) $info['balance'], 2);
+        }
+    }
+
+    public function setFeeCategory(string $category): void
+    {
+        $this->feeCategory = $category;
+    }
+
+    #[Computed]
+    public function selectedStudentAllCategoriesSummary(): array
+    {
+        $student = $this->selectedStudent;
+        if (! $student || ! $student->class_id) {
+            return [];
+        }
+
+        $session = $this->session ?: $this->defaultSession();
+        $term = $this->term ? (int) $this->term : AcademicTerm::activeTermNumber();
+
+        $cats = FeeStructure::query()
+            ->where('class_id', $student->class_id)
+            ->whereNotNull('category')
+            ->distinct()
+            ->pluck('category')
+            ->filter()
+            ->values()
+            ->all();
+
+        if (count($cats) <= 1) {
+            return [];
+        }
+
+        $items = [];
+        $sumDue = 0.0;
+        $sumPaid = 0.0;
+        $sumBal = 0.0;
+
+        foreach ($cats as $cat) {
+            $ledger = BillingService::getStudentTermLedger($student, $session, $term, $cat);
+            $due = (float) ($ledger['total_due'] ?? 0);
+            $paid = (float) ($ledger['total_paid'] ?? 0);
+            $bal = (float) ($ledger['total_balance'] ?? 0);
+            if ($due <= 0.0 && $paid <= 0.0) {
+                continue;
+            }
+            $sumDue += $due;
+            $sumPaid += $paid;
+            $sumBal += $bal;
+            $items[] = [
+                'category' => $cat,
+                'due'      => $due,
+                'paid'     => $paid,
+                'balance'  => $bal,
+                'percent'  => (float) ($ledger['percent_paid'] ?? 0),
+            ];
+        }
+
+        if (count($items) <= 1) {
+            return [];
+        }
+
+        return [
+            'items'         => $items,
+            'total_due'     => $sumDue,
+            'total_paid'    => $sumPaid,
+            'total_balance' => $sumBal,
+        ];
     }
 
     public function applyStudentBalance(): void
