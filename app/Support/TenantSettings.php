@@ -198,6 +198,23 @@ class TenantSettings
                 'k40_device_sn',
                 'attendance_paused',
                 'school_holidays',
+                'receipt_template',
+                'receipt_bursar_title',
+                'receipt_bursar_sig_mode',
+                'receipt_bursar_sig_name',
+                'receipt_bursar_sig_style',
+                'receipt_bursar_sig_color',
+                'receipt_bursar_sig_image',
+                'receipt_show_principal_sig',
+                'receipt_principal_title',
+                'receipt_principal_sig_mode',
+                'receipt_principal_sig_name',
+                'receipt_principal_sig_style',
+                'receipt_principal_sig_color',
+                'receipt_principal_sig_image',
+                'receipt_show_balance',
+                'receipt_show_watermark',
+                'receipt_footer_note',
             ];
 
             return \Illuminate\Support\Arr::only($data, $allowed);
@@ -217,7 +234,8 @@ class TenantSettings
                 'rc_show_class_highest_lowest', 'rc_show_subject_teacher_remarks',
                 'rc_show_qr_code', 'rc_show_cumulative_summary', 'rc_show_color_badges',
                 'rc_block_debtors', 'allow_weekend_attendance', 'k40_ingestion_enabled',
-                'attendance_paused',
+                'attendance_paused', 'receipt_show_principal_sig', 'receipt_show_balance',
+                'receipt_show_watermark',
             ], true)) {
                 $value = (bool) $value;
             }

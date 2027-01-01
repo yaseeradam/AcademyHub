@@ -292,6 +292,9 @@ Route::middleware(['auth', 'active'])->group(function () {
 
     Route::middleware('role:admin,bursar,proprietor')->group(function () {
         Route::get('/billing', BillingIndex::class)->middleware('permission:billing.transactions,fees.manage,billing.view')->name('billing.index');
+        Route::get('/billing/receipt-settings', \App\Livewire\Billing\ReceiptSettings::class)->name('billing.receipt-settings');
+        Route::get('/billing/receipt-settings/preview/{template}', [BillingReceiptController::class, 'previewTemplate'])
+            ->name('billing.receipt-settings.preview');
         Route::get('/billing/receipt/{transaction}', [BillingReceiptController::class, 'download'])
             ->middleware('permission:billing.transactions')
             ->name('billing.receipt');

@@ -157,13 +157,14 @@
             vertical-align: bottom;
             padding: 0 24pt;
         }
-        .sig-mark {
-            font-family: "DejaVu Serif", Georgia, serif;
-            font-style: italic;
-            font-weight: bold;
-            font-size: 18pt;
-            color: #0f2744;
-            margin-bottom: 2pt;
+        .sig-img-box {
+            height: 36pt;
+            text-align: center;
+        }
+        .sig-img {
+            height: 34pt;
+            width: 125pt;
+            object-fit: contain;
         }
         .sig-line {
             border-top: 1pt solid #0f2744;
@@ -208,6 +209,10 @@
         'void' => 'status-void',
         default => 'status-draft',
     };
+    $sigCtx = \App\Support\ReceiptContext::build((object) [
+        'tenant_id' => $payment->tenant_id ?? \App\Support\TenantSettings::tenantId(),
+        'amount_paid' => 0,
+    ]);
 @endphp
 
 @if ($payment->is_void)
@@ -344,12 +349,22 @@
 <table class="sig-table">
     <tr>
         <td>
-            <div class="sig-mark">yk</div>
-            <div class="sig-line">Bursar</div>
+            <div class="sig-img-box">
+                @if (!empty($sigCtx['bursarSigFinal']))
+                    <img src="{{ $sigCtx['bursarSigFinal'] }}" class="sig-img" alt="{{ $sigCtx['bursarTitle'] ?? 'Bursar' }}" />
+                @endif
+            </div>
+            <div class="sig-line">{{ $sigCtx['bursarTitle'] ?? 'Bursar' }}</div>
         </td>
         <td>
-            <div class="sig-mark">yk</div>
-            <div class="sig-line">Principal</div>
+            @if ($sigCtx['showPrincipalSig'] ?? true)
+                <div class="sig-img-box">
+                    @if (!empty($sigCtx['principalSigFinal']))
+                        <img src="{{ $sigCtx['principalSigFinal'] }}" class="sig-img" alt="{{ $sigCtx['principalTitle'] ?? 'Principal' }}" />
+                    @endif
+                </div>
+                <div class="sig-line">{{ $sigCtx['principalTitle'] ?? 'Principal' }}</div>
+            @endif
         </td>
     </tr>
 </table>

@@ -10,9 +10,16 @@
 <div class="space-y-6">
     <x-page-header title="Billing" subtitle="Record fees and expenses" accent="billing">
         <x-slot:actions>
-            @if ($user?->role === 'bursar')
-                <a href="{{ route('accounts') }}" class="btn-outline">Accounts</a>
-            @endif
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('billing.receipt-settings') }}"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition shadow-2xs">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
+                    <span>Receipt Designs &amp; Signatures</span>
+                </a>
+                @if ($user?->role === 'bursar')
+                    <a href="{{ route('accounts') }}" class="btn-outline">Accounts</a>
+                @endif
+            </div>
         </x-slot:actions>
         <x-slot:after>
             <div class="inline-flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-100/90 rounded-2xl border border-slate-200/80 shadow-2xs">
