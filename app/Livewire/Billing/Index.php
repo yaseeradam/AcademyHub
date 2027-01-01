@@ -56,10 +56,12 @@ class Index extends Component
     public ?int $registerTerm = null;
     public string $registerCategory = 'Tuition';
     public string $registerSearch = '';
+    public string $registerStatusFilter = 'all';
 
     public string $filterSearch = '';
     public ?string $filterType = null;
     public string $filterCategory = '';
+    public string $filterPaymentStatus = 'all';
     public ?int $filterClassId = null;
     public ?int $filterStudentId = null;
     public ?string $filterSession = null;
@@ -73,6 +75,7 @@ class Index extends Component
     public ?int $debtorsTerm = null;
     public ?int $debtorsClassId = null;
     public string $debtorsSearch = '';
+    public string $debtorsStatusFilter = 'all';
 
     public ?int $feeClassId = null;
     public array $bulkFeeClassIds = [];
@@ -153,9 +156,6 @@ class Index extends Component
 
         $this->registerSession = $this->registerSession ?? $this->defaultSession();
         $this->registerTerm = $this->registerTerm ?? $activeTerm;
-        if (! $this->registerClassId) {
-            $this->registerClassId = \App\Models\SchoolClass::query()->orderBy('level')->orderBy('name')->value('id');
-        }
 
         $this->debtorsCategory = $this->debtorsCategory ?: $this->category ?: 'Tuition';
         $this->debtorsSession = $this->debtorsSession ?? $this->defaultSession();
@@ -286,6 +286,12 @@ class Index extends Component
     }
 
     public function updatedFilterCategory(): void
+    {
+        $this->resetPage();
+        $this->dispatch('$refresh');
+    }
+
+    public function updatedFilterPaymentStatus(): void
     {
         $this->resetPage();
         $this->dispatch('$refresh');
@@ -439,6 +445,13 @@ class Index extends Component
             ->orderByDesc('id')
             ->get(['student_id', 'amount_paid', 'receipt_number']);
 
+        $ledgers = BillingService::getClassTermLedgers(
+            $results,
+            $sess,
+            $t ?: AcademicTerm::activeTermNumber(),
+            $cat
+        );
+
         $map = [];
         foreach ($rows as $row) {
             $sid = (int) $row->student_id;
@@ -451,6 +464,29 @@ class Index extends Component
             }
             $map[$sid]['paid'] += (float) $row->amount_paid;
             $map[$sid]['count']++;
+        }
+
+        foreach ($results as $st) {
+            $l = $ledgers[$st->id] ?? null;
+            if (! $l) {
+                continue;
+            }
+            $expected = (float) ($l['current_term_due'] ?? 0) + (float) ($l['past_arrears'] ?? 0);
+            $bal = (float) ($l['total_balance'] ?? 0);
+            $pct = (float) ($l['percent_paid'] ?? 0);
+            $curPaid = (float) ($l['current_term_paid'] ?? 0);
+
+            if (! isset($map[$st->id])) {
+                $map[$st->id] = [
+                    'paid'         => $curPaid,
+                    'count'        => 0,
+                    'last_receipt' => null,
+                ];
+            }
+            $map[$st->id]['expected'] = $expected;
+            $map[$st->id]['balance'] = $bal;
+            $map[$st->id]['percent'] = $pct;
+            $map[$st->id]['has_fee'] = $expected > 0.0 || ((float) ($l['total_due'] ?? 0) > 0.0);
         }
 
         return $map;
@@ -472,59 +508,63 @@ class Index extends Component
     #[Computed]
     public function classRegisterData(): array
     {
-        if (! $this->registerClassId) {
-            return [
-                'students' => [],
-                'total_students' => 0,
-                'total_due' => 0.0,
-                'total_arrears' => 0.0,
-                'total_expected' => 0.0,
-                'total_paid' => 0.0,
-                'total_balance' => 0.0,
-                'collection_rate' => 0.0,
-            ];
-        }
-
         $category = trim($this->registerCategory) !== '' ? trim($this->registerCategory) : 'Tuition';
         $session = $this->registerSession ?: $this->defaultSession();
-        $term = $this->registerTerm ? (int) $this->registerTerm : null;
+        $term = $this->registerTerm ? (int) $this->registerTerm : AcademicTerm::activeTermNumber();
 
         $query = Student::query()
-            ->with(['schoolClass', 'section'])
-            ->where('class_id', $this->registerClassId)
-            ->whereRaw('LOWER(status) = ?', ['active'])
-            ->orderBy('last_name');
+            ->with(['schoolClass:id,name,level', 'section:id,name'])
+            ->whereRaw('LOWER(status) = ?', ['active']);
 
-        if ($this->registerSectionId) {
-            $query->where('section_id', $this->registerSectionId);
+        if ($this->registerClassId) {
+            $query->where('class_id', $this->registerClassId);
+            if ($this->registerSectionId) {
+                $query->where('section_id', $this->registerSectionId);
+            }
         }
 
         if (trim($this->registerSearch) !== '') {
-            $query->matchingSearch($this->registerSearch);
+            $query->matchingSearch($this->registerSearch)->orderBySearchRelevance($this->registerSearch);
+        } else {
+            $query->orderBy('class_id')->orderBy('last_name')->orderBy('first_name');
         }
 
         $students = $query->get();
         $ledgers = BillingService::getClassTermLedgers($students, $session, $term, $category);
 
-        $rows = [];
+        $allRows = [];
         $totalDue = 0.0;
         $totalArrears = 0.0;
         $totalPaid = 0.0;
         $totalBalance = 0.0;
 
+        $counts = [
+            'all'             => 0,
+            'paid'            => 0,
+            'partial'         => 0,
+            'gte50'           => 0,
+            'lt50'            => 0,
+            'owing'           => 0,
+            'no_fee'          => 0,
+            'partial_balance' => 0.0,
+            'owing_balance'   => 0.0,
+        ];
+
         foreach ($students as $student) {
             $ledger = $ledgers[$student->id] ?? [
-                'current_term_due' => 0.0,
+                'current_term_due'  => 0.0,
                 'current_term_paid' => 0.0,
-                'past_arrears' => 0.0,
-                'total_due' => 0.0,
-                'total_paid' => 0.0,
-                'total_balance' => 0.0,
+                'past_arrears'      => 0.0,
+                'total_due'         => 0.0,
+                'total_paid'        => 0.0,
+                'total_balance'     => 0.0,
+                'percent_paid'      => 0.0,
             ];
             $due = (float) ($ledger['current_term_due'] ?? 0);
             $arrears = (float) ($ledger['past_arrears'] ?? 0);
             $paid = (float) ($ledger['current_term_paid'] ?? 0);
             $balance = (float) ($ledger['total_balance'] ?? 0);
+            $percent = (float) ($ledger['percent_paid'] ?? 0);
 
             $totalDue += $due;
             $totalArrears += $arrears;
@@ -535,34 +575,65 @@ class Index extends Component
                 $status = 'no_fee';
             } elseif ($balance <= 0.0) {
                 $status = 'paid';
+                $percent = 100.0;
             } elseif ($paid > 0.0) {
                 $status = 'partial';
             } else {
                 $status = 'owing';
+                $percent = 0.0;
             }
 
-            $rows[] = [
-                'student' => $student,
-                'due' => $due,
-                'arrears' => $arrears,
+            $counts['all']++;
+            $counts[$status] = ($counts[$status] ?? 0) + 1;
+            if ($status !== 'no_fee') {
+                if ($percent >= 50.0) {
+                    $counts['gte50']++;
+                } else {
+                    $counts['lt50']++;
+                }
+            }
+            if ($status === 'partial') {
+                $counts['partial_balance'] += $balance;
+            } elseif ($status === 'owing') {
+                $counts['owing_balance'] += $balance;
+            }
+
+            $allRows[] = [
+                'student'        => $student,
+                'due'            => $due,
+                'arrears'        => $arrears,
                 'total_expected' => $due + $arrears,
-                'paid' => $paid,
-                'balance' => $balance,
-                'status' => $status,
+                'paid'           => $paid,
+                'balance'        => $balance,
+                'percent_paid'   => $percent,
+                'status'         => $status,
             ];
         }
+
+        $filteredRows = array_values(array_filter($allRows, function (array $row): bool {
+            return match ($this->registerStatusFilter) {
+                'paid'    => $row['status'] === 'paid',
+                'partial' => $row['status'] === 'partial',
+                'owing'   => $row['status'] === 'owing',
+                'gte50'   => $row['status'] !== 'no_fee' && $row['percent_paid'] >= 50.0,
+                'lt50'    => $row['status'] !== 'no_fee' && $row['percent_paid'] < 50.0,
+                default   => true,
+            };
+        }));
 
         $totalExpected = $totalDue + $totalArrears;
         $rate = $totalExpected > 0 ? round((max(0.0, $totalExpected - $totalBalance) / $totalExpected) * 100, 1) : 0;
 
         return [
-            'students' => $rows,
-            'total_students' => count($rows),
-            'total_due' => $totalDue,
-            'total_arrears' => $totalArrears,
-            'total_expected' => $totalExpected,
-            'total_paid' => $totalPaid,
-            'total_balance' => $totalBalance,
+            'students'        => $filteredRows,
+            'total_students'  => count($allRows),
+            'shown_students'  => count($filteredRows),
+            'counts'          => $counts,
+            'total_due'       => $totalDue,
+            'total_arrears'   => $totalArrears,
+            'total_expected'  => $totalExpected,
+            'total_paid'      => $totalPaid,
+            'total_balance'   => $totalBalance,
             'collection_rate' => min(100, max(0, $rate)),
         ];
     }
@@ -645,6 +716,7 @@ class Index extends Component
             'past_arrears'      => $ledger['past_arrears'],
             'paid'              => $ledger['total_paid'],
             'balance'           => $ledger['total_balance'],
+            'percent_paid'      => $ledger['percent_paid'] ?? 0.0,
             'has_arrears'       => $ledger['has_arrears'],
             'has_fee_structure' => $ledger['total_due'] > 0,
             'terms_breakdown'   => $ledger['terms_breakdown'],
@@ -655,7 +727,7 @@ class Index extends Component
     public function transactions()
     {
         $query = Transaction::query()
-            ->with('student:id,first_name,last_name,admission_number') // Only load needed fields
+            ->with('student:id,first_name,last_name,admission_number,class_id,tenant_id') // Only load needed fields
             ->orderByDesc('date')
             ->orderByDesc('id');
 
@@ -709,11 +781,116 @@ class Index extends Component
             $query->whereDate('date', '<=', $this->filterTo);
         }
 
+        if ($this->filterPaymentStatus !== 'all') {
+            $targetSession = $this->filterSession ?: ($this->session ?: $this->defaultSession());
+            $targetTerm = $this->filterTerm ? (int) $this->filterTerm : ($this->term ? (int) $this->term : AcademicTerm::activeTermNumber());
+            $targetCat = trim($this->filterCategory) !== '' ? trim($this->filterCategory) : 'Tuition';
+
+            $activeStudents = Student::query()
+                ->whereRaw('LOWER(status) = ?', ['active'])
+                ->when($this->filterClassId, fn ($q) => $q->where('class_id', $this->filterClassId))
+                ->get(['id', 'class_id', 'tenant_id']);
+
+            $ledgers = BillingService::getClassTermLedgers($activeStudents, $targetSession, $targetTerm, $targetCat);
+            $matchingIds = [];
+            foreach ($activeStudents as $st) {
+                $l = $ledgers[$st->id] ?? null;
+                if (! $l) {
+                    continue;
+                }
+                $expected = (float) ($l['current_term_due'] ?? 0) + (float) ($l['past_arrears'] ?? 0);
+                if ($expected <= 0.0 && (float) ($l['total_due'] ?? 0) <= 0.0) {
+                    continue;
+                }
+                $bal = (float) ($l['total_balance'] ?? 0);
+                $pct = $bal <= 0.0 ? 100.0 : (float) ($l['percent_paid'] ?? 0);
+                $curPaid = (float) ($l['current_term_paid'] ?? 0);
+
+                $match = match ($this->filterPaymentStatus) {
+                    'paid'    => $bal <= 0.0,
+                    'partial' => $bal > 0.0 && $curPaid > 0.0,
+                    'gte50'   => $pct >= 50.0,
+                    'lt50'    => $pct < 50.0,
+                    default   => true,
+                };
+                if ($match) {
+                    $matchingIds[] = $st->id;
+                }
+            }
+
+            $query->where('type', 'Income')->whereIn('student_id', $matchingIds ?: [-1]);
+        }
+
         return $query->paginate(25);
     }
 
+    /**
+     * Batch-computes term fee status (% paid + balance) for the 25 transactions shown on the current page.
+     *
+     * @return array<int, array{status: string, percent: float, balance: float, expected: float}>
+     */
     #[Computed]
-    public function debtors()
+    public function transactionLedgersMap(): array
+    {
+        $pageItems = collect($this->transactions->items());
+        $incomeTx = $pageItems->filter(fn ($t) => $t->type === 'Income' && $t->student && ! $t->is_void);
+        if ($incomeTx->isEmpty()) {
+            return [];
+        }
+
+        $defaultSess = $this->session ?: $this->defaultSession();
+        $defaultTerm = $this->term ? (int) $this->term : AcademicTerm::activeTermNumber();
+
+        $groups = $incomeTx->groupBy(function ($t) use ($defaultSess, $defaultTerm) {
+            $sess = $t->session ?: $defaultSess;
+            $trm = $t->term ? (int) $t->term : $defaultTerm;
+            $cat = trim((string) ($t->category ?: 'Tuition'));
+            return "{$sess}|{$trm}|{$cat}";
+        });
+
+        $map = [];
+        foreach ($groups as $key => $txList) {
+            [$sess, $trm, $cat] = explode('|', $key, 3);
+            $students = $txList->pluck('student')->filter()->unique('id')->values();
+            $ledgers = BillingService::getClassTermLedgers($students, $sess, (int) $trm, $cat);
+
+            foreach ($txList as $t) {
+                $l = $ledgers[$t->student_id] ?? null;
+                if (! $l) {
+                    continue;
+                }
+                $expected = (float) ($l['current_term_due'] ?? 0) + (float) ($l['past_arrears'] ?? 0);
+                $bal = (float) ($l['total_balance'] ?? 0);
+                $curPaid = (float) ($l['current_term_paid'] ?? 0);
+                $pct = (float) ($l['percent_paid'] ?? 0);
+
+                if ($expected <= 0.0 && (float) ($l['total_due'] ?? 0) <= 0.0) {
+                    $status = 'no_fee';
+                } elseif ($bal <= 0.0) {
+                    $status = 'paid';
+                    $pct = 100.0;
+                } elseif ($curPaid > 0.0) {
+                    $status = 'partial';
+                } else {
+                    $status = 'owing';
+                    $pct = 0.0;
+                }
+
+                $map[$t->id] = [
+                    'status'   => $status,
+                    'percent'  => $pct,
+                    'balance'  => $bal,
+                    'expected' => $expected,
+                    'paid'     => $curPaid,
+                ];
+            }
+        }
+
+        return $map;
+    }
+
+    #[Computed]
+    public function allDebtors()
     {
         $category = trim($this->debtorsCategory) !== '' ? trim($this->debtorsCategory) : 'Tuition';
         $term = $this->debtorsTerm !== null && $this->debtorsTerm !== '' ? (int) $this->debtorsTerm : null;
@@ -728,6 +905,62 @@ class Index extends Component
             classId: $classId,
             search: $search
         );
+    }
+
+    #[Computed]
+    public function debtorsCounts(): array
+    {
+        $rows = $this->allDebtors;
+        $counts = [
+            'all'             => $rows->count(),
+            'partial'         => 0,
+            'gte50'           => 0,
+            'lt50'            => 0,
+            'unpaid'          => 0,
+            'partial_balance' => 0.0,
+            'unpaid_balance'  => 0.0,
+        ];
+
+        foreach ($rows as $r) {
+            $pct = (float) ($r['percent_paid'] ?? 0);
+            $curPaid = (float) ($r['current_paid'] ?? 0);
+            $bal = (float) ($r['balance'] ?? 0);
+
+            if ($curPaid > 0.0) {
+                $counts['partial']++;
+                $counts['partial_balance'] += $bal;
+            } else {
+                $counts['unpaid']++;
+                $counts['unpaid_balance'] += $bal;
+            }
+
+            if ($pct >= 50.0) {
+                $counts['gte50']++;
+            } else {
+                $counts['lt50']++;
+            }
+        }
+
+        return $counts;
+    }
+
+    #[Computed]
+    public function debtors()
+    {
+        $rows = $this->allDebtors;
+
+        return $rows->filter(function (array $row): bool {
+            $pct = (float) ($row['percent_paid'] ?? 0);
+            $curPaid = (float) ($row['current_paid'] ?? 0);
+
+            return match ($this->debtorsStatusFilter) {
+                'partial' => $curPaid > 0.0,
+                'unpaid'  => $curPaid <= 0.0,
+                'gte50'   => $pct >= 50.0,
+                'lt50'    => $pct < 50.0,
+                default   => true,
+            };
+        })->values();
     }
 
     #[Computed]
@@ -1257,8 +1490,46 @@ class Index extends Component
     {
         $info = $this->selectedStudentBalance;
         if ($info && $info['balance'] > 0) {
-            $this->amountPaid = (string) $info['balance'];
+            $this->amountPaid = (string) round((float) $info['balance'], 2);
+            $this->confirmOverpayment = false;
+            $this->overpaymentWarning = '';
         }
+    }
+
+    public function setPercentageAmount(float $percent): void
+    {
+        $info = $this->selectedStudentBalance;
+        if (! $info) {
+            return;
+        }
+        $base = (float) ($info['current_due'] ?? 0) > 0
+            ? (float) $info['current_due']
+            : (float) ($info['due'] ?? 0);
+
+        if ($base > 0) {
+            $this->amountPaid = (string) round($base * ($percent / 100.0), 2);
+            $this->confirmOverpayment = false;
+            $this->overpaymentWarning = '';
+        }
+    }
+
+    #[Computed]
+    public function classesMissingFees()
+    {
+        $cat = trim($this->feeCategory) !== '' ? trim($this->feeCategory) : 'Tuition';
+        $sess = $this->feeSession ?: $this->defaultSession();
+        $trm = $this->feeTerm ? (int) $this->feeTerm : AcademicTerm::activeTermNumber();
+
+        return $this->classes->filter(function ($cls) use ($cat, $trm, $sess) {
+            return BillingService::resolveFeeAmount((int) $cls->id, $cat, $trm, $sess) <= 0.0;
+        })->values();
+    }
+
+    public function prefillMissingClassFee(int $classId): void
+    {
+        $this->editingFeeId = null;
+        $this->bulkFeeClassIds = [];
+        $this->feeClassId = $classId;
     }
 
     public function addQuickAmount(float $amount): void

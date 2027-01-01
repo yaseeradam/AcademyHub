@@ -286,8 +286,22 @@
                                                         <div class="min-w-0">
                                                             <div class="text-sm font-bold text-slate-900 group-hover:text-emerald-800 flex flex-wrap items-center gap-1.5">
                                                                 <span class="truncate">{{ $res->full_name }}</span>
-                                                                @if ($paidInfo)
-                                                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300" title="Already recorded for selected session/term">
+                                                                @if ($paidInfo && !empty($paidInfo['has_fee']))
+                                                                    @if (($paidInfo['balance'] ?? 0) <= 0)
+                                                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                                                            ✓ Paid Full (100%)
+                                                                        </span>
+                                                                    @elseif (($paidInfo['paid'] ?? 0) > 0)
+                                                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300">
+                                                                            ◐ {{ rtrim(rtrim(number_format((float)($paidInfo['percent'] ?? 0), 1), '0'), '.') }}% Paid · Bal {{ $currencySym }}{{ number_format((float)($paidInfo['balance'] ?? 0), 0) }}
+                                                                        </span>
+                                                                    @else
+                                                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                                                            0% · Due {{ $currencySym }}{{ number_format((float)($paidInfo['balance'] ?? 0), 0) }}
+                                                                        </span>
+                                                                    @endif
+                                                                @elseif ($paidInfo && ($paidInfo['paid'] ?? 0) > 0)
+                                                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">
                                                                         ✓ Paid {{ $currencySym }}{{ number_format($paidInfo['paid'], 0) }}{{ $term ? ' · T' . $term : '' }}
                                                                     </span>
                                                                 @endif
@@ -414,6 +428,24 @@
                                                 <div class="text-sm sm:text-base font-black text-rose-600 font-mono mt-0.5">₦{{ number_format($balanceInfo['balance'], 2) }}</div>
                                             </div>
                                         </div>
+
+                                        @if (!empty($balanceInfo['has_fee_structure']))
+                                            @php
+                                                $curPct = (float) ($balanceInfo['percent_paid'] ?? 0);
+                                            @endphp
+                                            <div class="mt-3 bg-white/90 rounded-xl border border-slate-200 px-3 py-2">
+                                                <div class="flex items-center justify-between text-[11px] font-bold mb-1">
+                                                    <span class="text-slate-600">Current Term Completion</span>
+                                                    <span class="{{ $balanceInfo['balance'] <= 0 ? 'text-emerald-700' : ($curPct >= 50 ? 'text-blue-700' : ($curPct > 0 ? 'text-amber-700' : 'text-rose-700')) }}">
+                                                        {{ $balanceInfo['balance'] <= 0 ? '100% Paid in Full' : rtrim(rtrim(number_format($curPct, 1), '0'), '.') . '% Paid' }}
+                                                    </span>
+                                                </div>
+                                                <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                                                    <div class="h-full rounded-full transition-all duration-300 {{ $balanceInfo['balance'] <= 0 ? 'bg-emerald-500' : ($curPct >= 50 ? 'bg-blue-500' : 'bg-amber-500') }}"
+                                                         style="width: {{ min(100, max(0, $balanceInfo['balance'] <= 0 ? 100 : $curPct)) }}%"></div>
+                                                </div>
+                                            </div>
+                                        @endif
                                     @endif
 
                                     @if ($balanceInfo && $balanceInfo['balance'] > 0)
@@ -632,6 +664,56 @@
                             </div>
                             @error('amountPaid') <p class="mt-1 text-xs text-rose-500 font-medium">{{ $message }}</p> @enderror
 
+                            @php
+                                $liveInfo = ($type === 'Income' && $this->selectedStudent) ? $this->selectedStudentBalance : null;
+                                $liveExpected = $liveInfo ? ((float)($liveInfo['current_due'] ?? 0) + (float)($liveInfo['past_arrears'] ?? 0)) : 0.0;
+                                $liveAlreadyPaid = $liveInfo ? (float)($liveInfo['current_paid'] ?? 0) : 0.0;
+                                $liveEntered = (float) ($amountPaid ?: 0);
+                                $liveNewPaid = $liveAlreadyPaid + $liveEntered;
+                                $liveNewPct = $liveExpected > 0 ? round(min(100, max(0, ($liveNewPaid / $liveExpected) * 100)), 1) : 0.0;
+                                $liveRemaining = $liveInfo ? max(0.0, (float)($liveInfo['balance'] ?? 0) - $liveEntered) : 0.0;
+                            @endphp
+
+                            @if ($liveInfo && !empty($liveInfo['has_fee_structure']) && $liveEntered > 0)
+                                <div class="mt-2 rounded-xl px-3 py-2 text-xs font-bold border flex flex-wrap items-center justify-between gap-1.5 {{ $liveRemaining <= 0.01 ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-amber-50 border-amber-200 text-amber-900' }}">
+                                    <span>
+                                        @if ($liveRemaining <= 0.01)
+                                            ✓ Completes <strong>100% Full Payment</strong>
+                                        @else
+                                            ◐ Brings student to <strong>{{ rtrim(rtrim(number_format($liveNewPct, 1), '0'), '.') }}% Paid</strong>
+                                        @endif
+                                    </span>
+                                    <span class="font-mono">
+                                        Remaining: {{ config('academyhub.currency_symbol', '₦') }}{{ number_format($liveRemaining, 2) }}
+                                    </span>
+                                </div>
+                            @endif
+
+                            @if ($liveInfo && !empty($liveInfo['has_fee_structure']) && ((float)($liveInfo['current_due'] ?? 0) > 0))
+                                <div class="mt-3 pt-2.5 border-t border-slate-100">
+                                    <div class="text-[11px] font-bold text-indigo-700 uppercase tracking-wider mb-1.5">🎯 Fee Percentage Presets (₦{{ number_format((float)$liveInfo['current_due'], 0) }} Class Fee):</div>
+                                    <div class="flex flex-wrap gap-1.5">
+                                        <button type="button" wire:click="setPercentageAmount(100)" class="px-2.5 py-1.5 text-xs font-extrabold rounded-xl bg-emerald-100 text-emerald-900 border border-emerald-300 hover:bg-emerald-200 transition-all active:scale-95">
+                                            Full (100%)
+                                        </button>
+                                        <button type="button" wire:click="setPercentageAmount(75)" class="px-2.5 py-1.5 text-xs font-extrabold rounded-xl bg-blue-50 text-blue-800 border border-blue-300 hover:bg-blue-100 transition-all active:scale-95">
+                                            75%
+                                        </button>
+                                        <button type="button" wire:click="setPercentageAmount(50)" class="px-2.5 py-1.5 text-xs font-extrabold rounded-xl bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200 transition-all active:scale-95">
+                                            Half (50%)
+                                        </button>
+                                        <button type="button" wire:click="setPercentageAmount(25)" class="px-2.5 py-1.5 text-xs font-extrabold rounded-xl bg-slate-100 text-slate-800 border border-slate-300 hover:bg-slate-200 transition-all active:scale-95">
+                                            25%
+                                        </button>
+                                        @if ((float)($liveInfo['balance'] ?? 0) > 0 && abs((float)$liveInfo['balance'] - (float)$liveInfo['current_due']) > 0.5)
+                                            <button type="button" wire:click="applyStudentBalance" class="px-2.5 py-1.5 text-xs font-extrabold rounded-xl bg-indigo-100 text-indigo-900 border border-indigo-300 hover:bg-indigo-200 transition-all active:scale-95">
+                                                Clear Bal (₦{{ number_format((float)$liveInfo['balance'], 0) }})
+                                            </button>
+                                        @endif
+                                    </div>
+                                </div>
+                            @endif
+
                             {{-- Cash Preset Fast-Tap Chips --}}
                             <div class="mt-3 pt-2.5 border-t border-slate-100">
                                 <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">⚡ Quick Tap Presets:</div>
@@ -768,6 +850,18 @@
                 </div>
                 <input wire:model.live.debounce.300ms="filterCategory" type="text" placeholder="Category" class="input-compact text-xs sm:text-sm" />
                 <div class="relative">
+                    <select wire:model.live="filterPaymentStatus" class="select appearance-none text-xs sm:text-sm pr-8 cursor-pointer w-full font-semibold">
+                        <option value="all">All Fee Statuses</option>
+                        <option value="paid">✓ Paid Full (100%)</option>
+                        <option value="partial">◐ Part Paid (1%–99%)</option>
+                        <option value="gte50">Paid ≥ 50%</option>
+                        <option value="lt50">Paid &lt; 50%</option>
+                    </select>
+                    <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
+                        <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                    </div>
+                </div>
+                <div class="relative">
                     <select wire:model.live="filterClassId" class="select appearance-none text-xs sm:text-sm pr-8 cursor-pointer w-full">
                         <option value="">All Classes</option>
                         @foreach ($this->classes as $class)
@@ -846,6 +940,9 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
+                    @php
+                        $txLedgerMap = $this->transactionLedgersMap;
+                    @endphp
                     @forelse ($this->transactions as $t)
                         <tr class="bg-white hover:bg-slate-50/80 transition-colors">
                             <td class="px-5 py-4 text-sm text-slate-700 font-medium whitespace-nowrap">{{ $t->date?->format('M j, Y') }}</td>
@@ -892,8 +989,29 @@
                                     </div>
                                 @endif
                             </td>
-                            <td class="px-5 py-4 text-right text-sm font-black font-mono whitespace-nowrap {{ $t->type === 'Income' ? 'text-emerald-600' : 'text-rose-600' }}">
-                                {{ $t->type === 'Income' ? '+' : '-' }}{{ config('academyhub.currency_symbol', '₦') }}{{ number_format((float) $t->amount_paid, 2) }}
+                            <td class="px-5 py-4 text-right whitespace-nowrap">
+                                <div class="text-sm font-black font-mono {{ $t->type === 'Income' ? 'text-emerald-600' : 'text-rose-600' }}">
+                                    {{ $t->type === 'Income' ? '+' : '-' }}{{ config('academyhub.currency_symbol', '₦') }}{{ number_format((float) $t->amount_paid, 2) }}
+                                </div>
+                                @php $txLed = $txLedgerMap[$t->id] ?? null; @endphp
+                                @if ($txLed && $txLed['status'] !== 'no_fee')
+                                    @if ($txLed['status'] === 'paid')
+                                        <div class="mt-1">
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                                                ✓ Paid Full (100%)
+                                            </span>
+                                        </div>
+                                    @else
+                                        <div class="mt-1 flex flex-col items-end gap-0.5">
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold {{ $txLed['percent'] >= 50 ? 'bg-blue-100 text-blue-800 border border-blue-300' : 'bg-amber-100 text-amber-800 border border-amber-300' }}">
+                                                ◐ {{ rtrim(rtrim(number_format($txLed['percent'], 1), '0'), '.') }}% Paid
+                                            </span>
+                                            <span class="text-[10px] font-bold text-rose-600 font-mono">
+                                                Bal: {{ config('academyhub.currency_symbol', '₦') }}{{ number_format($txLed['balance'], 0) }}
+                                            </span>
+                                        </div>
+                                    @endif
+                                @endif
                             </td>
                             <td class="px-5 py-4 text-sm font-medium text-slate-700 whitespace-nowrap">
                                 <div class="flex items-center gap-1.5">
@@ -1238,6 +1356,61 @@
                         </div>
                     </div>
                 </div>
+
+                {{-- Debtors Status Filter Pills & Export --}}
+                @php
+                    $dc = $this->debtorsCounts;
+                    $debtorExportStatus = match($debtorsStatusFilter) {
+                        'partial' => 'debtors_partial',
+                        'gte50'   => 'debtors_gte50',
+                        'lt50'    => 'debtors_lt50',
+                        'unpaid'  => 'unpaid',
+                        default   => 'debtors',
+                    };
+                    $debtorExportQuery = array_filter([
+                        'class_id' => $debtorsClassId,
+                        'category' => $debtorsCategory ?: 'Tuition',
+                        'session'  => $debtorsSession,
+                        'term'     => $debtorsTerm,
+                        'status'   => $debtorExportStatus,
+                        'search'   => $debtorsSearch,
+                    ], fn ($v) => $v !== null && $v !== '');
+                @endphp
+                <div class="mt-4 pt-3.5 border-t border-amber-200/70 flex flex-wrap items-center justify-between gap-2.5">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" wire:click="$set('debtorsStatusFilter', 'all')"
+                                class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition {{ $debtorsStatusFilter === 'all' ? 'bg-slate-900 text-white shadow-xs' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50' }}">
+                            All Owing ({{ $dc['all'] }})
+                        </button>
+                        <button type="button" wire:click="$set('debtorsStatusFilter', 'partial')"
+                                class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition {{ $debtorsStatusFilter === 'partial' ? 'bg-amber-600 text-white shadow-xs' : 'bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100' }}">
+                            ◐ Part Paid • 1%–99% ({{ $dc['partial'] }})
+                        </button>
+                        <button type="button" wire:click="$set('debtorsStatusFilter', 'gte50')"
+                                class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition {{ $debtorsStatusFilter === 'gte50' ? 'bg-blue-600 text-white shadow-xs' : 'bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100' }}">
+                            Paid ≥ 50% ({{ $dc['gte50'] }})
+                        </button>
+                        <button type="button" wire:click="$set('debtorsStatusFilter', 'lt50')"
+                                class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition {{ $debtorsStatusFilter === 'lt50' ? 'bg-orange-600 text-white shadow-xs' : 'bg-orange-50 text-orange-800 border border-orange-200 hover:bg-orange-100' }}">
+                            Below 50% ({{ $dc['lt50'] }})
+                        </button>
+                        <button type="button" wire:click="$set('debtorsStatusFilter', 'unpaid')"
+                                class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition {{ $debtorsStatusFilter === 'unpaid' ? 'bg-rose-600 text-white shadow-xs' : 'bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100' }}">
+                            ✕ Unpaid • 0% ({{ $dc['unpaid'] }})
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <a href="{{ route('billing.export.register', array_merge($debtorExportQuery, ['format' => 'csv'])) }}"
+                           class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs">
+                            Export CSV
+                        </a>
+                        <a href="{{ route('billing.export.register', array_merge($debtorExportQuery, ['format' => 'pdf'])) }}" target="_blank"
+                           class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 shadow-2xs">
+                            Print PDF List
+                        </a>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -1249,12 +1422,14 @@
                     <th class="px-5 py-3 text-right">Current Term Due</th>
                     <th class="px-5 py-3 text-right">Previous Arrears</th>
                     <th class="px-5 py-3 text-right">Paid (This Term)</th>
+                    <th class="px-5 py-3 text-center">% Paid</th>
                     <th class="px-5 py-3 text-right">Total Outstanding</th>
                     <th class="px-5 py-3 text-right">Action</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
                 @forelse ($this->debtors as $row)
+                    @php $dPct = (float) ($row['percent_paid'] ?? 0); @endphp
                     <tr class="bg-white hover:bg-slate-50/80 transition-colors">
                         <td class="px-5 py-4">
                             <div class="text-sm font-bold text-slate-900">{{ $row['student']->full_name }}</div>
@@ -1278,6 +1453,20 @@
                         <td class="px-5 py-4 text-right text-sm font-bold text-emerald-600 font-mono">
                             {{ config('academyhub.currency_symbol') }}{{ number_format($row['current_paid'] ?? $row['paid'], 2) }}
                         </td>
+                        <td class="px-5 py-4 text-center">
+                            @if (($row['current_paid'] ?? 0) > 0)
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold {{ $dPct >= 50 ? 'bg-blue-100 text-blue-800 border border-blue-300' : 'bg-amber-100 text-amber-800 border border-amber-300' }}">
+                                    ◐ {{ rtrim(rtrim(number_format($dPct, 1), '0'), '.') }}% Paid
+                                </span>
+                                <div class="w-20 mx-auto mt-1 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                                    <div class="h-full rounded-full {{ $dPct >= 50 ? 'bg-blue-500' : 'bg-amber-500' }}" style="width: {{ min(100, max(3, $dPct)) }}%"></div>
+                                </div>
+                            @else
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-800 border border-rose-300">
+                                    ✕ 0% Unpaid
+                                </span>
+                            @endif
+                        </td>
                         <td class="px-5 py-4 text-right">
                             <span class="inline-flex items-center px-2.5 py-1 rounded-xl text-xs font-black bg-rose-50 text-rose-700 border-2 border-rose-300 font-mono shadow-2xs">
                                 {{ config('academyhub.currency_symbol') }}{{ number_format($row['balance'], 2) }}
@@ -1294,7 +1483,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="px-5 py-10 text-center">
+                        <td colspan="8" class="px-5 py-10 text-center">
                             @if (! $this->hasFeeStructureForDebtors)
                                 <div class="max-w-md mx-auto space-y-2.5">
                                     <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300">
@@ -1330,6 +1519,16 @@
     @elseif ($tab === 'class-register')
         @php
             $reg = $this->classRegisterData;
+            $rc = $reg['counts'] ?? ['all' => 0, 'paid' => 0, 'partial' => 0, 'gte50' => 0, 'lt50' => 0, 'owing' => 0];
+            $regExportQuery = array_filter([
+                'class_id'   => $registerClassId,
+                'section_id' => $registerSectionId,
+                'category'   => $registerCategory ?: 'Tuition',
+                'session'    => $registerSession,
+                'term'       => $registerTerm,
+                'status'     => $registerStatusFilter,
+                'search'     => $registerSearch,
+            ], fn ($v) => $v !== null && $v !== '');
         @endphp
         <div class="space-y-4">
             <!-- Filter & Selection Bar -->
@@ -1343,23 +1542,34 @@
                         </div>
                         <div>
                             <div class="flex items-center gap-2">
-                                <h3 class="text-base sm:text-lg font-bold text-slate-900">Class Fee Register &amp; Roster</h3>
+                                <h3 class="text-base sm:text-lg font-bold text-slate-900">Class Fee Register &amp; Clearance Roster</h3>
                                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-300">
-                                    Term Roster
+                                    Full / Half / % Tracker
                                 </span>
                             </div>
-                            <p class="text-xs text-slate-500 mt-0.5">Class-by-class student fee ledger, payment reconciliation &amp; collection terminal</p>
+                            <p class="text-xs text-slate-500 mt-0.5">Filter across the whole school or by class to see Paid Full (100%), Part Paid (%), ≥50% Exam Clearance, or Unpaid (0%).</p>
                         </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <a href="{{ route('billing.export.register', array_merge($regExportQuery, ['format' => 'csv'])) }}"
+                           class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs">
+                            Export CSV
+                        </a>
+                        <a href="{{ route('billing.export.register', array_merge($regExportQuery, ['format' => 'pdf'])) }}" target="_blank"
+                           class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">
+                            Print / PDF List ({{ $reg['shown_students'] ?? count($reg['students']) }})
+                        </a>
                     </div>
                 </div>
 
                 <div class="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-6">
                     {{-- Class Select --}}
                     <div>
-                        <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Select Class *</label>
+                        <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Class Scope</label>
                         <div class="relative">
                             <select wire:model.live="registerClassId" class="select appearance-none text-xs sm:text-sm w-full font-bold text-blue-900 bg-white pr-8 cursor-pointer">
-                                <option value="">-- Choose Class --</option>
+                                <option value="">All Classes (Whole School)</option>
                                 @foreach($this->classes as $c)
                                     <option value="{{ $c->id }}">{{ $c->name }}</option>
                                 @endforeach
@@ -1433,12 +1643,40 @@
 
                     {{-- Search in Class --}}
                     <div>
-                        <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Filter in Class</label>
+                        <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1">Search Student</label>
                         <div class="relative">
                             <input wire:model.live.debounce.250ms="registerSearch" type="text" placeholder="Full name, section, Adm #, or phone..." class="input-compact text-xs sm:text-sm w-full pl-8 bg-white" />
                             <svg class="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                         </div>
                     </div>
+                </div>
+
+                {{-- 1-Click Payment Completion Filter Pills --}}
+                <div class="mt-4 pt-3.5 border-t border-blue-200/70 flex flex-wrap items-center gap-1.5">
+                    <button type="button" wire:click="$set('registerStatusFilter', 'all')"
+                            class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition {{ $registerStatusFilter === 'all' ? 'bg-slate-900 text-white shadow-xs' : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50' }}">
+                        All Students ({{ $rc['all'] ?? 0 }})
+                    </button>
+                    <button type="button" wire:click="$set('registerStatusFilter', 'paid')"
+                            class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition {{ $registerStatusFilter === 'paid' ? 'bg-emerald-600 text-white shadow-xs' : 'bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100' }}">
+                        ✓ Paid Full • 100% ({{ $rc['paid'] ?? 0 }})
+                    </button>
+                    <button type="button" wire:click="$set('registerStatusFilter', 'partial')"
+                            class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition {{ $registerStatusFilter === 'partial' ? 'bg-amber-600 text-white shadow-xs' : 'bg-amber-50 text-amber-900 border border-amber-300 hover:bg-amber-100' }}">
+                        ◐ Part Paid • 1%–99% ({{ $rc['partial'] ?? 0 }})
+                    </button>
+                    <button type="button" wire:click="$set('registerStatusFilter', 'gte50')"
+                            class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition {{ $registerStatusFilter === 'gte50' ? 'bg-blue-600 text-white shadow-xs' : 'bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100' }}">
+                        Paid ≥ 50% ({{ $rc['gte50'] ?? 0 }})
+                    </button>
+                    <button type="button" wire:click="$set('registerStatusFilter', 'lt50')"
+                            class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition {{ $registerStatusFilter === 'lt50' ? 'bg-orange-600 text-white shadow-xs' : 'bg-orange-50 text-orange-800 border border-orange-200 hover:bg-orange-100' }}">
+                        Below 50% ({{ $rc['lt50'] ?? 0 }})
+                    </button>
+                    <button type="button" wire:click="$set('registerStatusFilter', 'owing')"
+                            class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition {{ $registerStatusFilter === 'owing' ? 'bg-rose-600 text-white shadow-xs' : 'bg-rose-50 text-rose-800 border border-rose-200 hover:bg-rose-100' }}">
+                        ✕ Unpaid • 0% ({{ $rc['owing'] ?? 0 }})
+                    </button>
                 </div>
             </div>
 
@@ -1496,25 +1734,26 @@
                     <tr>
                         <th class="px-4 py-3 text-center w-12">#</th>
                         <th class="px-4 py-3">Student</th>
-                        <th class="px-4 py-3">Arm</th>
+                        <th class="px-4 py-3">Class / Arm</th>
                         <th class="px-4 py-3 text-right">Term Due</th>
                         <th class="px-4 py-3 text-right">Past Arrears</th>
                         <th class="px-4 py-3 text-right">Paid (Term)</th>
                         <th class="px-4 py-3 text-right">Balance</th>
-                        <th class="px-4 py-3 text-center">Status</th>
+                        <th class="px-4 py-3 text-center">% / Status</th>
                         <th class="px-4 py-3 text-right">Action</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
                     @forelse ($reg['students'] as $idx => $row)
+                        @php $rPct = (float) ($row['percent_paid'] ?? 0); @endphp
                         <tr class="bg-white hover:bg-slate-50/80 transition-colors">
                             <td class="px-4 py-3.5 text-center text-xs text-slate-400 font-mono">{{ $idx + 1 }}</td>
                             <td class="px-4 py-3.5">
                                 <div class="text-sm font-bold text-slate-900">{{ $row['student']->full_name }}</div>
                                 <div class="text-xs text-slate-500 font-mono">{{ $row['student']->admission_number ?? 'No Adm #' }}</div>
                             </td>
-                            <td class="px-4 py-3.5 text-xs text-slate-600 font-semibold">
-                                {{ $row['student']->section?->name ?? '—' }}
+                            <td class="px-4 py-3.5 text-xs text-slate-700 font-semibold">
+                                {{ $row['student']->schoolClass?->name ?? '—' }}@if($row['student']->section) <span class="text-slate-400">·</span> {{ $row['student']->section->name }}@endif
                             </td>
                             <td class="px-4 py-3.5 text-right text-xs font-bold text-slate-800 font-mono">
                                 {{ config('academyhub.currency_symbol') }}{{ number_format($row['due'], 2) }}
@@ -1547,15 +1786,20 @@
                                     </span>
                                 @elseif($row['status'] === 'paid')
                                     <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-2xs">
-                                        ✓ Paid in Full
+                                        ✓ Paid Full (100%)
                                     </span>
                                 @elseif($row['status'] === 'partial')
-                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-blue-100 text-blue-800 border border-blue-300 shadow-2xs">
-                                        Part Payment
-                                    </span>
+                                    <div class="inline-flex flex-col items-center">
+                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold {{ $rPct >= 50 ? 'bg-blue-100 text-blue-800 border border-blue-300' : 'bg-amber-100 text-amber-900 border border-amber-300' }} shadow-2xs">
+                                            ◐ {{ rtrim(rtrim(number_format($rPct, 1), '0'), '.') }}% Paid
+                                        </span>
+                                        <div class="w-16 mt-1 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                                            <div class="h-full rounded-full {{ $rPct >= 50 ? 'bg-blue-500' : 'bg-amber-500' }}" style="width: {{ min(100, max(4, $rPct)) }}%"></div>
+                                        </div>
+                                    </div>
                                 @else
                                     <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-300 shadow-2xs">
-                                        Owing
+                                        ✕ Unpaid (0%)
                                     </span>
                                 @endif
                             </td>
@@ -1571,11 +1815,7 @@
                     @empty
                         <tr>
                             <td colspan="9" class="px-4 py-12 text-center text-sm text-slate-500">
-                                @if(!$registerClassId)
-                                    Please select a class above to load the student fee register.
-                                @else
-                                    No students found for the selected class and filters.
-                                @endif
+                                No students matched the selected class and payment status filter.
                             </td>
                         </tr>
                     @endforelse
@@ -1583,6 +1823,27 @@
             </x-table>
         </div>
     @elseif ($tab === 'fees' && $canFees)
+        @php
+            $missingClasses = $this->classesMissingFees;
+        @endphp
+        @if ($missingClasses->isNotEmpty())
+            <div class="rounded-2xl bg-gradient-to-r from-amber-50 via-orange-50/60 to-white border border-amber-300 p-4 shadow-2xs space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="text-xs font-extrabold text-amber-900">
+                        ⚠️ {{ $missingClasses->count() }} {{ \Illuminate\Support\Str::plural('class', $missingClasses->count()) }} do not have a {{ $feeCategory ?: 'Tuition' }} fee assigned yet (click any class to set its fee):
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                    @foreach ($missingClasses as $mc)
+                        <button type="button" wire:click="prefillMissingClassFee({{ $mc->id }})"
+                                class="px-2.5 py-1 rounded-lg text-xs font-bold border transition {{ (int)$feeClassId === (int)$mc->id ? 'bg-amber-600 text-white border-amber-700' : 'bg-white text-amber-900 border-amber-300 hover:bg-amber-100' }}">
+                            + {{ $mc->name }}
+                        </button>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+
         <!-- Quick Fee Setup -->
         <div class="relative overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-gray-200">
             <div class="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-blue-600/10"></div>

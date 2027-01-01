@@ -220,6 +220,10 @@ class BillingService
 
         // Net total balance considering all payments and dues
         $totalBalance = max(0.0, $totalDue - $totalPaid);
+        $expectedForTerm = $currentTermDue + $pastArrears;
+        $percentPaid = $expectedForTerm > 0.0
+            ? round(min(100.0, max(0.0, ($currentTermPaid / $expectedForTerm) * 100.0)), 1)
+            : (($totalDue > 0.0 && $totalBalance <= 0.0) ? 100.0 : 0.0);
 
         return [
             'student_id'            => $student->id,
@@ -238,8 +242,9 @@ class BillingService
             'total_due'             => $totalDue,
             'total_paid'            => $totalPaid,
             'total_balance'         => $totalBalance,
+            'percent_paid'          => $percentPaid,
             'has_arrears'           => $pastArrears > 0.0,
-            'is_fully_paid'         => $totalBalance <= 0.0,
+            'is_fully_paid'         => $totalBalance <= 0.0 && $totalDue > 0.0,
             'terms_breakdown'       => $termsBreakdown,
         ];
     }
@@ -384,6 +389,10 @@ class BillingService
             }
 
             $totalBalance = max(0.0, $totalDue - $totalPaid);
+            $expectedForTerm = $currentDue + $pastArrears;
+            $percentPaid = $expectedForTerm > 0.0
+                ? round(min(100.0, max(0.0, ($currentPaid / $expectedForTerm) * 100.0)), 1)
+                : (($totalDue > 0.0 && $totalBalance <= 0.0) ? 100.0 : 0.0);
 
             $ledgers[$student->id] = [
                 'current_term_due'     => $currentDue,
@@ -394,8 +403,9 @@ class BillingService
                 'total_due'            => $totalDue,
                 'total_paid'           => $totalPaid,
                 'total_balance'        => $totalBalance,
+                'percent_paid'         => $percentPaid,
                 'has_arrears'          => $pastArrears > 0.0,
-                'is_fully_paid'        => $totalBalance <= 0.0,
+                'is_fully_paid'        => $totalBalance <= 0.0 && $totalDue > 0.0,
             ];
         }
 
@@ -552,6 +562,10 @@ class BillingService
                 }
 
                 $totalBalance = max(0.0, $totalDue - $totalPaid);
+                $expectedForTerm = $currentDue + $pastArrears;
+                $percentPaid = $expectedForTerm > 0.0
+                    ? round(min(100.0, max(0.0, ($currentPaid / $expectedForTerm) * 100.0)), 1)
+                    : 0.0;
 
                 return [
                     'student'          => $student,
@@ -562,6 +576,8 @@ class BillingService
                     'due'              => $totalDue, // Total expected across session
                     'paid'             => $totalPaid, // Total paid across session
                     'balance'          => $totalBalance, // Total remaining debt
+                    'percent_paid'     => $percentPaid,
+                    'payment_status'   => $currentPaid > 0.0 ? 'partial' : 'unpaid',
                     'has_arrears'      => $pastArrears > 0.0,
                 ];
             })

@@ -301,6 +301,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::get('/billing/export/transactions', [BillingExportController::class, 'transactions'])
             ->middleware('permission:billing.export')
             ->name('billing.export.transactions');
+        Route::get('/billing/export/register', [BillingExportController::class, 'feeRegister'])
+            ->middleware('permission:billing.transactions,fees.manage,billing.view')
+            ->name('billing.export.register');
 
         Route::get('/salaries', \App\Livewire\Salaries\Index::class)->name('salaries.index');
         Route::get('/salaries/payslip/{salaryPayment}', [\App\Http\Controllers\SalaryPayslipController::class, 'download'])
