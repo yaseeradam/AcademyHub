@@ -73,7 +73,7 @@
                             class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-20" 
                         />
                         
-                        @if ($file)
+                        @if (is_object($file) && method_exists($file, 'getClientOriginalName'))
                             <div class="space-y-2 z-10">
                                 <div class="h-14 w-14 rounded-2xl bg-indigo-50 flex items-center justify-center mx-auto">
                                     <svg class="h-8 w-8 text-indigo-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">

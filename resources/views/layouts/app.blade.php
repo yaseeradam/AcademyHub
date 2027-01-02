@@ -673,14 +673,19 @@ $activeShadow = "shadow-{$accent}-200";
             {{ $slot ?? '' }}
 
             {{-- Session to Toast Bridge --}}
-            <div x-data="{}" x-init="
-                @if(session('success')) window.showNotification({!! json_encode(session('success')) !!}, 'success'); @endif
-                @if(session('error')) window.showNotification({!! json_encode(session('error')) !!}, 'error'); @endif
-                @if(session('warning')) window.showNotification({!! json_encode(session('warning')) !!}, 'warning'); @endif
-                @if(session('status') && !is_array(session('status'))) window.showNotification({!! json_encode(session('status')) !!}, 'info'); @endif
-                @if(session('message')) window.showNotification({!! json_encode(session('message')) !!}, 'success'); @endif
-                @if(session('modal')) window.showNotification({!! json_encode(session('modal')['message']) !!}, {!! json_encode(session('modal')['type']) !!}); @endif
-            "></div>
+            @if(session('success') || session('error') || session('warning') || (session('status') && !is_array(session('status'))) || session('message') || session('modal'))
+                <script>
+                    document.addEventListener('DOMContentLoaded', function () {
+                        if (typeof window.showNotification !== 'function') return;
+                        @if(session('success')) window.showNotification(@js(session('success')), 'success'); @endif
+                        @if(session('error')) window.showNotification(@js(session('error')), 'error'); @endif
+                        @if(session('warning')) window.showNotification(@js(session('warning')), 'warning'); @endif
+                        @if(session('status') && !is_array(session('status'))) window.showNotification(@js(session('status')), 'info'); @endif
+                        @if(session('message')) window.showNotification(@js(session('message')), 'success'); @endif
+                        @if(session('modal') && is_array(session('modal'))) window.showNotification(@js(session('modal')['message'] ?? ''), @js(session('modal')['type'] ?? 'info')); @endif
+                    });
+                </script>
+            @endif
         </main>
 
         <livewire:global-modal />
@@ -1047,9 +1052,15 @@ $activeShadow = "shadow-{$accent}-200";
     document.addEventListener('livewire:init', () => {
         Livewire.hook('request', ({ fail }) => {
             fail(({ status, preventDefault }) => {
-                if (status === 403) {
+                if (status === 403 && window.subscriptionExpired && typeof showSubscriptionModal === 'function') {
                     preventDefault();
                     showSubscriptionModal();
+                } else if (status === 419) {
+                    preventDefault();
+                    if (typeof window.showNotification === 'function') {
+                        window.showNotification('Session refreshed — reloading page...', 'info');
+                    }
+                    setTimeout(() => window.location.reload(), 600);
                 }
             })
         });

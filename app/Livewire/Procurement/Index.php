@@ -26,7 +26,7 @@ class Index extends Component
     public string $search = '';
     public string $categoryFilter = 'all';
     public string $paymentMethodFilter = 'all';
-    public string $dateRangeFilter = 'this_month';
+    public string $dateRangeFilter = 'all';
     public string $locationFilter = 'all';
     public string $inventoryStatusFilter = 'all';
     public int $filterMonth = 0;

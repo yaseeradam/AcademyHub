@@ -27,6 +27,11 @@
 
         <form method="POST" action="{{ route('schools.register.store') }}" class="p-6 sm:p-10 space-y-5">
             @csrf
+            <input type="hidden" name="form_rendered_at" value="{{ time() }}" />
+            <div class="hidden" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;pointer-events:none;">
+                <label for="website_url">School Website</label>
+                <input type="text" name="website_url" id="website_url" tabindex="-1" autocomplete="off" value="" />
+            </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                 <div class="sm:col-span-2">

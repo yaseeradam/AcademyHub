@@ -47,7 +47,8 @@ class ProcurementRecord extends Model
     protected static function booted(): void
     {
         static::saving(function (self $record) {
-            if ($record->quantity !== null && $record->unit_price !== null && (float) $record->quantity > 0 && (float) $record->unit_price > 0) {
+            $hasManualTotal = $record->total_amount !== null && (float) $record->total_amount > 0;
+            if (! $hasManualTotal && $record->quantity !== null && $record->unit_price !== null && (float) $record->quantity > 0 && (float) $record->unit_price > 0) {
                 $record->total_amount = round((float) $record->quantity * (float) $record->unit_price, 2);
             }
         });

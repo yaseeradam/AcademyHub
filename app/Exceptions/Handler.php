@@ -32,7 +32,7 @@ class Handler extends ExceptionHandler
                 'session_id' => $request->hasSession() ? $request->session()->getId() : 'NO_SESSION',
             ]);
 
-            if ($request->expectsJson()) {
+            if ($request->expectsJson() || $request->hasHeader('X-Livewire') || $request->is('livewire/*')) {
                 return response()->json(['message' => 'Session expired. Please refresh and try again.'], 419);
             }
 

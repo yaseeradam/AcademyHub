@@ -210,7 +210,7 @@
 
             {{-- Input bar --}}
             <div class="border-t border-slate-100 bg-white px-4 py-3 flex-shrink-0">
-                @if($attachment)
+                @if(is_object($attachment) && method_exists($attachment, 'getClientOriginalName'))
                     <div class="mb-2 flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-200">
                         <div class="truncate font-semibold">📎 {{ $attachment->getClientOriginalName() }}</div>
                         <button type="button" wire:click="$set('attachment', null)" class="font-bold text-red-500 hover:text-red-600" wire:loading.attr="disabled" wire:loading.class="opacity-50 cursor-wait">Remove</button>

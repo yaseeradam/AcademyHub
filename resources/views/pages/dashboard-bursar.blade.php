@@ -199,12 +199,20 @@
                 <div class="text-xs text-slate-500">Signed in as {{ $user?->name ?? 'Bursar' }}</div>
             </div>
 
+            @php
+                $bSym   = config('academyhub.currency_symbol', '₦');
+                $bDay   = $bSym . number_format($feesCollectedToday, 2);
+                $bWeek  = $bSym . number_format($feesCollectedThisWeek, 2);
+                $bMonth = $bSym . number_format($feesCollectedThisMonth, 2);
+                $bOut   = $bSym . number_format($outstandingPaymentsEstimate, 2);
+                $bSize  = static fn (string $s): string => strlen($s) > 15 ? 'text-sm sm:text-base' : (strlen($s) > 12 ? 'text-base sm:text-lg' : 'text-lg sm:text-xl');
+            @endphp
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <div class="rounded-xl bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white border border-emerald-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0 flex-1">
                             <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Today's Collection</div>
-                            <div class="mt-1 text-lg sm:text-xl font-extrabold tracking-tight text-emerald-950 tabular-nums whitespace-nowrap">{{ config('academyhub.currency_symbol') }}{{ number_format($feesCollectedToday, 2) }}</div>
+                            <div title="{{ $bDay }}" class="mt-1 {{ $bSize($bDay) }} font-extrabold tracking-tight text-emerald-950 tabular-nums truncate">{{ $bDay }}</div>
                             <div class="mt-1 text-[11px] text-emerald-800/75 font-medium">{{ $totalTransactionsToday }} transaction(s)</div>
                         </div>
                         <div class="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs shrink-0">
@@ -220,7 +228,7 @@
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0 flex-1">
                             <div class="text-[11px] font-bold uppercase tracking-wider text-blue-700">This Week</div>
-                            <div class="mt-1 text-lg sm:text-xl font-extrabold tracking-tight text-blue-950 tabular-nums whitespace-nowrap">{{ config('academyhub.currency_symbol') }}{{ number_format($feesCollectedThisWeek, 2) }}</div>
+                            <div title="{{ $bWeek }}" class="mt-1 {{ $bSize($bWeek) }} font-extrabold tracking-tight text-blue-950 tabular-nums truncate">{{ $bWeek }}</div>
                             <div class="mt-1 text-[11px] text-blue-800/75 font-medium">Weekly collection</div>
                         </div>
                         <div class="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-xs shrink-0">
@@ -238,7 +246,7 @@
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0 flex-1">
                             <div class="text-[11px] font-bold uppercase tracking-wider text-violet-700">This Month</div>
-                            <div class="mt-1 text-lg sm:text-xl font-extrabold tracking-tight text-violet-950 tabular-nums whitespace-nowrap">{{ config('academyhub.currency_symbol') }}{{ number_format($feesCollectedThisMonth, 2) }}</div>
+                            <div title="{{ $bMonth }}" class="mt-1 {{ $bSize($bMonth) }} font-extrabold tracking-tight text-violet-950 tabular-nums truncate">{{ $bMonth }}</div>
                             <div class="mt-1 text-[11px] text-violet-800/75 font-medium">Monthly total</div>
                         </div>
                         <div class="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-violet-500 to-purple-600 text-white shadow-xs shrink-0">
@@ -254,7 +262,7 @@
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0 flex-1">
                             <div class="text-[11px] font-bold uppercase tracking-wider text-rose-700">Outstanding</div>
-                            <div class="mt-1 text-lg sm:text-xl font-extrabold tracking-tight text-rose-950 tabular-nums whitespace-nowrap">{{ config('academyhub.currency_symbol') }}{{ number_format($outstandingPaymentsEstimate, 2) }}</div>
+                            <div title="{{ $bOut }}" class="mt-1 {{ $bSize($bOut) }} font-extrabold tracking-tight text-rose-950 tabular-nums truncate">{{ $bOut }}</div>
                             <div class="mt-1 text-[11px] text-rose-800/75 font-medium">{{ $overdueInvoices }} owing student(s)</div>
                         </div>
                         <div class="grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-xs shrink-0">

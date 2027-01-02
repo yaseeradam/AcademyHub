@@ -277,6 +277,48 @@ class TenantSettings
         return self::get($key, $default);
     }
 
+    /**
+     * Execute a read-modify-write callback against a settings JSON file under an exclusive flock.
+     */
+    public static function mutateFile(string $path, callable $mutator): array
+    {
+        $dir = dirname($path);
+        File::ensureDirectoryExists($dir);
+        if (function_exists('chmod')) {
+            @chmod($dir, 0775);
+        }
+
+        $lockPath = $dir . '/.settings.lock';
+        $lockHandle = @fopen($lockPath, 'c+');
+        if ($lockHandle) {
+            @flock($lockHandle, LOCK_EX);
+        }
+
+        try {
+            $existing = [];
+            if (File::exists($path)) {
+                $decoded = json_decode(File::get($path), true);
+                if (is_array($decoded)) {
+                    $existing = $decoded;
+                }
+            }
+
+            $updated = $mutator($existing);
+            if (! is_array($updated)) {
+                $updated = $existing;
+            }
+
+            self::persist($path, $updated);
+
+            return $updated;
+        } finally {
+            if ($lockHandle) {
+                @flock($lockHandle, LOCK_UN);
+                @fclose($lockHandle);
+            }
+        }
+    }
+
     public static function updateForTenant(array $updates, ?int $tenantId = null): void
     {
         $tenantId = $tenantId ?? self::tenantId();
@@ -284,16 +326,7 @@ class TenantSettings
             ? storage_path('app/academyhub/tenants/' . $tenantId . '/settings.json')
             : storage_path('app/academyhub/settings.json');
 
-        $existing = [];
-        if (File::exists($path)) {
-            $decoded = json_decode(File::get($path), true);
-            if (is_array($decoded)) {
-                $existing = $decoded;
-            }
-        }
-
-        $merged = array_merge($existing, $updates);
-        self::persist($path, $merged);
+        self::mutateFile($path, fn (array $existing) => array_merge($existing, $updates));
 
         $tenant = $tenantId ? \App\Models\Tenant::find($tenantId) : null;
         self::clearCache($tenant);

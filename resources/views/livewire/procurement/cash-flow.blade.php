@@ -14,7 +14,7 @@
     ══════════════════════════════════════════════════════════════ --}}
     <x-page-header 
         title="Cash Flow & Institutional Treasury" 
-        subtitle="Real-time reconciled ledger integrating tuition revenue collections, procurement disbursements, and liquidity reserves" 
+        subtitle="Real-time reconciled ledger integrating tuition collections, procurement spend, staff payroll disbursements, and liquidity reserves" 
         accent="billing">
         <x-slot name="actions">
             <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
@@ -108,14 +108,20 @@
     {{-- ══════════════════════════════════════════════════════════════
          3. COMPACT EXECUTIVE FINANCIAL KPI STRIP (4 TILES)
     ══════════════════════════════════════════════════════════════ --}}
+    @php
+        $cfInStr  = $currency . number_format($metrics['totalInflow'], 2);
+        $cfOutStr = $currency . number_format($metrics['totalOutflow'], 2);
+        $cfNetStr = ($isSurplus ? '+' : '-') . $currency . number_format(abs($metrics['netPosition']), 2);
+        $cfSize   = static fn (string $s): string => strlen($s) > 15 ? 'text-sm sm:text-base' : (strlen($s) > 12 ? 'text-base sm:text-lg' : 'text-lg sm:text-xl');
+    @endphp
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         {{-- Card 1: Revenue Inflows --}}
         <div class="rounded-xl bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white border border-emerald-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
             <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Total Inflows</span>
-                    <div class="text-lg sm:text-xl font-extrabold text-emerald-950 mt-1 tabular-nums tracking-tight whitespace-nowrap">
-                        {{ $currency }}{{ number_format($metrics['totalInflow'], 2) }}
+                    <div title="{{ $cfInStr }}" class="{{ $cfSize($cfInStr) }} font-extrabold text-emerald-950 mt-1 tabular-nums tracking-tight truncate">
+                        {{ $cfInStr }}
                     </div>
                 </div>
                 <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs flex items-center justify-center shrink-0">
@@ -131,10 +137,10 @@
         {{-- Card 2: Operating Outflows --}}
         <div class="rounded-xl bg-gradient-to-br from-rose-50 via-pink-50/50 to-white border border-rose-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
             <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <span class="text-[11px] font-bold uppercase tracking-wider text-rose-700">Total Outflows</span>
-                    <div class="text-lg sm:text-xl font-extrabold text-rose-950 mt-1 tabular-nums tracking-tight whitespace-nowrap">
-                        {{ $currency }}{{ number_format($metrics['totalOutflow'], 2) }}
+                    <div title="{{ $cfOutStr }}" class="{{ $cfSize($cfOutStr) }} font-extrabold text-rose-950 mt-1 tabular-nums tracking-tight truncate">
+                        {{ $cfOutStr }}
                     </div>
                 </div>
                 <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-xs flex items-center justify-center shrink-0">
@@ -142,7 +148,7 @@
                 </div>
             </div>
             <div class="mt-2.5 pt-2 border-t border-rose-200/60 flex items-center justify-between text-[11px] text-rose-800/80 font-medium">
-                <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800">Expenses</span>
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-rose-100 text-rose-800">Spend &amp; Payroll</span>
                 <span>{{ number_format($metrics['outflowCount']) }} logged</span>
             </div>
         </div>
@@ -150,10 +156,10 @@
         {{-- Card 3: Net Cash Flow Position --}}
         <div class="rounded-xl bg-gradient-to-br from-indigo-50 via-violet-50/50 to-white border border-indigo-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
             <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Net Liquidity</span>
-                    <div class="text-lg sm:text-xl font-extrabold {{ $isSurplus ? 'text-indigo-950' : 'text-rose-800' }} mt-1 tabular-nums tracking-tight whitespace-nowrap">
-                        {{ $isSurplus ? '+' : '-' }}{{ $currency }}{{ number_format(abs($metrics['netPosition']), 2) }}
+                    <div title="{{ $cfNetStr }}" class="{{ $cfSize($cfNetStr) }} font-extrabold {{ $isSurplus ? 'text-indigo-950' : 'text-rose-800' }} mt-1 tabular-nums tracking-tight truncate">
+                        {{ $cfNetStr }}
                     </div>
                 </div>
                 <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-xs flex items-center justify-center shrink-0">

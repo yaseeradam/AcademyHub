@@ -5,8 +5,10 @@ namespace App\Livewire\Procurement;
 use App\Models\AcademicSession;
 use App\Models\AcademicTerm;
 use App\Models\ProcurementRecord;
+use App\Models\SalaryPayment;
 use App\Models\Transaction;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Schema;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -174,8 +176,29 @@ class CashFlow extends Component
         $totalTxOutflow = (float) $txExpenseQuery->sum('amount_paid');
         $txOutflowCount = $txExpenseQuery->count();
 
-        $totalOutflow += $totalTxOutflow;
-        $outflowCount += $txOutflowCount;
+        // Also include Disbursed Staff Salaries (Payroll Outflows)
+        $totalSalaryOutflow = 0.0;
+        $salaryOutflowCount = 0;
+        if (Schema::hasTable('salary_payments')) {
+            $salaryQuery = SalaryPayment::withoutGlobalScopes()
+                ->where('tenant_id', $tenantId)
+                ->where('is_void', false)
+                ->where('amount_paid', '>', 0);
+
+            if ($this->startDate) {
+                $salaryQuery->whereRaw('DATE(COALESCE(payment_date, created_at)) >= ?', [$this->startDate]);
+            }
+            if ($this->endDate) {
+                $salaryQuery->whereRaw('DATE(COALESCE(payment_date, created_at)) <= ?', [$this->endDate]);
+            }
+
+            $totalSalaryOutflow = (float) $salaryQuery->sum('amount_paid');
+            $salaryOutflowCount = $salaryQuery->count();
+        }
+
+        $procurementOutflow = $totalOutflow;
+        $totalOutflow += $totalTxOutflow + $totalSalaryOutflow;
+        $outflowCount += $txOutflowCount + $salaryOutflowCount;
 
         // Outflows by category
         $outflowsByCategory = (clone $outflowQuery)
@@ -193,6 +216,9 @@ class CashFlow extends Component
 
         foreach ($txOutflowsByCat as $cat => $amt) {
             $outflowsByCategory[$cat] = ($outflowsByCategory[$cat] ?? 0.0) + (float) $amt;
+        }
+        if ($totalSalaryOutflow > 0.0) {
+            $outflowsByCategory['Staff Salaries & Payroll'] = ($outflowsByCategory['Staff Salaries & Payroll'] ?? 0.0) + $totalSalaryOutflow;
         }
         arsort($outflowsByCategory);
 
@@ -229,6 +255,9 @@ class CashFlow extends Component
             'inflowsByCategory'  => $inflowsByCategory,
             'totalOutflow'       => $totalOutflow,
             'outflowCount'       => $outflowCount,
+            'procurementOutflow' => $procurementOutflow,
+            'salaryOutflow'      => $totalSalaryOutflow,
+            'expenseTxOutflow'   => $totalTxOutflow,
             'outflowsByCategory' => $outflowsByCategory,
             'netPosition'        => $netPosition,
             'operatingRatio'     => $operatingRatio,
@@ -361,6 +390,47 @@ class CashFlow extends Component
                     'status'         => 'Recorded',
                 ]);
             }
+
+            if (Schema::hasTable('salary_payments')) {
+                $salQ = SalaryPayment::withoutGlobalScopes()
+                    ->with(['staff:id,name,role'])
+                    ->where('tenant_id', $tenantId)
+                    ->where('is_void', false)
+                    ->where('amount_paid', '>', 0);
+
+                if ($this->startDate) {
+                    $salQ->whereRaw('DATE(COALESCE(payment_date, created_at)) >= ?', [$this->startDate]);
+                }
+                if ($this->endDate) {
+                    $salQ->whereRaw('DATE(COALESCE(payment_date, created_at)) <= ?', [$this->endDate]);
+                }
+                if (!empty(trim((string) $this->ledgerSearch))) {
+                    $raw = trim((string) $this->ledgerSearch);
+                    $s = '%' . $raw . '%';
+                    $salQ->where(function ($q) use ($s) {
+                        $q->where('payslip_number', 'like', $s)
+                            ->orWhere('reference', 'like', $s)
+                            ->orWhere('pay_month', 'like', $s)
+                            ->orWhere('payment_method', 'like', $s)
+                            ->orWhereHas('staff', fn ($uq) => $uq->where('name', 'like', $s));
+                    });
+                }
+
+                foreach ($salQ->orderByDesc('payment_date')->orderByDesc('id')->limit(60)->get() as $sal) {
+                    $staffLabel = $sal->staff?->name ?? 'Staff Member';
+                    $entries->push([
+                        'id'             => 'salary-' . $sal->id,
+                        'type'           => 'outflow',
+                        'date'           => $sal->payment_date ?? $sal->created_at,
+                        'title'          => $staffLabel . ' • Salary (' . $sal->pay_month_label . ')',
+                        'subtitle'       => $sal->payslip_number ? ('Payslip #' . $sal->payslip_number) : 'Payroll Disbursement',
+                        'category'       => 'Staff Salaries & Payroll',
+                        'amount'         => (float) $sal->amount_paid,
+                        'payment_method' => $sal->payment_method ?: 'Bank Transfer',
+                        'status'         => $sal->status === 'paid' ? 'Paid' : 'Part Paid',
+                    ]);
+                }
+            }
         }
 
         // Sort descending by date
@@ -385,7 +455,10 @@ class CashFlow extends Component
             fputcsv($out, ['=== EXECUTIVE SUMMARY ===']);
             fputcsv($out, ['Metric', 'Amount (NGN)']);
             fputcsv($out, ['Total Revenue Inflow (Fee Collections)', number_format($metrics['totalInflow'], 2, '.', '')]);
-            fputcsv($out, ['Total Operating Outflow (Procurement Expenses)', number_format($metrics['totalOutflow'], 2, '.', '')]);
+            fputcsv($out, ['Total Operating Outflow (Procurement, Salaries & Expenses)', number_format($metrics['totalOutflow'], 2, '.', '')]);
+            fputcsv($out, ['  - Procurement & Asset Spend', number_format($metrics['procurementOutflow'] ?? 0, 2, '.', '')]);
+            fputcsv($out, ['  - Staff Salaries & Payroll', number_format($metrics['salaryOutflow'] ?? 0, 2, '.', '')]);
+            fputcsv($out, ['  - Bursary Expense Vouchers', number_format($metrics['expenseTxOutflow'] ?? 0, 2, '.', '')]);
             fputcsv($out, ['Net School Position (Surplus / Deficit)', number_format($metrics['netPosition'], 2, '.', '')]);
             fputcsv($out, ['Operating Expense Ratio', $metrics['operatingRatio'] . '%']);
             fputcsv($out, ['Net Margin', $metrics['profitMargin'] . '%']);

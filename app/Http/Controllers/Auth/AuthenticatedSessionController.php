@@ -263,15 +263,17 @@ class AuthenticatedSessionController extends Controller
                 ]);
             }
 
-            // Verify class target eligibility
+            // Verify class target eligibility (null or empty list means all classes are allowed)
             $pivot = $tenant->activeMarketplaceComponents()->where('slug', 'student-dashboard')->first();
             if ($pivot && $pivot->pivot) {
                 $allowedClassIds = $pivot->pivot->allowed_class_ids;
                 if (is_string($allowedClassIds)) {
                     $allowedClassIds = json_decode($allowedClassIds, true) ?: [];
                 }
-                $allowedClassIds = is_array($allowedClassIds) ? $allowedClassIds : [];
-                if (!in_array($student->class_id, $allowedClassIds)) {
+                $allowedClassIds = is_array($allowedClassIds)
+                    ? array_values(array_filter(array_map('intval', $allowedClassIds)))
+                    : [];
+                if (!empty($allowedClassIds) && !in_array((int) $student->class_id, $allowedClassIds, true)) {
                     throw ValidationException::withMessages([
                         'admission_number' => 'Your class is not authorized to access the Student Dashboard.',
                     ]);

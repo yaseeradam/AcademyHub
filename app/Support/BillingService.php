@@ -214,16 +214,24 @@ class BillingService
             ];
         }
 
+        if ($availableCredit > 0.0 && $pastArrears > 0.0) {
+            $arrearsCleared = min($pastArrears, $availableCredit);
+            $pastArrears = max(0.0, round($pastArrears - $arrearsCleared, 2));
+        }
+
         $currentTermDue = $termsBreakdown[$upToTerm]['due'] ?? 0.0;
         $currentTermPaid = $termsBreakdown[$upToTerm]['paid'] ?? 0.0;
         $currentTermBalance = $termsBreakdown[$upToTerm]['balance'] ?? 0.0;
 
         // Net total balance considering all payments and dues
-        $totalBalance = max(0.0, $totalDue - $totalPaid);
-        $expectedForTerm = $currentTermDue + $pastArrears;
-        $percentPaid = $expectedForTerm > 0.0
-            ? round(min(100.0, max(0.0, ($currentTermPaid / $expectedForTerm) * 100.0)), 1)
-            : (($totalDue > 0.0 && $totalBalance <= 0.0) ? 100.0 : 0.0);
+        $totalBalance = max(0.0, round($totalDue - $totalPaid, 2));
+        $expectedForTerm = round($currentTermDue + $pastArrears, 2);
+        $clearedForTerm = max(0.0, round($expectedForTerm - $totalBalance, 2));
+        $percentPaid = ($totalDue > 0.0 && $totalBalance <= 0.01)
+            ? 100.0
+            : ($expectedForTerm > 0.0
+                ? round(min(100.0, max(0.0, ($clearedForTerm / $expectedForTerm) * 100.0)), 1)
+                : 0.0);
 
         return [
             'student_id'            => $student->id,
@@ -388,11 +396,19 @@ class BillingService
                 }
             }
 
-            $totalBalance = max(0.0, $totalDue - $totalPaid);
-            $expectedForTerm = $currentDue + $pastArrears;
-            $percentPaid = $expectedForTerm > 0.0
-                ? round(min(100.0, max(0.0, ($currentPaid / $expectedForTerm) * 100.0)), 1)
-                : (($totalDue > 0.0 && $totalBalance <= 0.0) ? 100.0 : 0.0);
+            if ($availableCredit > 0.0 && $pastArrears > 0.0) {
+                $arrearsCleared = min($pastArrears, $availableCredit);
+                $pastArrears = max(0.0, round($pastArrears - $arrearsCleared, 2));
+            }
+
+            $totalBalance = max(0.0, round($totalDue - $totalPaid, 2));
+            $expectedForTerm = round($currentDue + $pastArrears, 2);
+            $clearedForTerm = max(0.0, round($expectedForTerm - $totalBalance, 2));
+            $percentPaid = ($totalDue > 0.0 && $totalBalance <= 0.01)
+                ? 100.0
+                : ($expectedForTerm > 0.0
+                    ? round(min(100.0, max(0.0, ($clearedForTerm / $expectedForTerm) * 100.0)), 1)
+                    : 0.0);
 
             $ledgers[$student->id] = [
                 'current_term_due'     => $currentDue,
@@ -561,10 +577,16 @@ class BillingService
                     }
                 }
 
-                $totalBalance = max(0.0, $totalDue - $totalPaid);
-                $expectedForTerm = $currentDue + $pastArrears;
+                if ($availableCredit > 0.0 && $pastArrears > 0.0) {
+                    $arrearsCleared = min($pastArrears, $availableCredit);
+                    $pastArrears = max(0.0, round($pastArrears - $arrearsCleared, 2));
+                }
+
+                $totalBalance = max(0.0, round($totalDue - $totalPaid, 2));
+                $expectedForTerm = round($currentDue + $pastArrears, 2);
+                $clearedForTerm = max(0.0, round($expectedForTerm - $totalBalance, 2));
                 $percentPaid = $expectedForTerm > 0.0
-                    ? round(min(100.0, max(0.0, ($currentPaid / $expectedForTerm) * 100.0)), 1)
+                    ? round(min(100.0, max(0.0, ($clearedForTerm / $expectedForTerm) * 100.0)), 1)
                     : 0.0;
 
                 return [

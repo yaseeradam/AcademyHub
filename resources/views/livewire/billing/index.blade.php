@@ -65,6 +65,13 @@
 
     {{-- Compact Financial Overview Strip --}}
     @if ($user?->role === 'admin' || $user?->role === 'bursar' || $user?->role === 'proprietor')
+        @php
+            $curSym = config('academyhub.currency_symbol', '₦');
+            $fmtInc = $curSym . number_format((float) $this->totalIncome, 2);
+            $fmtExp = $curSym . number_format((float) $this->totalExpenses, 2);
+            $fmtNet = $curSym . number_format((float) $this->netBalance, 2);
+            $moneySize = static fn (string $s): string => strlen($s) > 15 ? 'text-sm sm:text-base' : (strlen($s) > 12 ? 'text-base sm:text-lg' : 'text-lg sm:text-xl');
+        @endphp
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
             {{-- Total Income --}}
             <div class="rounded-xl bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white border border-emerald-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex items-center justify-between gap-3">
@@ -73,8 +80,8 @@
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                         <p class="text-[11px] font-bold text-emerald-700 uppercase tracking-wider truncate">Total Income</p>
                     </div>
-                    <h3 class="mt-1 text-lg sm:text-xl font-extrabold text-emerald-950 tabular-nums tracking-tight whitespace-nowrap">
-                        {{ config('academyhub.currency_symbol', '₦') }}{{ number_format($this->totalIncome, 2) }}
+                    <h3 title="{{ $fmtInc }}" class="mt-1 {{ $moneySize($fmtInc) }} font-extrabold text-emerald-950 tabular-nums tracking-tight truncate">
+                        {{ $fmtInc }}
                     </h3>
                     <p class="mt-0.5 text-[11px] font-medium text-emerald-800/75">All-time verified fees</p>
                 </div>
@@ -88,12 +95,12 @@
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5">
                         <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
-                        <p class="text-[11px] font-bold text-rose-700 uppercase tracking-wider truncate">Total Expenses</p>
+                        <p class="text-[11px] font-bold text-rose-700 uppercase tracking-wider truncate">Bursary Expenses</p>
                     </div>
-                    <h3 class="mt-1 text-lg sm:text-xl font-extrabold text-rose-950 tabular-nums tracking-tight whitespace-nowrap">
-                        {{ config('academyhub.currency_symbol', '₦') }}{{ number_format($this->totalExpenses, 2) }}
+                    <h3 title="{{ $fmtExp }}" class="mt-1 {{ $moneySize($fmtExp) }} font-extrabold text-rose-950 tabular-nums tracking-tight truncate">
+                        {{ $fmtExp }}
                     </h3>
-                    <p class="mt-0.5 text-[11px] font-medium text-rose-800/75">All-time operational spend</p>
+                    <p class="mt-0.5 text-[11px] font-medium text-rose-800/75">Direct expense vouchers</p>
                 </div>
                 <div class="h-9 w-9 rounded-lg bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-xs flex items-center justify-center shrink-0">
                     <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M20 12H4"></path></svg>
@@ -105,13 +112,13 @@
                 <div class="min-w-0 flex-1">
                     <div class="flex items-center gap-1.5">
                         <span class="w-1.5 h-1.5 rounded-full {{ $this->netBalance >= 0 ? 'bg-indigo-500' : 'bg-rose-500' }}"></span>
-                        <p class="text-[11px] font-bold {{ $this->netBalance >= 0 ? 'text-indigo-700' : 'text-rose-700' }} uppercase tracking-wider truncate">Net Balance</p>
+                        <p class="text-[11px] font-bold {{ $this->netBalance >= 0 ? 'text-indigo-700' : 'text-rose-700' }} uppercase tracking-wider truncate">Net Fee Ledger</p>
                     </div>
-                    <h3 class="mt-1 text-lg sm:text-xl font-extrabold tabular-nums tracking-tight whitespace-nowrap {{ $this->netBalance >= 0 ? 'text-indigo-950' : 'text-rose-950' }}">
-                        {{ config('academyhub.currency_symbol', '₦') }}{{ number_format($this->netBalance, 2) }}
+                    <h3 title="{{ $fmtNet }}" class="mt-1 {{ $moneySize($fmtNet) }} font-extrabold tabular-nums tracking-tight truncate {{ $this->netBalance >= 0 ? 'text-indigo-950' : 'text-rose-950' }}">
+                        {{ $fmtNet }}
                     </h3>
                     <p class="mt-0.5 text-[11px] font-medium {{ $this->netBalance >= 0 ? 'text-indigo-800/75' : 'text-rose-800/75' }}">
-                        {{ $this->netBalance >= 0 ? 'Liquid reserve' : 'Net deficit' }}
+                        {{ $this->netBalance >= 0 ? 'Fees less expense vouchers' : 'Net voucher deficit' }}
                     </p>
                 </div>
                 <div class="h-9 w-9 rounded-lg {{ $this->netBalance >= 0 ? 'bg-gradient-to-br from-indigo-500 to-violet-600' : 'bg-gradient-to-br from-rose-500 to-pink-600' }} text-white shadow-xs flex items-center justify-center shrink-0">
@@ -445,6 +452,18 @@
                                                          style="width: {{ min(100, max(0, $balanceInfo['balance'] <= 0 ? 100 : $curPct)) }}%"></div>
                                                 </div>
                                             </div>
+                                        @else
+                                            <div class="mt-3 rounded-xl bg-amber-50 border border-amber-300 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                                <span class="font-semibold text-amber-900">
+                                                    ⚠️ No <strong>{{ $category ?: 'Tuition' }}</strong> fee structure is set yet for <strong>{{ $student->schoolClass?->name ?? 'this class' }}</strong> — % Paid &amp; debtor tracking require a class fee.
+                                                </span>
+                                                @if ($canFees && $student->class_id)
+                                                    <button type="button" wire:click="jumpToSetClassFee({{ $student->class_id }})"
+                                                            class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-[11px] shrink-0 cursor-pointer">
+                                                        Set Class Fee &rarr;
+                                                    </button>
+                                                @endif
+                                            </div>
                                         @endif
                                     @endif
 
@@ -537,8 +556,18 @@
                                 </div>
 
                                 <div>
-                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Academic Session</label>
-                                    <input wire:model.live="session" type="text" placeholder="2026/2027" class="w-full text-sm rounded-xl border-slate-300 bg-white text-slate-900 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 font-mono" />
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1.5">Academic Session *</label>
+                                    <div class="relative">
+                                        <select wire:model.live="session" class="w-full appearance-none text-sm rounded-xl border border-slate-300 bg-white text-slate-900 px-3 py-2.5 pr-9 shadow-sm focus:border-emerald-500 focus:ring-2 focus:ring-emerald-300 transition-all cursor-pointer font-mono">
+                                            @foreach ($this->availableSessions as $sessOpt)
+                                                <option value="{{ $sessOpt }}">{{ $sessOpt }}</option>
+                                            @endforeach
+                                        </select>
+                                        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-2.5">
+                                            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                                        </div>
+                                    </div>
+                                    @error('session') <p class="mt-1 text-xs text-rose-500 font-medium">{{ $message }}</p> @enderror
                                 </div>
                                 <div>
                                     <label class="block text-xs font-semibold text-slate-700 mb-1.5">Academic Term</label>
@@ -555,6 +584,11 @@
                                     </div>
                                 </div>
                             </div>
+                            @if (! $term)
+                                <div class="rounded-xl bg-blue-50/90 border border-blue-200 px-3 py-2 text-[11px] font-medium text-blue-900">
+                                    ℹ️ <strong>Full Year / General</strong> applies payment as rolling session credit starting from Term 1. Select a specific term (Term 1, 2, or 3) if this payment is strictly for one term.
+                                </div>
+                            @endif
 
                             <div>
                                 <label class="block text-xs font-semibold text-slate-700 mb-1.5">Transaction Date *</label>
@@ -1846,6 +1880,7 @@
     @elseif ($tab === 'fees' && $canFees)
         @php
             $missingClasses = $this->classesMissingFees;
+            $fallbackClasses = $this->classesUsingFallbackFees;
         @endphp
         @if ($missingClasses->isNotEmpty())
             <div class="rounded-2xl bg-gradient-to-r from-amber-50 via-orange-50/60 to-white border border-amber-300 p-4 shadow-2xs space-y-2">
@@ -1859,6 +1894,21 @@
                         <button type="button" wire:click="prefillMissingClassFee({{ $mc->id }})"
                                 class="px-2.5 py-1 rounded-lg text-xs font-bold border transition {{ (int)$feeClassId === (int)$mc->id ? 'bg-amber-600 text-white border-amber-700' : 'bg-white text-amber-900 border-amber-300 hover:bg-amber-100' }}">
                             + {{ $mc->name }}
+                        </button>
+                    @endforeach
+                </div>
+            </div>
+        @endif
+        @if ($fallbackClasses->isNotEmpty())
+            <div class="rounded-2xl bg-gradient-to-r from-blue-50 via-indigo-50/50 to-white border border-blue-200 p-3.5 shadow-2xs space-y-2">
+                <div class="text-xs font-bold text-blue-900">
+                    ℹ️ {{ $fallbackClasses->count() }} {{ \Illuminate\Support\Str::plural('class', $fallbackClasses->count()) }} do not have an explicit Term {{ $feeTerm ?: \App\Models\AcademicTerm::activeTermNumber() }} {{ $feeCategory ?: 'Tuition' }} row yet and are inheriting their earlier term rate (click to set a different Term {{ $feeTerm ?: \App\Models\AcademicTerm::activeTermNumber() }} rate):
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                    @foreach ($fallbackClasses as $fc)
+                        <button type="button" wire:click="prefillMissingClassFee({{ $fc->id }})"
+                                class="px-2.5 py-1 rounded-lg text-xs font-bold border transition {{ (int)$feeClassId === (int)$fc->id ? 'bg-blue-600 text-white border-blue-700' : 'bg-white text-blue-900 border-blue-200 hover:bg-blue-100' }}">
+                            {{ $fc->name }}
                         </button>
                     @endforeach
                 </div>

@@ -69,12 +69,18 @@
     </x-page-header>
 
     {{-- 2. Compact Soft-Tinted KPI Strip --}}
+    @php
+        $salExpStr  = $currency . number_format($kpis['expected'], 2);
+        $salPaidStr = $currency . number_format($kpis['paid'], 2);
+        $salPendStr = $currency . number_format($kpis['pending'], 2);
+        $salSize    = static fn (string $s): string => strlen($s) > 15 ? 'text-sm sm:text-base' : (strlen($s) > 12 ? 'text-base sm:text-lg' : 'text-lg sm:text-xl');
+    @endphp
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         <div class="rounded-xl bg-gradient-to-br from-indigo-50 via-violet-50/50 to-white border border-indigo-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
             <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Expected ({{ $monthLabel }})</span>
-                    <div class="mt-1 text-lg sm:text-xl font-extrabold text-indigo-950 tabular-nums whitespace-nowrap">{{ $currency }}{{ number_format($kpis['expected'], 2) }}</div>
+                    <div title="{{ $salExpStr }}" class="mt-1 {{ $salSize($salExpStr) }} font-extrabold text-indigo-950 tabular-nums truncate">{{ $salExpStr }}</div>
                 </div>
                 <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-xs flex items-center justify-center shrink-0">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
@@ -87,9 +93,9 @@
 
         <div class="rounded-xl bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white border border-emerald-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
             <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Paid This Month</span>
-                    <div class="mt-1 text-lg sm:text-xl font-extrabold text-emerald-950 tabular-nums whitespace-nowrap">{{ $currency }}{{ number_format($kpis['paid'], 2) }}</div>
+                    <div title="{{ $salPaidStr }}" class="mt-1 {{ $salSize($salPaidStr) }} font-extrabold text-emerald-950 tabular-nums truncate">{{ $salPaidStr }}</div>
                 </div>
                 <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs flex items-center justify-center shrink-0">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7"/></svg>
@@ -102,9 +108,9 @@
 
         <div class="rounded-xl bg-gradient-to-br from-rose-50 via-pink-50/50 to-white border border-rose-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
             <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <span class="text-[11px] font-bold uppercase tracking-wider text-rose-700">Pending Balance</span>
-                    <div class="mt-1 text-lg sm:text-xl font-extrabold text-rose-950 tabular-nums whitespace-nowrap">{{ $currency }}{{ number_format($kpis['pending'], 2) }}</div>
+                    <div title="{{ $salPendStr }}" class="mt-1 {{ $salSize($salPendStr) }} font-extrabold text-rose-950 tabular-nums truncate">{{ $salPendStr }}</div>
                 </div>
                 <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-xs flex items-center justify-center shrink-0">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -159,6 +165,7 @@
                             <option value="part_paid">Part Paid</option>
                             <option value="paid">Paid</option>
                             <option value="on_hold">On Hold</option>
+                            <option value="void">Voided</option>
                         </select>
                     </div>
                     <div class="min-w-[200px] flex-1">
@@ -249,16 +256,18 @@
                                         <div x-show="open" x-transition.opacity.duration.100ms @click.outside="open = false"
                                              :style="`position: fixed; top: ${top}px; left: ${left}px; width: 180px; z-index: 60;`"
                                              class="rounded-xl bg-white shadow-xl border border-slate-200 py-1.5 text-left">
-                                            @if ($row->status !== 'paid')
+                                            @if (! $row->is_void && $row->status !== 'paid')
                                                 <button type="button" @click="open = false; $wire.openEditPaymentModal({{ $row->id }}, true)"
                                                         class="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">
                                                     <span>✓ Record Payment</span>
                                                 </button>
                                             @endif
-                                            <button type="button" @click="open = false; $wire.openEditPaymentModal({{ $row->id }}, false)"
-                                                    class="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">
-                                                <span>Edit Breakdown</span>
-                                            </button>
+                                            @if (! $row->is_void)
+                                                <button type="button" @click="open = false; $wire.openEditPaymentModal({{ $row->id }}, false)"
+                                                        class="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">
+                                                    <span>Edit Breakdown</span>
+                                                </button>
+                                            @endif
                                             <a href="{{ route('salaries.payslip', $row) }}" target="_blank" @click="open = false"
                                                class="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                                                 <span>Print / PDF Payslip</span>
@@ -267,20 +276,40 @@
                                                     class="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                                                 <span>Teacher History</span>
                                             </button>
-                                            <button type="button" @click="open = false; $wire.confirmDeletePayment({{ $row->id }})"
-                                                    class="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 border-t border-slate-100 mt-1 pt-2">
-                                                <span>Delete Entry</span>
-                                            </button>
+                                            @if (! $row->is_void && (float) $row->amount_paid > 0)
+                                                <button type="button" @click="open = false; $wire.startVoidPayment({{ $row->id }})"
+                                                        class="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-50 border-t border-slate-100 mt-1 pt-2">
+                                                    <span>Void Payment</span>
+                                                </button>
+                                            @elseif ((float) $row->amount_paid <= 0)
+                                                <button type="button" @click="open = false; $wire.confirmDeletePayment({{ $row->id }})"
+                                                        class="w-full flex items-center gap-2 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-50 border-t border-slate-100 mt-1 pt-2">
+                                                    <span>Delete Draft</span>
+                                                </button>
+                                            @endif
                                         </div>
                                     </template>
                                 </div>
                             </td>
                         </tr>
+                        @if ($voidingPaymentId === $row->id)
+                            <tr class="bg-amber-50 border-y border-amber-200">
+                                <td colspan="7" class="px-4 py-3">
+                                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                                        <span class="font-bold text-amber-900">Void <strong>{{ $row->payslip_number }}</strong> ({{ $row->staff?->name }})?</span>
+                                        <input type="text" wire:model.live="voidPaymentReason" placeholder="Reason for voiding (required, e.g. Wrong bank transfer amount)" class="input-compact flex-1 min-w-[220px] bg-white border-amber-300 text-xs" />
+                                        <button type="button" wire:click="cancelVoidPayment" class="btn-outline btn-sm">Cancel</button>
+                                        <button type="button" wire:click="confirmVoidPayment({{ $row->id }})" class="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-bold hover:bg-amber-700">Confirm Void</button>
+                                    </div>
+                                    @error('voidPaymentReason') <p class="mt-1 text-xs font-bold text-rose-600">{{ $message }}</p> @enderror
+                                </td>
+                            </tr>
+                        @endif
                         @if ($deletingPaymentId === $row->id)
                             <tr class="bg-rose-50 border-y border-rose-200">
                                 <td colspan="7" class="px-4 py-3">
                                     <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                        <span class="font-semibold text-rose-800">Delete salary record <strong>{{ $row->payslip_number }}</strong> for <strong>{{ $row->staff?->name }}</strong>?</span>
+                                        <span class="font-semibold text-rose-800">Delete unpaid draft entry <strong>{{ $row->payslip_number }}</strong> for <strong>{{ $row->staff?->name }}</strong>?</span>
                                         <div class="flex items-center gap-2">
                                             <button type="button" wire:click="cancelDeletePayment" class="btn-outline btn-sm">Cancel</button>
                                             <button type="button" wire:click="deletePayment({{ $row->id }})" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold hover:bg-rose-700">Confirm Delete</button>
@@ -462,6 +491,7 @@
                     <option value="part_paid">Part Paid</option>
                     <option value="draft">Pending</option>
                     <option value="on_hold">On Hold</option>
+                    <option value="void">Voided</option>
                 </select>
                 <select wire:model.live="historyMethod" class="select text-xs sm:text-sm">
                     <option value="all">All Payment Methods</option>

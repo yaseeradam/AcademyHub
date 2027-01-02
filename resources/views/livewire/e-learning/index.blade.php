@@ -356,7 +356,7 @@
                                    @dragover="isDragging = true" @dragleave="isDragging = false" @drop="isDragging = false"
                                    class="absolute inset-0 opacity-0 cursor-pointer z-10"/>
 
-                            @if($file)
+                            @if(is_object($file) && method_exists($file, 'getClientOriginalName'))
                                 <div class="flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 mb-3 shadow-inner relative z-20">
                                     <svg class="h-8 w-8 animate-bounce" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>

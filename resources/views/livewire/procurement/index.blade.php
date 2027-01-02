@@ -40,12 +40,17 @@
     </x-page-header>
 
     {{-- 2. Compact KPI Summary Strip --}}
+    @php
+        $prAllStr = $currency . number_format((float) $totalSpendAllTime, 2);
+        $prMonStr = $currency . number_format((float) $thisMonthSpend, 2);
+        $prSize   = static fn (string $s): string => strlen($s) > 15 ? 'text-sm sm:text-base' : (strlen($s) > 12 ? 'text-base sm:text-lg' : 'text-lg sm:text-xl');
+    @endphp
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         <div class="rounded-xl bg-gradient-to-br from-slate-100/90 via-indigo-50/40 to-white border border-slate-300/80 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
             <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <span class="text-[11px] font-bold uppercase tracking-wider text-slate-700">Total Spend</span>
-                    <div class="text-lg sm:text-xl font-extrabold text-slate-900 mt-1 tabular-nums tracking-tight whitespace-nowrap">{{ $currency }}{{ number_format($totalSpendAllTime, 2) }}</div>
+                    <div title="{{ $prAllStr }}" class="{{ $prSize($prAllStr) }} font-extrabold text-slate-900 mt-1 tabular-nums tracking-tight truncate">{{ $prAllStr }}</div>
                 </div>
                 <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-slate-700 to-slate-900 text-white shadow-xs flex items-center justify-center shrink-0">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>
@@ -58,9 +63,9 @@
 
         <div class="rounded-xl bg-gradient-to-br from-indigo-50 via-violet-50/50 to-white border border-indigo-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
             <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
+                <div class="min-w-0 flex-1">
                     <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">{{ $monthCardTitle }}</span>
-                    <div class="text-lg sm:text-xl font-extrabold text-indigo-950 mt-1 tabular-nums tracking-tight whitespace-nowrap">{{ $currency }}{{ number_format($thisMonthSpend, 2) }}</div>
+                    <div title="{{ $prMonStr }}" class="{{ $prSize($prMonStr) }} font-extrabold text-indigo-950 mt-1 tabular-nums tracking-tight truncate">{{ $prMonStr }}</div>
                 </div>
                 <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-xs flex items-center justify-center shrink-0">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>

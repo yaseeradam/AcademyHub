@@ -19,6 +19,7 @@ class SchoolRegistrationController extends Controller
         'www', 'admin', 'api', 'mail', 'smtp', 'app', 'cbt',
         'superadmin', 'portal', 'ftp', 'ns1', 'ns2', 'academyhub',
         'dashboard', 'login', 'register', 'billing', 'support',
+        'demo', 'test', 'aiacademy', 'greenfield-demo',
     ];
 
     public function create()
@@ -34,6 +35,22 @@ class SchoolRegistrationController extends Controller
     {
         if (app()->bound('currentTenant') && app('currentTenant')) {
             return redirect()->route('login');
+        }
+
+        // Anti-bot honeypot: real browsers leave hidden 'website_url' blank
+        if (filled($request->input('website_url'))) {
+            return redirect()->route('login')
+                ->with('status', 'Registration received.');
+        }
+
+        // Anti-bot timing check: reject automated sub-2-second form submissions when timestamp is present in production
+        if (app()->environment('production') && $request->filled('form_rendered_at')) {
+            $renderedAt = (int) $request->input('form_rendered_at');
+            if ($renderedAt > 0 && (time() - $renderedAt) < 2) {
+                return back()->withInput()->withErrors([
+                    'school_name' => 'Please review your school details before submitting.',
+                ]);
+            }
         }
 
         $request->merge([
@@ -65,7 +82,7 @@ class SchoolRegistrationController extends Controller
             $tenant = Tenant::create([
                 'name'          => trim($data['school_name']),
                 'slug'          => $data['slug'],
-                'plan'          => 'trial',
+                'plan'          => 'free',
                 'status'        => 'active',
                 'contact_email' => strtolower(trim($data['admin_email'])),
                 'contact_phone' => trim($data['contact_phone']),

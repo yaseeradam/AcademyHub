@@ -42,6 +42,7 @@ class Index extends Component
     public ?string $session = null;
     public string $paymentMethod = 'Cash';
     public string $amountPaid = '';
+    public ?string $lastAutoFilledAmount = null;
     public string $reference = '';
     public string $payerName = '';
     public string $notes = '';
@@ -215,7 +216,9 @@ class Index extends Component
                 $this->studentSearch = $student->full_name . ' (' . ($student->admission_number ?? 'No Adm #') . ')';
                 $info = $this->selectedStudentBalance;
                 if ($info && $info['balance'] > 0) {
-                    $this->amountPaid = (string) $info['balance'];
+                    $auto = (string) round((float) $info['balance'], 2);
+                    $this->amountPaid = $auto;
+                    $this->lastAutoFilledAmount = $auto;
                 }
             }
         }
@@ -658,9 +661,11 @@ class Index extends Component
             ->whereRaw('LOWER(status) = ?', ['active'])
             ->orderBy('last_name');
 
-        // Filter by selected class if specified
+        // Filter by selected class if specified; cap unscoped fallback list for 1,000+ student scale
         if ($this->selectedClassId) {
             $query->where('class_id', $this->selectedClassId);
+        } else {
+            $query->limit(300);
         }
 
         return $query->get();
@@ -675,6 +680,8 @@ class Index extends Component
 
         if ($this->filterClassId) {
             $query->where('class_id', $this->filterClassId);
+        } else {
+            $query->limit(300);
         }
 
         return $query->get(['id', 'first_name', 'last_name', 'admission_number']);
@@ -994,6 +1001,24 @@ class Index extends Component
         return array_values(array_unique(array_merge($defaults, $dbCats)));
     }
 
+    private function normalizeCategoryName(string $raw, bool $matchFeeCategories = true): string
+    {
+        $clean = preg_replace('/\s+/', ' ', trim($raw)) ?? '';
+        if ($clean === '') {
+            return '';
+        }
+
+        if ($matchFeeCategories) {
+            foreach ($this->availableFeeCategories as $known) {
+                if (mb_strtolower($known) === mb_strtolower($clean)) {
+                    return $known;
+                }
+            }
+        }
+
+        return $clean;
+    }
+
     #[Computed]
     public function availableSessions(): array
     {
@@ -1158,11 +1183,12 @@ class Index extends Component
         }
 
         try {
+            $normalizedFeeCat = $this->normalizeCategoryName((string) $data['feeCategory'], true);
             if ($this->editingFeeId) {
                 $fee = FeeStructure::query()->findOrFail($this->editingFeeId);
                 $fee->update([
                     'class_id' => $targetClassIds[0],
-                    'category' => trim((string) $data['feeCategory']),
+                    'category' => $normalizedFeeCat,
                     'term' => $data['feeTerm'] ? (int) $data['feeTerm'] : null,
                     'session' => $data['feeSession'] ? trim((string) $data['feeSession']) : null,
                     'amount_due' => $data['feeAmountDue'],
@@ -1180,7 +1206,7 @@ class Index extends Component
                     $fee = FeeStructure::query()->updateOrCreate(
                         [
                             'class_id' => $cid,
-                            'category' => trim((string) $data['feeCategory']),
+                            'category' => $normalizedFeeCat,
                             'term' => $data['feeTerm'] ? (int) $data['feeTerm'] : null,
                             'session' => $data['feeSession'] ? trim((string) $data['feeSession']) : null,
                         ],
@@ -1279,7 +1305,7 @@ class Index extends Component
 
         $discount = StudentFeeDiscount::create([
             'student_id'     => (int) $data['discountStudentId'],
-            'category'       => trim((string) $data['discountCategory']),
+            'category'       => $this->normalizeCategoryName((string) $data['discountCategory'], true),
             'session'        => $data['discountSession'] ?: null,
             'term'           => $data['discountTerm'] ? (int) $data['discountTerm'] : null,
             'discount_type'  => $data['discountType'],
@@ -1345,7 +1371,9 @@ class Index extends Component
             // Auto prefill balance if available
             $info = $this->selectedStudentBalance;
             if ($info && $info['balance'] > 0) {
-                $this->amountPaid = (string) $info['balance'];
+                $auto = (string) round((float) $info['balance'], 2);
+                $this->amountPaid = $auto;
+                $this->lastAutoFilledAmount = $auto;
             }
         }
     }
@@ -1356,6 +1384,7 @@ class Index extends Component
         $this->selectedClassId = null;
         $this->studentSearch = '';
         $this->amountPaid = '';
+        $this->lastAutoFilledAmount = null;
     }
 
     public function quickCollect(int $studentId, ?float $amount = null, ?string $category = null): void
@@ -1383,6 +1412,11 @@ class Index extends Component
         abort_unless($user && $user->hasPermission('billing.transactions'), 403);
 
         try {
+            if ($this->type === 'Income') {
+                $this->category = $this->normalizeCategoryName($this->category, true);
+                $this->session = trim((string) ($this->session ?: $this->defaultSession()));
+            }
+
             $data = $this->validate([
                 'studentId' => [
                     Rule::requiredIf(fn() => $this->type === 'Income'),
@@ -1393,7 +1427,12 @@ class Index extends Component
                 'type' => ['required', Rule::in(['Income', 'Expense'])],
                 'category' => ['required', 'string', 'max:255'],
                 'term' => ['nullable', 'integer', 'between:1,3'],
-                'session' => ['nullable', 'string', 'max:9'],
+                'session' => [
+                    Rule::requiredIf(fn() => $this->type === 'Income'),
+                    'nullable',
+                    'string',
+                    'regex:/^\d{4}\/\d{4}$/',
+                ],
                 'paymentMethod' => ['nullable', Rule::in(['Cash', 'Transfer', 'POS'])],
                 'amountPaid' => ['required', 'numeric', 'min:0.01'],
                 'date' => ['required', 'date'],
@@ -1403,6 +1442,8 @@ class Index extends Component
             ], [
                 'studentId.required' => 'Please select a student for income transactions.',
                 'studentId.exists' => 'The selected student does not exist.',
+                'session.required' => 'Please select an academic session.',
+                'session.regex' => 'Academic session must be in YYYY/YYYY format (e.g. 2026/2027).',
                 'amountPaid.required' => 'Please enter the amount paid.',
                 'amountPaid.min' => 'Amount must be greater than zero.',
                 'date.required' => 'Please select a transaction date.',
@@ -1427,12 +1468,14 @@ class Index extends Component
                 }
             }
 
+            $normalizedCat = $this->normalizeCategoryName((string) $data['category'], $data['type'] === 'Income');
+
             $transaction = Transaction::query()->create([
                 'tenant_id' => $user?->tenant_id,
                 'student_id' => $data['type'] === 'Income' ? $data['studentId'] : null,
                 'type' => $data['type'],
-                'category' => trim((string) $data['category']),
-                'term' => $data['type'] === 'Income' ? $data['term'] : null,
+                'category' => $normalizedCat,
+                'term' => $data['type'] === 'Income' ? ($data['term'] ? (int) $data['term'] : null) : null,
                 'session' => $data['type'] === 'Income' ? $data['session'] : null,
                 'payment_method' => $data['paymentMethod'] ?: 'Cash',
                 'amount_paid' => $data['amountPaid'],
@@ -1441,6 +1484,24 @@ class Index extends Component
                 'notes' => !empty($this->notes) ? trim($this->notes) : null,
                 'date' => Carbon::parse($data['date'])->toDateString(),
             ]);
+
+            if ($transaction->type === 'Income' && $transaction->student_id) {
+                try {
+                    $snap = BillingService::getStudentTermLedger(
+                        (int) $transaction->student_id,
+                        $transaction->session ?: null,
+                        $transaction->term ? (int) $transaction->term : null,
+                        $transaction->category ?: 'Tuition'
+                    );
+                    $transaction->updateQuietly([
+                        'total_due_snapshot'  => $snap['total_due'] ?? 0,
+                        'total_paid_snapshot' => $snap['total_paid'] ?? (float) $transaction->amount_paid,
+                        'balance_after'       => $snap['total_balance'] ?? 0,
+                    ]);
+                } catch (\Throwable $snapErr) {
+                    Log::warning('Receipt balance snapshot skipped: ' . $snapErr->getMessage());
+                }
+            }
 
             Audit::log('billing.transaction_created', $transaction, [
                 'type' => $transaction->type,
@@ -1459,7 +1520,7 @@ class Index extends Component
                 $this->showReceiptModal = true;
             }
 
-            $this->reset(['studentId', 'selectedClassId', 'studentSearch', 'amountPaid', 'reference', 'payerName', 'notes', 'confirmOverpayment', 'overpaymentWarning']);
+            $this->reset(['studentId', 'selectedClassId', 'studentSearch', 'amountPaid', 'lastAutoFilledAmount', 'reference', 'payerName', 'notes', 'confirmOverpayment', 'overpaymentWarning']);
             $this->clearBursarDashboardCache();
 
             // Force refresh of computed properties
@@ -1483,13 +1544,38 @@ class Index extends Component
 
     public function setCategory(string $category): void
     {
-        $this->category = $category;
+        $wasEmptyOrAuto = trim($this->amountPaid) === '' || $this->amountPaid === $this->lastAutoFilledAmount;
+        $this->category = $this->normalizeCategoryName($category, $this->type === 'Income');
         $this->confirmOverpayment = false;
         $this->overpaymentWarning = '';
-        $info = $this->selectedStudentBalance;
-        if ($info && ($info['balance'] ?? 0) > 0) {
-            $this->amountPaid = (string) round((float) $info['balance'], 2);
+        unset($this->selectedStudentBalance);
+
+        if ($wasEmptyOrAuto) {
+            $info = $this->selectedStudentBalance;
+            if ($info && ($info['balance'] ?? 0) > 0) {
+                $auto = (string) round((float) $info['balance'], 2);
+                $this->amountPaid = $auto;
+                $this->lastAutoFilledAmount = $auto;
+            } elseif ($info && ($info['balance'] ?? 0) <= 0 && !empty($info['has_fee_structure'])) {
+                $this->amountPaid = '';
+                $this->lastAutoFilledAmount = null;
+            }
         }
+    }
+
+    public function jumpToSetClassFee(int $classId): void
+    {
+        $user = auth()->user();
+        if (! $user || ! $user->hasPermission('fees.manage')) {
+            return;
+        }
+        $this->tab = 'fees';
+        $this->editingFeeId = null;
+        $this->bulkFeeClassIds = [];
+        $this->feeClassId = $classId;
+        $this->feeCategory = $this->normalizeCategoryName($this->category ?: 'Tuition', true);
+        $this->feeSession = $this->session ?: $this->defaultSession();
+        $this->feeTerm = $this->term ? (int) $this->term : AcademicTerm::activeTermNumber();
     }
 
     public function setFeeCategory(string $category): void
@@ -1588,12 +1674,46 @@ class Index extends Component
     #[Computed]
     public function classesMissingFees()
     {
-        $cat = trim($this->feeCategory) !== '' ? trim($this->feeCategory) : 'Tuition';
+        $cat = $this->normalizeCategoryName($this->feeCategory ?: 'Tuition', true) ?: 'Tuition';
         $sess = $this->feeSession ?: $this->defaultSession();
         $trm = $this->feeTerm ? (int) $this->feeTerm : AcademicTerm::activeTermNumber();
 
         return $this->classes->filter(function ($cls) use ($cat, $trm, $sess) {
             return BillingService::resolveFeeAmount((int) $cls->id, $cat, $trm, $sess) <= 0.0;
+        })->values();
+    }
+
+    /**
+     * Classes that resolve > 0 only via an earlier term's fallback rather than an explicit row for the selected term.
+     */
+    #[Computed]
+    public function classesUsingFallbackFees()
+    {
+        $cat = $this->normalizeCategoryName($this->feeCategory ?: 'Tuition', true) ?: 'Tuition';
+        $sess = $this->feeSession ?: $this->defaultSession();
+        $trm = $this->feeTerm ? (int) $this->feeTerm : AcademicTerm::activeTermNumber();
+        if ($trm <= 1) {
+            return collect();
+        }
+
+        $directClassIds = FeeStructure::query()
+            ->where('category', $cat)
+            ->where(function ($q) use ($sess, $trm) {
+                $q->where(fn ($sub) => $sub->where('session', $sess)->where('term', $trm))
+                  ->orWhere(fn ($sub) => $sub->where('session', $sess)->whereNull('term'))
+                  ->orWhere(fn ($sub) => $sub->whereNull('session')->where(fn ($t) => $t->where('term', $trm)->orWhereNull('term')));
+            })
+            ->pluck('class_id')
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->all();
+
+        return $this->classes->filter(function ($cls) use ($cat, $trm, $sess, $directClassIds) {
+            $cid = (int) $cls->id;
+            if (in_array($cid, $directClassIds, true)) {
+                return false;
+            }
+            return BillingService::resolveFeeAmount($cid, $cat, $trm, $sess) > 0.0;
         })->values();
     }
 
@@ -1765,9 +1885,11 @@ class Index extends Component
             'payer_name'     => $transaction->payer_name,
         ];
 
+        $normalizedEditCat = $this->normalizeCategoryName((string) $data['editCategory'], $transaction->type === 'Income');
+
         $transaction->update([
             'student_id'     => $transaction->type === 'Income' ? (int) $data['editStudentId'] : null,
-            'category'       => trim((string) $data['editCategory']),
+            'category'       => $normalizedEditCat,
             'session'        => $transaction->type === 'Income' ? (trim((string) ($data['editSession'] ?? '')) ?: null) : null,
             'term'           => $transaction->type === 'Income' ? ($data['editTerm'] ? (int) $data['editTerm'] : null) : null,
             'payment_method' => trim((string) $data['editPaymentMethod']),
@@ -1777,6 +1899,24 @@ class Index extends Component
             'notes'          => trim((string) ($data['editNotes'] ?? '')) ?: null,
             'date'           => $data['editDate'],
         ]);
+
+        if ($transaction->type === 'Income' && $transaction->student_id) {
+            try {
+                $snap = BillingService::getStudentTermLedger(
+                    (int) $transaction->student_id,
+                    $transaction->session ?: null,
+                    $transaction->term ? (int) $transaction->term : null,
+                    $transaction->category ?: 'Tuition'
+                );
+                $transaction->updateQuietly([
+                    'total_due_snapshot'  => $snap['total_due'] ?? 0,
+                    'total_paid_snapshot' => $snap['total_paid'] ?? (float) $transaction->amount_paid,
+                    'balance_after'       => $snap['total_balance'] ?? 0,
+                ]);
+            } catch (\Throwable $snapErr) {
+                Log::warning('Receipt balance snapshot update skipped: ' . $snapErr->getMessage());
+            }
+        }
 
         Audit::log('billing.transaction_updated', $transaction, [
             'before' => $before,

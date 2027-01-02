@@ -40,6 +40,19 @@ export default {
             fontFamily: {
                 sans: ['Inter', ...defaultTheme.fontFamily.sans],
             },
+            spacing: {
+                '4.5': '1.125rem',
+            },
+            boxShadow: {
+                '2xs': '0 1px 2px 0 rgb(0 0 0 / 0.04)',
+                'xs': '0 1px 2px 0 rgb(0 0 0 / 0.06)',
+            },
+            backdropBlur: {
+                'xs': '2px',
+            },
+            ringWidth: {
+                '3': '3px',
+            },
             animation: {
                 'ripple': 'ripple 0.6s linear',
                 'shimmer': 'shimmer 2s infinite',

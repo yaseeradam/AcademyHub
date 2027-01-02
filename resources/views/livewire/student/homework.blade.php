@@ -267,7 +267,7 @@
                                              <span class="text-[10px] text-slate-400 mt-0.5" wire:loading.remove wire:target="attachment">PDF, DOC, Images (Max 10MB)</span>
                                              <span class="text-xs font-bold text-indigo-600" wire:loading wire:target="attachment">Uploading your work...</span>
                                          </label>
-                                     @else
+                                     @elseif(is_object($attachment) && method_exists($attachment, 'getClientOriginalName'))
                                          <div class="flex items-center gap-3 rounded-xl border border-emerald-500 bg-emerald-50 p-3.5 shadow-sm">
                                              <div class="w-8 h-8 rounded-lg bg-emerald-500 flex items-center justify-center text-white shadow-sm">
                                                  <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>

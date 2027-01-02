@@ -1268,7 +1268,7 @@
                         </div>
 
                         {{-- Preview if file chosen --}}
-                        @if ($timetableImageFile)
+                        @if (is_object($timetableImageFile) && method_exists($timetableImageFile, 'getClientOriginalName') && method_exists($timetableImageFile, 'temporaryUrl'))
                             <div class="rounded-2xl border border-slate-200 p-3 bg-slate-50 flex items-center gap-3">
                                 <img src="{{ $timetableImageFile->temporaryUrl() }}" class="h-16 w-24 object-cover rounded-xl border border-slate-200 shrink-0" />
                                 <div class="min-w-0 flex-1 text-xs">

@@ -21,13 +21,16 @@ class CheckSubscriptionStatus
             return $next($request);
         }
 
-        // Use the config values already loaded and cached by LoadTenantSettings middleware
-        // instead of redundantly reading the JSON file from disk.
+        // Resolve tenant expiry from authoritative DB column first, falling back to cached tenant settings
+        $tenant = app()->bound('currentTenant') ? app('currentTenant') : auth()->user()?->tenant;
         $dueDateRaw = config('academyhub.subscription_due_date');
-        // Fallback to exactly 1 year if not set
-        $dueDate = !empty($dueDateRaw)
-            ? \Carbon\Carbon::parse($dueDateRaw)
-            : now()->addYear();
+        if ($tenant && $tenant->expires_at) {
+            $dueDate = \Carbon\Carbon::parse($tenant->expires_at);
+        } elseif (!empty($dueDateRaw)) {
+            $dueDate = \Carbon\Carbon::parse($dueDateRaw);
+        } else {
+            $dueDate = now()->addYear();
+        }
         $now = now();
 
         $isPastDue = $dueDate->isPast();
@@ -69,7 +72,7 @@ class CheckSubscriptionStatus
                         ], 403);
                     }
                 } else {
-                    $allowedRoutes = ['settings.subscription', 'logout', 'login', 'login.store'];
+                    $allowedRoutes = ['settings.subscription', 'paystack.callback', 'paystack.webhook', 'logout', 'login', 'login.store'];
                     if (!$request->routeIs($allowedRoutes)) {
                         return back()->with('error', 'Your subscription has expired. Creating, updating, or deleting data is disabled in read-only mode.');
                     }
@@ -78,7 +81,7 @@ class CheckSubscriptionStatus
 
             // If >= 14 days past due, complete lock down (only billing and authentication paths allowed)
             if ($daysPastDue >= 14) {
-                $allowedRoutes = ['settings.subscription', 'logout', 'login', 'login.store'];
+                $allowedRoutes = ['settings.subscription', 'paystack.callback', 'paystack.webhook', 'logout', 'login', 'login.store'];
                 if (!$request->routeIs($allowedRoutes) && !$request->is('livewire/update')) {
                     return redirect()->route('settings.subscription')->with('error', 'Your subscription expired over 14 days ago. System access is locked until payment is made.');
                 }

@@ -131,7 +131,7 @@ class PaystackCallbackController extends Controller
                 return $existingTx;
             }
 
-            return Transaction::create([
+            $tx = Transaction::create([
                 'tenant_id'          => $tenantId,
                 'student_id'         => $student->id,
                 'type'               => 'Income',
@@ -146,6 +146,19 @@ class PaystackCallbackController extends Controller
                 'date'               => now()->toDateString(),
                 'is_void'            => false,
             ]);
+
+            try {
+                $snap = \App\Support\BillingService::getStudentTermLedger($student, $session ?: null, $term ? (int) $term : null, 'Tuition');
+                $tx->updateQuietly([
+                    'total_due_snapshot'  => $snap['total_due'] ?? 0,
+                    'total_paid_snapshot' => $snap['total_paid'] ?? $amountPaid,
+                    'balance_after'       => $snap['total_balance'] ?? 0,
+                ]);
+            } catch (\Throwable $e) {
+                Log::warning('Could not snapshot Paystack receipt balance: ' . $e->getMessage());
+            }
+
+            return $tx;
         });
 
         if (!$transaction->wasRecentlyCreated) {

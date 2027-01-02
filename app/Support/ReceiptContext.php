@@ -113,13 +113,32 @@ class ReceiptContext
         }
 
         $receiptLedger = $ledger;
-        if ($receiptLedger === null && isset($transaction->student) && $transaction->student instanceof \App\Models\Student) {
-            $receiptLedger = BillingService::getStudentTermLedger(
-                $transaction->student,
-                $transaction->session ?: null,
-                $transaction->term ?: null,
-                $transaction->category ?: 'Tuition'
-            );
+        if ($receiptLedger === null) {
+            if (
+                isset($transaction->balance_after, $transaction->total_due_snapshot)
+                && $transaction->balance_after !== null
+                && $transaction->total_due_snapshot !== null
+            ) {
+                $dueSnap = (float) $transaction->total_due_snapshot;
+                $balSnap = max(0.0, (float) $transaction->balance_after);
+                $paidSnap = $transaction->total_paid_snapshot !== null
+                    ? (float) $transaction->total_paid_snapshot
+                    : max(0.0, round($dueSnap - $balSnap, 2));
+
+                $receiptLedger = [
+                    'total_due'     => $dueSnap,
+                    'total_paid'    => $paidSnap,
+                    'total_balance' => $balSnap,
+                    'is_snapshot'   => true,
+                ];
+            } elseif (isset($transaction->student) && $transaction->student instanceof \App\Models\Student) {
+                $receiptLedger = BillingService::getStudentTermLedger(
+                    $transaction->student,
+                    $transaction->session ?: null,
+                    $transaction->term ?: null,
+                    $transaction->category ?: 'Tuition'
+                );
+            }
         }
 
         // Boolean options

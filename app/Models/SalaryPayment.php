@@ -79,12 +79,26 @@ class SalaryPayment extends Model
     public static function generatePayslipNumber(string $payMonth, ?int $tenantId = null): string
     {
         $slug = str_replace('-', '', $payMonth);
-        $count = self::withoutGlobalScopes()
+        $prefix = "PAY-{$slug}-";
+
+        $existingNumbers = self::withoutGlobalScopes()
             ->when($tenantId, fn ($q) => $q->where('tenant_id', $tenantId))
             ->where('pay_month', $payMonth)
-            ->count();
+            ->whereNotNull('payslip_number')
+            ->lockForUpdate()
+            ->pluck('payslip_number');
 
-        return sprintf('PAY-%s-%04d', $slug, $count + 1);
+        $maxSuffix = 0;
+        foreach ($existingNumbers as $num) {
+            if (preg_match('/^' . preg_quote($prefix, '/') . '(\d+)$/', (string) $num, $m)) {
+                $val = (int) $m[1];
+                if ($val > $maxSuffix) {
+                    $maxSuffix = $val;
+                }
+            }
+        }
+
+        return sprintf('%s%04d', $prefix, $maxSuffix + 1);
     }
 
     public function staff(): BelongsTo

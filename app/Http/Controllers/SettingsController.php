@@ -42,12 +42,13 @@ class SettingsController extends Controller
 
     private function persistSettings(string $settingsPath, array $settings): void
     {
-        TenantSettings::persist($settingsPath, $settings);
+        TenantSettings::mutateFile($settingsPath, fn (array $existing) => array_merge($existing, $settings));
     }
 
     private function refreshSettingsCache(): void
     {
-        Cache::forget($this->settingsCacheKey());
+        TenantSettings::clearCache();
+        TenantSettings::loadToConfig();
     }
 
     public function updateSchool(Request $request)
@@ -103,8 +104,9 @@ class SettingsController extends Controller
             }
         }
         
-        // Force config reload by clearing config cache
-        \Illuminate\Support\Facades\Artisan::call('config:clear');
+        // Reload tenant config in-process without clearing global Laravel config cache for other tenants
+        TenantSettings::clearCache();
+        TenantSettings::loadToConfig();
 
         return back()->with('status', 'School settings saved.');
     }
@@ -135,8 +137,8 @@ class SettingsController extends Controller
         
         $this->refreshSettingsCache();
         
-        // Force config reload by clearing config cache
-        \Illuminate\Support\Facades\Artisan::call('config:clear');
+        TenantSettings::clearCache();
+        TenantSettings::loadToConfig();
 
         return back()->with('status', 'Result scoring marks saved.');
     }
@@ -263,8 +265,8 @@ class SettingsController extends Controller
         
         $this->refreshSettingsCache();
         
-        // Force config reload by clearing config cache
-        \Illuminate\Support\Facades\Artisan::call('config:clear');
+        TenantSettings::clearCache();
+        TenantSettings::loadToConfig();
 
         return back()->with('status', 'Certificate settings saved.');
     }
@@ -825,11 +827,8 @@ class SettingsController extends Controller
                 }
             }
 
-            try {
-                \Illuminate\Support\Facades\Artisan::call('config:clear');
-            } catch (\Throwable $e) {
-                // Cache clear warning suppressed
-            }
+            TenantSettings::clearCache();
+            TenantSettings::loadToConfig();
 
             return back()->with('status', 'Attendance shift parameters & section assignments saved successfully.');
         } catch (\Throwable $e) {
