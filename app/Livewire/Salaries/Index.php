@@ -1051,13 +1051,15 @@ class Index extends Component
         $this->bulkSaveAsProfiles = true;
         $this->loadBulkRows();
         $this->resetValidation();
-        $this->showBulkModal = true;
+        $this->tab = 'bulk';
+        $this->showBulkModal = false;
     }
 
     public function closeBulkModal(): void
     {
         $this->showBulkModal = false;
         $this->bulkRows = [];
+        $this->tab = 'payroll';
         $this->resetValidation();
     }
 
