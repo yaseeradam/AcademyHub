@@ -86,6 +86,14 @@ class Index extends Component
     public string $voidPaymentReason = '';
     public ?int $deletingProfileUserId = null;
 
+    // Bulk Record / Quick Payroll Sheet Modal
+    public bool $showBulkModal = false;
+    public string $bulkMonth = '';
+    public string $bulkDate = '';
+    public string $bulkDefaultMethod = 'Bank Transfer';
+    public bool $bulkSaveAsProfiles = true;
+    public array $bulkRows = [];
+
     public function mount(): void
     {
         $user = auth()->user();
@@ -1026,6 +1034,325 @@ class Index extends Component
         $payment->delete();
         $this->deletingPaymentId = null;
         $this->dispatch('alert', message: 'Unpaid draft payroll entry removed.', type: 'success');
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // BULK RECORD ALL SALARIES (ONE-SCREEN SPREADSHEET)
+    // ─────────────────────────────────────────────────────────────
+
+    public function openBulkModal(): void
+    {
+        abort_unless($this->canManage, 403);
+        $this->bulkMonth = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $this->selectedMonth)
+            ? $this->selectedMonth
+            : now()->format('Y-m');
+        $this->bulkDate = now()->toDateString();
+        $this->bulkDefaultMethod = 'Bank Transfer';
+        $this->bulkSaveAsProfiles = true;
+        $this->loadBulkRows();
+        $this->resetValidation();
+        $this->showBulkModal = true;
+    }
+
+    public function closeBulkModal(): void
+    {
+        $this->showBulkModal = false;
+        $this->bulkRows = [];
+        $this->resetValidation();
+    }
+
+    public function updatedBulkMonth(): void
+    {
+        if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $this->bulkMonth)) {
+            $this->loadBulkRows();
+        }
+    }
+
+    public function loadBulkRows(): void
+    {
+        $tenantId = auth()->user()?->tenant_id;
+        $month = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $this->bulkMonth)
+            ? $this->bulkMonth
+            : now()->format('Y-m');
+        $this->bulkMonth = $month;
+
+        $staff = User::query()
+            ->when($tenantId, fn ($q) => $q->where('tenant_id', $tenantId))
+            ->whereIn('role', ['teacher', 'bursar', 'admin'])
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'role', 'email']);
+
+        $ids = $staff->pluck('id')->all();
+
+        $profiles = StaffSalaryProfile::query()
+            ->whereIn('user_id', $ids)
+            ->get()
+            ->keyBy('user_id');
+
+        $existingPayments = SalaryPayment::query()
+            ->whereIn('user_id', $ids)
+            ->where('pay_month', $month)
+            ->where('is_void', false)
+            ->get()
+            ->keyBy('user_id');
+
+        $rows = [];
+        foreach ($staff as $member) {
+            $existing = $existingPayments->get($member->id);
+            $profile = $profiles->get($member->id);
+            $restricted = $this->isSelfRestricted((int) $member->id);
+
+            $base = $existing ? (float) $existing->base_salary : ($profile ? (float) $profile->base_salary : 0.0);
+            $allow = $existing ? (float) $existing->allowances : ($profile ? (float) $profile->allowances : 0.0);
+            $bonus = $existing ? (float) $existing->bonus : 0.0;
+            $ded = $existing
+                ? ((float) $existing->deductions + (float) $existing->attendance_deduction)
+                : ($profile ? (float) $profile->deductions : 0.0);
+            $net = max(0.0, round($base + $allow + $bonus - $ded, 2));
+            $paid = $existing ? (float) $existing->amount_paid : $net;
+            $status = $existing ? (string) $existing->status : 'new';
+            $isAlreadyPaid = $existing && $existing->status === 'paid';
+
+            $rows[(int) $member->id] = [
+                'user_id'         => (int) $member->id,
+                'name'            => (string) $member->name,
+                'role'            => (string) $member->role,
+                'payment_id'      => $existing?->id,
+                'has_profile'     => $profile !== null,
+                'existing_status' => $status,
+                'is_restricted'   => $restricted,
+                'selected'        => ! $restricted && ! $isAlreadyPaid && ($base > 0 || $profile !== null),
+                'base_salary'     => $base > 0 ? (string) $base : '',
+                'allowances'      => $allow > 0 ? (string) $allow : '0',
+                'deductions'      => $ded > 0 ? (string) $ded : '0',
+                'amount_paid'     => $paid > 0 ? (string) $paid : '0',
+                'payment_method'  => (string) ($existing?->payment_method ?: $this->bulkDefaultMethod),
+            ];
+        }
+
+        $this->bulkRows = $rows;
+    }
+
+    public function bulkSelectAll(bool $checked): void
+    {
+        foreach ($this->bulkRows as $uid => $row) {
+            if (! empty($row['is_restricted']) || ($row['existing_status'] ?? '') === 'paid') {
+                continue;
+            }
+            $this->bulkRows[$uid]['selected'] = $checked;
+        }
+    }
+
+    public function bulkApplyMethodToAll(): void
+    {
+        if (! in_array($this->bulkDefaultMethod, ['Bank Transfer', 'Cash', 'Cheque', 'POS'], true)) {
+            return;
+        }
+        foreach ($this->bulkRows as $uid => $row) {
+            if (! empty($row['is_restricted']) || ($row['existing_status'] ?? '') === 'paid') {
+                continue;
+            }
+            $this->bulkRows[$uid]['payment_method'] = $this->bulkDefaultMethod;
+        }
+    }
+
+    public function bulkFillAllNet(): void
+    {
+        foreach ($this->bulkRows as $uid => $row) {
+            if (! empty($row['is_restricted']) || ($row['existing_status'] ?? '') === 'paid') {
+                continue;
+            }
+            $net = $this->calculateBulkRowNet($row);
+            $this->bulkRows[$uid]['amount_paid'] = (string) $net;
+        }
+    }
+
+    public function bulkClearAllPaid(): void
+    {
+        foreach ($this->bulkRows as $uid => $row) {
+            if (! empty($row['is_restricted']) || ($row['existing_status'] ?? '') === 'paid') {
+                continue;
+            }
+            $this->bulkRows[$uid]['amount_paid'] = '0';
+        }
+    }
+
+    public function bulkFillRowNet(int $userId): void
+    {
+        if (! isset($this->bulkRows[$userId])) {
+            return;
+        }
+        $net = $this->calculateBulkRowNet($this->bulkRows[$userId]);
+        $this->bulkRows[$userId]['amount_paid'] = (string) $net;
+        $this->bulkRows[$userId]['selected'] = true;
+    }
+
+    private function calculateBulkRowNet(array $row): float
+    {
+        $base = max(0.0, (float) ($row['base_salary'] !== '' ? $row['base_salary'] : 0));
+        $allow = max(0.0, (float) ($row['allowances'] !== '' ? $row['allowances'] : 0));
+        $ded = max(0.0, (float) ($row['deductions'] !== '' ? $row['deductions'] : 0));
+
+        return max(0.0, round($base + $allow - $ded, 2));
+    }
+
+    #[Computed]
+    public function bulkSummary(): array
+    {
+        $selectedCount = 0;
+        $totalNet = 0.0;
+        $totalPaying = 0.0;
+
+        foreach ($this->bulkRows as $row) {
+            if (empty($row['selected']) || ! empty($row['is_restricted'])) {
+                continue;
+            }
+            $selectedCount++;
+            $totalNet += $this->calculateBulkRowNet($row);
+            $totalPaying += max(0.0, (float) ($row['amount_paid'] !== '' ? $row['amount_paid'] : 0));
+        }
+
+        return [
+            'count'        => $selectedCount,
+            'total_net'    => round($totalNet, 2),
+            'total_paying' => round($totalPaying, 2),
+        ];
+    }
+
+    public function saveBulkPayroll(): void
+    {
+        abort_unless($this->canManage, 403);
+
+        $this->validate([
+            'bulkMonth'         => ['required', 'regex:/^\d{4}-(0[1-9]|1[0-2])$/'],
+            'bulkDate'          => ['required', 'date'],
+            'bulkDefaultMethod' => ['required', Rule::in(['Bank Transfer', 'Cash', 'Cheque', 'POS'])],
+        ], [
+            'bulkMonth.regex' => 'Please select a valid month (YYYY-MM).',
+        ]);
+
+        $tenantId = auth()->user()?->tenant_id;
+        $saved = 0;
+        $profilesCreated = 0;
+        $skippedSelf = 0;
+        $validMethods = ['Bank Transfer', 'Cash', 'Cheque', 'POS'];
+
+        DB::transaction(function () use ($tenantId, $validMethods, &$saved, &$profilesCreated, &$skippedSelf) {
+            foreach ($this->bulkRows as $uid => $row) {
+                if (empty($row['selected'])) {
+                    continue;
+                }
+
+                $userId = (int) $uid;
+                if ($this->isSelfRestricted($userId)) {
+                    $skippedSelf++;
+                    continue;
+                }
+
+                $base = max(0.0, round((float) ($row['base_salary'] !== '' ? $row['base_salary'] : 0), 2));
+                $allow = max(0.0, round((float) ($row['allowances'] !== '' ? $row['allowances'] : 0), 2));
+                $ded = max(0.0, round((float) ($row['deductions'] !== '' ? $row['deductions'] : 0), 2));
+                $paid = max(0.0, round((float) ($row['amount_paid'] !== '' ? $row['amount_paid'] : 0), 2));
+                $method = in_array($row['payment_method'] ?? '', $validMethods, true)
+                    ? $row['payment_method']
+                    : $this->bulkDefaultMethod;
+
+                if ($base <= 0 && $allow <= 0 && $paid <= 0) {
+                    continue;
+                }
+
+                $existing = SalaryPayment::query()
+                    ->where('user_id', $userId)
+                    ->where('pay_month', $this->bulkMonth)
+                    ->where('is_void', false)
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existing && $existing->status === 'paid') {
+                    continue;
+                }
+
+                if ($existing) {
+                    $existing->fill([
+                        'base_salary'    => $base,
+                        'allowances'     => $allow,
+                        'deductions'     => $ded,
+                        'amount_paid'    => $paid,
+                        'payment_method' => $method,
+                        'payment_date'   => $paid > 0 ? $this->bulkDate : $existing->payment_date,
+                        'paid_by'        => $paid > 0 ? auth()->id() : $existing->paid_by,
+                        'status'         => $existing->status === 'on_hold' ? 'on_hold' : 'draft',
+                    ]);
+                    $existing->save();
+                } else {
+                    SalaryPayment::query()->create([
+                        'user_id'              => $userId,
+                        'pay_month'            => $this->bulkMonth,
+                        'payslip_number'       => SalaryPayment::generatePayslipNumber($this->bulkMonth, $tenantId),
+                        'base_salary'          => $base,
+                        'allowances'           => $allow,
+                        'bonus'                => 0.0,
+                        'deductions'           => $ded,
+                        'attendance_deduction' => 0.0,
+                        'amount_paid'          => $paid,
+                        'payment_method'       => $method,
+                        'payment_date'         => $paid > 0 ? $this->bulkDate : null,
+                        'status'               => 'draft',
+                        'paid_by'              => $paid > 0 ? auth()->id() : null,
+                    ]);
+                }
+
+                if ($this->bulkSaveAsProfiles && $base > 0) {
+                    $hasProf = StaffSalaryProfile::query()->where('user_id', $userId)->exists();
+                    if (! $hasProf) {
+                        $prof = StaffSalaryProfile::query()->create([
+                            'user_id'        => $userId,
+                            'base_salary'    => $base,
+                            'allowances'     => $allow,
+                            'deductions'     => $ded,
+                            'pay_frequency'  => 'Monthly',
+                            'effective_date' => $this->bulkDate,
+                            'status'         => 'active',
+                        ]);
+                        StaffSalaryAdjustment::query()->create([
+                            'user_id'         => $userId,
+                            'profile_id'      => $prof->id,
+                            'old_base_salary' => 0.0,
+                            'new_base_salary' => $base,
+                            'old_allowances'  => 0.0,
+                            'new_allowances'  => $allow,
+                            'old_deductions'  => 0.0,
+                            'new_deductions'  => $ded,
+                            'reason'          => 'Auto-created from Bulk Payroll Sheet',
+                            'effective_date'  => $this->bulkDate,
+                            'changed_by'      => auth()->id(),
+                        ]);
+                        $profilesCreated++;
+                    }
+                }
+
+                $saved++;
+            }
+        });
+
+        if ($saved === 0) {
+            $this->dispatch('alert', message: 'No eligible staff rows had amounts entered or selected. Enter a Base Salary and check the rows you want to save.', type: 'warning');
+            return;
+        }
+
+        Audit::log('salaries.bulk_recorded', null, [
+            'pay_month'        => $this->bulkMonth,
+            'saved_count'      => $saved,
+            'profiles_created' => $profilesCreated,
+            'skipped_self'     => $skippedSelf,
+        ]);
+
+        $this->selectedMonth = $this->bulkMonth;
+        $this->closeBulkModal();
+
+        $extra = $profilesCreated > 0 ? " ({$profilesCreated} new salary profile(s) auto-saved.)" : '';
+        $this->dispatch('alert', message: "Saved {$saved} staff salary " . \Illuminate\Support\Str::plural('record', $saved) . " for {$this->selectedMonth}!{$extra}", type: 'success');
     }
 
     // ─────────────────────────────────────────────────────────────
