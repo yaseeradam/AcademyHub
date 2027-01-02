@@ -209,19 +209,20 @@
             @endphp
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {{-- Today's Collection --}}
-                <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-emerald-400/30"
-                     style="background: linear-gradient(135deg, #047857 0%, #059669 52%, #0d9488 100%);">
-                    <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
-                         style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
-                    <div class="relative flex items-start justify-between gap-2.5">
+                <div class="rounded-2xl p-4 border shadow-sm hover:shadow-md transition-all duration-200"
+                     style="background: linear-gradient(135deg, #d1fae5 0%, #ecfdf5 60%, #f0fdfa 100%); border-color: #6ee7b7;">
+                    <div class="flex items-start justify-between gap-2.5">
                         <div class="min-w-0 flex-1">
-                            <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-100">Today's Collection</div>
-                            <div title="{{ $bDay }}" class="mt-1.5 {{ $bSize($bDay) }} font-black tracking-tight text-white tabular-nums truncate">{{ $bDay }}</div>
-                            <div class="mt-2 pt-2 border-t border-white/20 text-[11px] text-emerald-50/90 font-semibold">{{ $totalTransactionsToday }} transaction(s)</div>
+                            <div class="text-[11px] font-bold uppercase tracking-wider" style="color: #047857;">Today's Collection</div>
+                            <div title="{{ $bDay }}" class="mt-1 {{ $bSize($bDay) }} font-extrabold tracking-tight tabular-nums truncate" style="color: #022c22;">{{ $bDay }}</div>
+                            <div class="mt-2 flex items-center gap-1.5">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold" style="background: rgba(5,150,105,0.14); color: #065f46;">{{ $totalTransactionsToday }} txns</span>
+                                <span class="text-[11px] font-medium" style="color: #047857;">Recorded today</span>
+                            </div>
                         </div>
-                        <div class="grid h-9 w-9 place-items-center rounded-xl text-white border border-white/25 shrink-0"
-                             style="background: rgba(255,255,255,0.18);">
-                            <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <div class="grid h-10 w-10 place-items-center rounded-xl text-white shadow-sm shrink-0"
+                             style="background: linear-gradient(135deg, #10b981 0%, #0d9488 100%);">
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <line x1="12" y1="1" x2="12" y2="23"/>
                                 <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
                             </svg>
@@ -230,19 +231,20 @@
                 </div>
 
                 {{-- This Week --}}
-                <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-blue-400/30"
-                     style="background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 52%, #4f46e5 100%);">
-                    <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
-                         style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
-                    <div class="relative flex items-start justify-between gap-2.5">
+                <div class="rounded-2xl p-4 border shadow-sm hover:shadow-md transition-all duration-200"
+                     style="background: linear-gradient(135deg, #dbeafe 0%, #eff6ff 60%, #eef2ff 100%); border-color: #93c5fd;">
+                    <div class="flex items-start justify-between gap-2.5">
                         <div class="min-w-0 flex-1">
-                            <div class="text-[11px] font-bold uppercase tracking-wider text-blue-100">This Week</div>
-                            <div title="{{ $bWeek }}" class="mt-1.5 {{ $bSize($bWeek) }} font-black tracking-tight text-white tabular-nums truncate">{{ $bWeek }}</div>
-                            <div class="mt-2 pt-2 border-t border-white/20 text-[11px] text-blue-50/90 font-semibold">Weekly collection</div>
+                            <div class="text-[11px] font-bold uppercase tracking-wider" style="color: #1d4ed8;">This Week</div>
+                            <div title="{{ $bWeek }}" class="mt-1 {{ $bSize($bWeek) }} font-extrabold tracking-tight tabular-nums truncate" style="color: #172554;">{{ $bWeek }}</div>
+                            <div class="mt-2 flex items-center gap-1.5">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold" style="background: rgba(37,99,235,0.13); color: #1e40af;">Weekly</span>
+                                <span class="text-[11px] font-medium" style="color: #1d4ed8;">Fee collections</span>
+                            </div>
                         </div>
-                        <div class="grid h-9 w-9 place-items-center rounded-xl text-white border border-white/25 shrink-0"
-                             style="background: rgba(255,255,255,0.18);">
-                            <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <div class="grid h-10 w-10 place-items-center rounded-xl text-white shadow-sm shrink-0"
+                             style="background: linear-gradient(135deg, #3b82f6 0%, #4f46e5 100%);">
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
                                 <line x1="16" y1="2" x2="16" y2="6"/>
                                 <line x1="8" y1="2" x2="8" y2="6"/>
@@ -253,19 +255,20 @@
                 </div>
 
                 {{-- This Month --}}
-                <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-violet-400/30"
-                     style="background: linear-gradient(135deg, #6d28d9 0%, #7c3aed 52%, #9333ea 100%);">
-                    <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
-                         style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
-                    <div class="relative flex items-start justify-between gap-2.5">
+                <div class="rounded-2xl p-4 border shadow-sm hover:shadow-md transition-all duration-200"
+                     style="background: linear-gradient(135deg, #ede9fe 0%, #f5f3ff 60%, #faf5ff 100%); border-color: #c4b5fd;">
+                    <div class="flex items-start justify-between gap-2.5">
                         <div class="min-w-0 flex-1">
-                            <div class="text-[11px] font-bold uppercase tracking-wider text-violet-100">This Month</div>
-                            <div title="{{ $bMonth }}" class="mt-1.5 {{ $bSize($bMonth) }} font-black tracking-tight text-white tabular-nums truncate">{{ $bMonth }}</div>
-                            <div class="mt-2 pt-2 border-t border-white/20 text-[11px] text-violet-50/90 font-semibold">Monthly total</div>
+                            <div class="text-[11px] font-bold uppercase tracking-wider" style="color: #6d28d9;">This Month</div>
+                            <div title="{{ $bMonth }}" class="mt-1 {{ $bSize($bMonth) }} font-extrabold tracking-tight tabular-nums truncate" style="color: #2e1065;">{{ $bMonth }}</div>
+                            <div class="mt-2 flex items-center gap-1.5">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold" style="background: rgba(124,58,237,0.13); color: #5b21b6;">Monthly</span>
+                                <span class="text-[11px] font-medium" style="color: #6d28d9;">Total revenue</span>
+                            </div>
                         </div>
-                        <div class="grid h-9 w-9 place-items-center rounded-xl text-white border border-white/25 shrink-0"
-                             style="background: rgba(255,255,255,0.18);">
-                            <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <div class="grid h-10 w-10 place-items-center rounded-xl text-white shadow-sm shrink-0"
+                             style="background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);">
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <rect x="1" y="4" width="22" height="16" rx="2" ry="2"/>
                                 <line x1="1" y1="10" x2="23" y2="10"/>
                             </svg>
@@ -274,19 +277,20 @@
                 </div>
 
                 {{-- Outstanding --}}
-                <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-rose-400/30"
-                     style="background: linear-gradient(135deg, #be123c 0%, #e11d48 52%, #db2777 100%);">
-                    <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
-                         style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
-                    <div class="relative flex items-start justify-between gap-2.5">
+                <div class="rounded-2xl p-4 border shadow-sm hover:shadow-md transition-all duration-200"
+                     style="background: linear-gradient(135deg, #ffe4e6 0%, #fff1f2 60%, #fdf2f8 100%); border-color: #fda4af;">
+                    <div class="flex items-start justify-between gap-2.5">
                         <div class="min-w-0 flex-1">
-                            <div class="text-[11px] font-bold uppercase tracking-wider text-rose-100">Outstanding</div>
-                            <div title="{{ $bOut }}" class="mt-1.5 {{ $bSize($bOut) }} font-black tracking-tight text-white tabular-nums truncate">{{ $bOut }}</div>
-                            <div class="mt-2 pt-2 border-t border-white/20 text-[11px] text-rose-50/90 font-semibold">{{ $overdueInvoices }} owing student(s)</div>
+                            <div class="text-[11px] font-bold uppercase tracking-wider" style="color: #be123c;">Outstanding</div>
+                            <div title="{{ $bOut }}" class="mt-1 {{ $bSize($bOut) }} font-extrabold tracking-tight tabular-nums truncate" style="color: #4c0519;">{{ $bOut }}</div>
+                            <div class="mt-2 flex items-center gap-1.5">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold" style="background: rgba(225,29,72,0.13); color: #9f1239;">{{ $overdueInvoices }} owing</span>
+                                <span class="text-[11px] font-medium" style="color: #be123c;">Pending fees</span>
+                            </div>
                         </div>
-                        <div class="grid h-9 w-9 place-items-center rounded-xl text-white border border-white/25 shrink-0"
-                             style="background: rgba(255,255,255,0.18);">
-                            <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                        <div class="grid h-10 w-10 place-items-center rounded-xl text-white shadow-sm shrink-0"
+                             style="background: linear-gradient(135deg, #f43f5e 0%, #db2777 100%);">
+                            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
                                 <line x1="12" y1="9" x2="12" y2="13"/>
                                 <line x1="12" y1="17" x2="12.01" y2="17"/>

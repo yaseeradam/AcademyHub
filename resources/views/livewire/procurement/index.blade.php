@@ -46,78 +46,70 @@
         $prSize   = static fn (string $s): string => strlen($s) > 15 ? 'text-sm sm:text-base' : (strlen($s) > 12 ? 'text-base sm:text-lg' : 'text-lg sm:text-xl');
     @endphp
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-slate-500/30 flex flex-col justify-between"
-             style="background: linear-gradient(135deg, #1e293b 0%, #334155 55%, #475569 100%);">
-            <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
-                 style="background: radial-gradient(circle, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0) 70%);"></div>
-            <div class="relative flex items-start justify-between gap-2">
+        <div class="rounded-2xl p-4 border shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between"
+             style="background: linear-gradient(135deg, #e2e8f0 0%, #f1f5f9 60%, #f8fafc 100%); border-color: #cbd5e1;">
+            <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-200">Total Spend</span>
-                    <div title="{{ $prAllStr }}" class="{{ $prSize($prAllStr) }} font-black text-white mt-1.5 tabular-nums tracking-tight truncate">{{ $prAllStr }}</div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider" style="color: #334155;">Total Spend</span>
+                    <div title="{{ $prAllStr }}" class="{{ $prSize($prAllStr) }} font-extrabold mt-1 tabular-nums tracking-tight truncate" style="color: #0f172a;">{{ $prAllStr }}</div>
                 </div>
-                <div class="w-9 h-9 rounded-xl text-white border border-white/25 flex items-center justify-center shrink-0"
-                     style="background: rgba(255,255,255,0.16);">
-                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>
+                <div class="w-9 h-9 rounded-xl text-white shadow-sm flex items-center justify-center shrink-0"
+                     style="background: linear-gradient(135deg, #334155 0%, #0f172a 100%);">
+                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>
                 </div>
             </div>
-            <div class="relative mt-2.5 pt-2 border-t border-white/20 text-[11px] text-slate-100/90 font-semibold">
+            <div class="mt-2.5 pt-2 border-t text-[11px] font-medium" style="border-color: rgba(100,116,139,0.22); color: #475569;">
                 {{ number_format($totalItemsCount) }} purchase record(s) logged
             </div>
         </div>
 
-        <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-indigo-400/30 flex flex-col justify-between"
-             style="background: linear-gradient(135deg, #4338ca 0%, #4f46e5 52%, #7c3aed 100%);">
-            <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
-                 style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
-            <div class="relative flex items-start justify-between gap-2">
+        <div class="rounded-2xl p-4 border shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between"
+             style="background: linear-gradient(135deg, #e0e7ff 0%, #eef2ff 60%, #f5f3ff 100%); border-color: #a5b4fc;">
+            <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-100">{{ $monthCardTitle }}</span>
-                    <div title="{{ $prMonStr }}" class="{{ $prSize($prMonStr) }} font-black text-white mt-1.5 tabular-nums tracking-tight truncate">{{ $prMonStr }}</div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider" style="color: #4338ca;">{{ $monthCardTitle }}</span>
+                    <div title="{{ $prMonStr }}" class="{{ $prSize($prMonStr) }} font-extrabold mt-1 tabular-nums tracking-tight truncate" style="color: #1e1b4b;">{{ $prMonStr }}</div>
                 </div>
-                <div class="w-9 h-9 rounded-xl text-white border border-white/25 flex items-center justify-center shrink-0"
-                     style="background: rgba(255,255,255,0.18);">
-                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                <div class="w-9 h-9 rounded-xl text-white shadow-sm flex items-center justify-center shrink-0"
+                     style="background: linear-gradient(135deg, #6366f1 0%, #7c3aed 100%);">
+                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                 </div>
             </div>
-            <div class="relative mt-2.5 pt-2 border-t border-white/20 text-[11px] text-indigo-50/90 font-semibold">
+            <div class="mt-2.5 pt-2 border-t text-[11px] font-medium" style="border-color: rgba(99,102,241,0.22); color: #3730a3;">
                 {{ $monthCardSubtitle }}
             </div>
         </div>
 
-        <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-emerald-400/30 flex flex-col justify-between"
-             style="background: linear-gradient(135deg, #047857 0%, #059669 52%, #0d9488 100%);">
-            <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
-                 style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
-            <div class="relative flex items-start justify-between gap-2">
+        <div class="rounded-2xl p-4 border shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between"
+             style="background: linear-gradient(135deg, #d1fae5 0%, #ecfdf5 60%, #f0fdfa 100%); border-color: #6ee7b7;">
+            <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-100">Tracked Assets</span>
-                    <div class="text-lg sm:text-xl font-black text-white mt-1.5 tabular-nums tracking-tight whitespace-nowrap">{{ number_format($totalAssetsCount) }} Items</div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider" style="color: #047857;">Tracked Assets</span>
+                    <div class="text-lg sm:text-xl font-extrabold mt-1 tabular-nums tracking-tight whitespace-nowrap" style="color: #022c22;">{{ number_format($totalAssetsCount) }} Items</div>
                 </div>
-                <div class="w-9 h-9 rounded-xl text-white border border-white/25 flex items-center justify-center shrink-0"
-                     style="background: rgba(255,255,255,0.18);">
-                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                <div class="w-9 h-9 rounded-xl text-white shadow-sm flex items-center justify-center shrink-0"
+                     style="background: linear-gradient(135deg, #10b981 0%, #0d9488 100%);">
+                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                 </div>
             </div>
-            <div class="relative mt-2.5 pt-2 border-t border-white/20 text-[11px] text-emerald-50/90 font-semibold">
+            <div class="mt-2.5 pt-2 border-t text-[11px] font-medium" style="border-color: rgba(16,185,129,0.22); color: #065f46;">
                 Assigned across rooms &amp; labs
             </div>
         </div>
 
-        <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-amber-300/30 flex flex-col justify-between"
-             style="background: linear-gradient(135deg, #b45309 0%, #d97706 52%, #ea580c 100%);">
-            <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
-                 style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
-            <div class="relative flex items-start justify-between gap-2">
+        <div class="rounded-2xl p-4 border shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between"
+             style="background: linear-gradient(135deg, #fef3c7 0%, #fffbeb 60%, #fff7ed 100%); border-color: #fcd34d;">
+            <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-100">Top Category</span>
-                    <div class="text-base sm:text-lg font-black text-white mt-1.5 tracking-tight truncate">{{ $topCategory }}</div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider" style="color: #b45309;">Top Category</span>
+                    <div class="text-base sm:text-lg font-extrabold mt-1 tracking-tight truncate" style="color: #451a03;">{{ $topCategory }}</div>
                 </div>
-                <div class="w-9 h-9 rounded-xl text-white border border-white/25 flex items-center justify-center shrink-0"
-                     style="background: rgba(255,255,255,0.18);">
-                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                <div class="w-9 h-9 rounded-xl text-white shadow-sm flex items-center justify-center shrink-0"
+                     style="background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);">
+                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
                 </div>
             </div>
-            <div class="relative mt-2.5 pt-2 border-t border-white/20 text-[11px] text-amber-50/90 font-semibold tabular-nums">
+            <div class="mt-2.5 pt-2 border-t text-[11px] font-medium tabular-nums" style="border-color: rgba(245,158,11,0.25); color: #92400e;">
                 {{ $currency }}{{ number_format($topCategorySpend, 2) }} total spend
             </div>
         </div>

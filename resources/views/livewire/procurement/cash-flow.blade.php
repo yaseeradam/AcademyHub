@@ -116,70 +116,64 @@
     @endphp
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         {{-- Card 1: Revenue Inflows --}}
-        <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-emerald-400/30 flex flex-col justify-between"
-             style="background: linear-gradient(135deg, #047857 0%, #059669 52%, #0d9488 100%);">
-            <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
-                 style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
-            <div class="relative flex items-start justify-between gap-2">
+        <div class="rounded-2xl p-4 border shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between"
+             style="background: linear-gradient(135deg, #d1fae5 0%, #ecfdf5 60%, #f0fdfa 100%); border-color: #6ee7b7;">
+            <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-100">Total Inflows</span>
-                    <div title="{{ $cfInStr }}" class="{{ $cfSize($cfInStr) }} font-black text-white mt-1.5 tabular-nums tracking-tight truncate">
+                    <span class="text-[11px] font-bold uppercase tracking-wider" style="color: #047857;">Total Inflows</span>
+                    <div title="{{ $cfInStr }}" class="{{ $cfSize($cfInStr) }} font-extrabold mt-1 tabular-nums tracking-tight truncate" style="color: #022c22;">
                         {{ $cfInStr }}
                     </div>
                 </div>
-                <div class="w-9 h-9 rounded-xl text-white border border-white/25 flex items-center justify-center shrink-0"
-                     style="background: rgba(255,255,255,0.18);">
-                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M12 4v16m8-8H4"/></svg>
+                <div class="w-9 h-9 rounded-xl text-white shadow-sm flex items-center justify-center shrink-0"
+                     style="background: linear-gradient(135deg, #10b981 0%, #0d9488 100%);">
+                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/></svg>
                 </div>
             </div>
-            <div class="relative mt-2.5 pt-2 border-t border-white/20 flex items-center justify-between text-[11px] text-emerald-50/90 font-semibold">
-                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold text-white" style="background: rgba(255,255,255,0.2);">Verified</span>
+            <div class="mt-2.5 pt-2 border-t flex items-center justify-between text-[11px] font-medium" style="border-color: rgba(16,185,129,0.22); color: #065f46;">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold" style="background: rgba(5,150,105,0.14); color: #065f46;">Verified</span>
                 <span>{{ number_format($metrics['inflowCount']) }} receipts</span>
             </div>
         </div>
 
         {{-- Card 2: Operating Outflows --}}
-        <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-rose-400/30 flex flex-col justify-between"
-             style="background: linear-gradient(135deg, #be123c 0%, #e11d48 52%, #db2777 100%);">
-            <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
-                 style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
-            <div class="relative flex items-start justify-between gap-2">
+        <div class="rounded-2xl p-4 border shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between"
+             style="background: linear-gradient(135deg, #ffe4e6 0%, #fff1f2 60%, #fdf2f8 100%); border-color: #fda4af;">
+            <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-rose-100">Total Outflows</span>
-                    <div title="{{ $cfOutStr }}" class="{{ $cfSize($cfOutStr) }} font-black text-white mt-1.5 tabular-nums tracking-tight truncate">
+                    <span class="text-[11px] font-bold uppercase tracking-wider" style="color: #be123c;">Total Outflows</span>
+                    <div title="{{ $cfOutStr }}" class="{{ $cfSize($cfOutStr) }} font-extrabold mt-1 tabular-nums tracking-tight truncate" style="color: #4c0519;">
                         {{ $cfOutStr }}
                     </div>
                 </div>
-                <div class="w-9 h-9 rounded-xl text-white border border-white/25 flex items-center justify-center shrink-0"
-                     style="background: rgba(255,255,255,0.18);">
+                <div class="w-9 h-9 rounded-xl text-white shadow-sm flex items-center justify-center shrink-0"
+                     style="background: linear-gradient(135deg, #f43f5e 0%, #db2777 100%);">
                     <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z"/></svg>
                 </div>
             </div>
-            <div class="relative mt-2.5 pt-2 border-t border-white/20 flex items-center justify-between text-[11px] text-rose-50/90 font-semibold">
-                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold text-white" style="background: rgba(255,255,255,0.2);">Spend &amp; Payroll</span>
+            <div class="mt-2.5 pt-2 border-t flex items-center justify-between text-[11px] font-medium" style="border-color: rgba(244,63,94,0.22); color: #9f1239;">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold" style="background: rgba(225,29,72,0.13); color: #9f1239;">Spend &amp; Payroll</span>
                 <span>{{ number_format($metrics['outflowCount']) }} logged</span>
             </div>
         </div>
 
         {{-- Card 3: Net Cash Flow Position --}}
-        <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border {{ $isSurplus ? 'border-indigo-400/30' : 'border-rose-400/30' }} flex flex-col justify-between"
-             style="background: {{ $isSurplus ? 'linear-gradient(135deg, #4338ca 0%, #4f46e5 52%, #7c3aed 100%)' : 'linear-gradient(135deg, #9f1239 0%, #be123c 52%, #e11d48 100%)' }};">
-            <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
-                 style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
-            <div class="relative flex items-start justify-between gap-2">
+        <div class="rounded-2xl p-4 border shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between"
+             style="background: {{ $isSurplus ? 'linear-gradient(135deg, #e0e7ff 0%, #eef2ff 60%, #f5f3ff 100%)' : 'linear-gradient(135deg, #ffe4e6 0%, #fff1f2 60%, #fdf2f8 100%)' }}; border-color: {{ $isSurplus ? '#a5b4fc' : '#fda4af' }};">
+            <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                    <span class="text-[11px] font-bold uppercase tracking-wider {{ $isSurplus ? 'text-indigo-100' : 'text-rose-100' }}">Net Liquidity</span>
-                    <div title="{{ $cfNetStr }}" class="{{ $cfSize($cfNetStr) }} font-black text-white mt-1.5 tabular-nums tracking-tight truncate">
+                    <span class="text-[11px] font-bold uppercase tracking-wider" style="color: {{ $isSurplus ? '#4338ca' : '#be123c' }};">Net Liquidity</span>
+                    <div title="{{ $cfNetStr }}" class="{{ $cfSize($cfNetStr) }} font-extrabold mt-1 tabular-nums tracking-tight truncate" style="color: {{ $isSurplus ? '#1e1b4b' : '#4c0519' }};">
                         {{ $cfNetStr }}
                     </div>
                 </div>
-                <div class="w-9 h-9 rounded-xl text-white border border-white/25 flex items-center justify-center shrink-0"
-                     style="background: rgba(255,255,255,0.18);">
+                <div class="w-9 h-9 rounded-xl text-white shadow-sm flex items-center justify-center shrink-0"
+                     style="background: {{ $isSurplus ? 'linear-gradient(135deg, #6366f1 0%, #7c3aed 100%)' : 'linear-gradient(135deg, #f43f5e 0%, #db2777 100%)' }};">
                     <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                 </div>
             </div>
-            <div class="relative mt-2.5 pt-2 border-t border-white/20 flex items-center justify-between text-[11px] text-indigo-50/90 font-semibold">
-                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold text-white" style="background: rgba(255,255,255,0.2);">
+            <div class="mt-2.5 pt-2 border-t flex items-center justify-between text-[11px] font-medium" style="border-color: {{ $isSurplus ? 'rgba(99,102,241,0.22)' : 'rgba(244,63,94,0.22)' }}; color: {{ $isSurplus ? '#3730a3' : '#9f1239' }};">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold" style="background: {{ $isSurplus ? 'rgba(79,70,229,0.13)' : 'rgba(225,29,72,0.13)' }}; color: {{ $isSurplus ? '#3730a3' : '#9f1239' }};">
                     {{ $isSurplus ? 'Surplus +' . $metrics['profitMargin'] . '%' : 'Deficit ' . $metrics['profitMargin'] . '%' }}
                 </span>
                 <span>Margin</span>
@@ -187,24 +181,22 @@
         </div>
 
         {{-- Card 4: Operating Expense Ratio --}}
-        <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-cyan-400/30 flex flex-col justify-between"
-             style="background: linear-gradient(135deg, #0e7490 0%, #0891b2 52%, #0284c7 100%);">
-            <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
-                 style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
-            <div class="relative flex items-start justify-between gap-2">
+        <div class="rounded-2xl p-4 border shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between"
+             style="background: linear-gradient(135deg, #cffafe 0%, #ecfeff 60%, #f0f9ff 100%); border-color: #67e8f9;">
+            <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-100">Expense Ratio</span>
-                    <div class="text-lg sm:text-xl font-black text-white mt-1.5 tabular-nums tracking-tight whitespace-nowrap">
+                    <span class="text-[11px] font-bold uppercase tracking-wider" style="color: #0e7490;">Expense Ratio</span>
+                    <div class="text-lg sm:text-xl font-extrabold mt-1 tabular-nums tracking-tight whitespace-nowrap" style="color: #083344;">
                         {{ $metrics['operatingRatio'] }}%
                     </div>
                 </div>
-                <div class="w-9 h-9 rounded-xl text-white border border-white/25 flex items-center justify-center shrink-0"
-                     style="background: rgba(255,255,255,0.18);">
+                <div class="w-9 h-9 rounded-xl text-white shadow-sm flex items-center justify-center shrink-0"
+                     style="background: linear-gradient(135deg, #06b6d4 0%, #0284c7 100%);">
                     <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
                 </div>
             </div>
-            <div class="relative mt-2.5 pt-2 border-t border-white/20 flex items-center justify-between text-[11px] text-cyan-50/90 font-semibold">
-                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold text-white" style="background: rgba(255,255,255,0.2);">
+            <div class="mt-2.5 pt-2 border-t flex items-center justify-between text-[11px] font-medium" style="border-color: rgba(6,182,212,0.22); color: #155e75;">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold" style="background: rgba(8,145,178,0.14); color: #155e75;">
                     {{ $metrics['healthStatus'] }}
                 </span>
                 <span>Efficiency</span>
