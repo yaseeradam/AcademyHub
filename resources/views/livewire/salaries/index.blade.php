@@ -64,11 +64,6 @@
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                     <span>Staff Salary Profiles</span>
                 </button>
-                <button wire:click="openBulkModal" type="button"
-                        class="px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer {{ $tab === 'bulk' ? 'bg-gradient-to-r from-teal-600 to-cyan-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white/70' }}">
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-                    <span>Bulk Record</span>
-                </button>
                 <button wire:click="$set('tab', 'history')" type="button"
                         class="px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 cursor-pointer {{ $tab === 'history' ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-white/70' }}">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -489,213 +484,6 @@
     @endif
 
     {{-- ══════════════════════════════════════════════════════════════
-         TAB 4: FULL-WIDTH BULK RECORD ALL SALARIES SHEET
-    ══════════════════════════════════════════════════════════════ --}}
-    @if ($tab === 'bulk')
-        @php $bSum = $this->bulkSummary; @endphp
-        <div class="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
-            {{-- Clean Section Header --}}
-            <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-white">
-                <div class="flex items-center gap-3">
-                    <div class="h-10 w-10 rounded-xl flex items-center justify-center text-white shrink-0 shadow-sm"
-                         style="background: linear-gradient(135deg, #10b981 0%, #0d9488 100%);">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-                    </div>
-                    <div>
-                        <h3 class="text-base font-extrabold text-slate-900">Bulk Payroll Entry Sheet</h3>
-                        <p class="text-xs text-slate-500">Enter or adjust salaries for all staff below, check the rows to process, and click Save once.</p>
-                    </div>
-                </div>
-                <button type="button" wire:click="closeBulkModal"
-                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer">
-                    <span>&larr; Back to Payroll</span>
-                </button>
-            </div>
-
-            {{-- Controls Toolbar --}}
-            <div class="px-5 py-3.5 bg-slate-50/80 border-b border-slate-200 flex flex-wrap items-end justify-between gap-3">
-                <div class="flex flex-wrap items-end gap-3">
-                    <div>
-                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Pay Month</label>
-                        <input type="month" wire:model.live="bulkMonth" class="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-800 shadow-2xs focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20" />
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Payment Date</label>
-                        <input type="date" wire:model="bulkDate" class="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 shadow-2xs focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20" />
-                    </div>
-                    <div>
-                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Payment Method</label>
-                        <div class="flex items-center gap-1.5">
-                            <select wire:model="bulkDefaultMethod" class="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 shadow-2xs focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20">
-                                <option value="Bank Transfer">Bank Transfer</option>
-                                <option value="Cash">Cash</option>
-                                <option value="Cheque">Cheque</option>
-                                <option value="POS">POS</option>
-                            </select>
-                            <button type="button" wire:click="bulkApplyMethodToAll"
-                                    class="h-9 px-3 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 shadow-2xs cursor-pointer whitespace-nowrap">
-                                Apply All
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" wire:click="bulkSelectAll(true)"
-                            class="h-9 px-3 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 shadow-2xs cursor-pointer">
-                        Select All
-                    </button>
-                    <button type="button" wire:click="bulkSelectAll(false)"
-                            class="h-9 px-3 rounded-xl text-xs font-bold bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 shadow-2xs cursor-pointer">
-                        Clear
-                    </button>
-                    <button type="button" wire:click="bulkClearAllPaid"
-                            class="h-9 px-3 rounded-xl text-xs font-bold bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 cursor-pointer">
-                        Paid = 0 (Draft)
-                    </button>
-                    <button type="button" wire:click="bulkFillAllNet"
-                            class="h-9 px-3.5 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs cursor-pointer">
-                        Fill Full Net Pay
-                    </button>
-                </div>
-            </div>
-
-            {{-- Full-Width Clean Spreadsheet Table --}}
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse min-w-[920px]">
-                    <thead class="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                        <tr>
-                            <th class="px-4 py-3 w-12 text-center">Pay</th>
-                            <th class="px-4 py-3 min-w-[210px]">Staff Member</th>
-                            <th class="px-3 py-3 text-right w-32">Base ({{ $currency }})</th>
-                            <th class="px-3 py-3 text-right w-28">Allowances</th>
-                            <th class="px-3 py-3 text-right w-28">Deductions</th>
-                            <th class="px-4 py-3 text-right w-32">Net Pay</th>
-                            <th class="px-3 py-3 text-right w-44">Amount Paid ({{ $currency }})</th>
-                            <th class="px-4 py-3 w-40">Method</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100 text-sm">
-                        @forelse ($bulkRows as $uid => $row)
-                            @php
-                                $rBase = max(0.0, (float) ($row['base_salary'] !== '' ? $row['base_salary'] : 0));
-                                $rAllow = max(0.0, (float) ($row['allowances'] !== '' ? $row['allowances'] : 0));
-                                $rDed = max(0.0, (float) ($row['deductions'] !== '' ? $row['deductions'] : 0));
-                                $rNet = max(0.0, round($rBase + $rAllow - $rDed, 2));
-                                $isPaidAlready = ($row['existing_status'] ?? '') === 'paid';
-                                $isDisabled = ! empty($row['is_restricted']) || $isPaidAlready;
-                            @endphp
-                            <tr wire:key="bulk-row-{{ $uid }}"
-                                class="transition-colors {{ $isDisabled ? 'bg-slate-50/70 opacity-65' : (! empty($row['selected']) ? 'bg-emerald-50/30 hover:bg-emerald-50/50' : 'bg-white hover:bg-slate-50') }}">
-                                <td class="px-4 py-3 text-center">
-                                    <input type="checkbox"
-                                           wire:model.live="bulkRows.{{ $uid }}.selected"
-                                           @disabled($isDisabled)
-                                           class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer disabled:cursor-not-allowed" />
-                                </td>
-                                <td class="px-4 py-3">
-                                    <div class="font-bold text-slate-900 leading-tight">{{ $row['name'] }}</div>
-                                    <div class="flex flex-wrap items-center gap-1.5 mt-1 text-[10px]">
-                                        <span class="capitalize text-slate-500 font-semibold">{{ $row['role'] }}</span>
-                                        @if (! empty($row['is_restricted']))
-                                            <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">Admin Only</span>
-                                        @elseif ($isPaidAlready)
-                                            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-bold">Paid</span>
-                                        @elseif (($row['existing_status'] ?? '') === 'part_paid')
-                                            <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">Part Paid</span>
-                                        @elseif (($row['existing_status'] ?? '') === 'draft')
-                                            <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-bold">Draft</span>
-                                        @elseif (! $row['has_profile'])
-                                            <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-semibold">New Profile</span>
-                                        @endif
-                                    </div>
-                                </td>
-                                <td class="px-3 py-3">
-                                    <input type="number" step="0.01" min="0"
-                                           wire:model.blur="bulkRows.{{ $uid }}.base_salary"
-                                           @disabled($isDisabled)
-                                           placeholder="0.00"
-                                           class="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-right text-xs font-mono font-bold text-slate-900 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 disabled:bg-slate-100" />
-                                </td>
-                                <td class="px-3 py-3">
-                                    <input type="number" step="0.01" min="0"
-                                           wire:model.blur="bulkRows.{{ $uid }}.allowances"
-                                           @disabled($isDisabled)
-                                           class="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-right text-xs font-mono font-semibold text-emerald-700 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 disabled:bg-slate-100" />
-                                </td>
-                                <td class="px-3 py-3">
-                                    <input type="number" step="0.01" min="0"
-                                           wire:model.blur="bulkRows.{{ $uid }}.deductions"
-                                           @disabled($isDisabled)
-                                           class="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-right text-xs font-mono font-semibold text-rose-600 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20 disabled:bg-slate-100" />
-                                </td>
-                                <td class="px-4 py-3 text-right font-mono text-sm font-extrabold text-indigo-900 whitespace-nowrap">
-                                    {{ $currency }}{{ number_format($rNet, 2) }}
-                                </td>
-                                <td class="px-3 py-3">
-                                    <div class="flex items-center gap-1.5">
-                                        <input type="number" step="0.01" min="0"
-                                               wire:model.blur="bulkRows.{{ $uid }}.amount_paid"
-                                               @disabled($isDisabled)
-                                               class="h-9 w-full rounded-xl border border-emerald-200 bg-white px-2.5 text-right text-xs font-mono font-bold text-emerald-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 disabled:bg-slate-100" />
-                                        @if (! $isDisabled)
-                                            <button type="button" wire:click="bulkFillRowNet({{ $uid }})" title="Fill Full Net Pay"
-                                                    class="h-9 px-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold border border-emerald-200 shrink-0 cursor-pointer">
-                                                Full
-                                            </button>
-                                        @endif
-                                    </div>
-                                </td>
-                                <td class="px-4 py-3">
-                                    <select wire:model="bulkRows.{{ $uid }}.payment_method" @disabled($isDisabled)
-                                            class="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 disabled:bg-slate-100">
-                                        <option value="Bank Transfer">Bank Transfer</option>
-                                        <option value="Cash">Cash</option>
-                                        <option value="Cheque">Cheque</option>
-                                        <option value="POS">POS</option>
-                                    </select>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="8" class="px-6 py-12 text-center text-sm text-slate-500">No active staff members found.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-
-            {{-- Clean Summary & Save Bar --}}
-            <div class="px-5 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                <div class="flex flex-wrap items-center gap-4 text-xs">
-                    <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
-                        <input type="checkbox" wire:model="bulkSaveAsProfiles" class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
-                        <span>Auto-save new salary profiles</span>
-                    </label>
-                    <div class="flex flex-wrap items-center gap-3 text-slate-600">
-                        <span>Selected: <strong class="text-slate-900">{{ $bSum['count'] }}</strong></span>
-                        <span>&bull;</span>
-                        <span>Total Net: <strong class="font-mono text-indigo-900">{{ $currency }}{{ number_format($bSum['total_net'], 2) }}</strong></span>
-                        <span>&bull;</span>
-                        <span>Paying Now: <strong class="font-mono text-emerald-700">{{ $currency }}{{ number_format($bSum['total_paying'], 2) }}</strong></span>
-                    </div>
-                </div>
-                <div class="flex items-center gap-2.5">
-                    <button type="button" wire:click="closeBulkModal"
-                            class="h-10 px-4 rounded-xl text-xs font-bold text-slate-700 bg-white border border-slate-200 hover:bg-slate-100 cursor-pointer">
-                        Cancel
-                    </button>
-                    <button type="button" wire:click="saveBulkPayroll" wire:loading.attr="disabled"
-                            class="h-10 px-5 rounded-xl text-xs font-extrabold text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-sm cursor-pointer disabled:opacity-60">
-                        <span wire:loading.remove wire:target="saveBulkPayroll">Save Selected ({{ $bSum['count'] }}) Salaries</span>
-                        <span wire:loading wire:target="saveBulkPayroll">Saving...</span>
-                    </button>
-                </div>
-            </div>
-        </div>
-    @endif
-
-    {{-- ══════════════════════════════════════════════════════════════
          TAB 3: FULL PAYMENT HISTORY
     ══════════════════════════════════════════════════════════════ --}}
     @if ($tab === 'history')
@@ -985,6 +773,210 @@
                         </button>
                     </div>
                 </form>
+            </div>
+        </div>
+    @endif
+
+    {{-- ══════════════════════════════════════════════════════════════
+         MODAL 4: BULK RECORD SALARIES (COMPACT BORDERED MODAL)
+    ══════════════════════════════════════════════════════════════ --}}
+    @if ($showBulkModal)
+        @php $bSum = $this->bulkSummary; @endphp
+        <div class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+             style="background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(3px);">
+            <div class="w-full max-w-4xl rounded-2xl bg-white shadow-2xl border border-slate-300 flex flex-col overflow-hidden"
+                 style="max-height: 82vh;">
+                {{-- Header --}}
+                <div class="px-5 py-3.5 bg-white border-b border-slate-200 flex items-center justify-between gap-3 shrink-0">
+                    <div>
+                        <h3 class="text-base font-extrabold text-slate-900">Bulk Record Staff Salaries</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Edit salaries below, check the staff to process, and save all in one click.</p>
+                    </div>
+                    <button type="button" wire:click="closeBulkModal"
+                            class="h-8 w-8 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center text-lg leading-none cursor-pointer">&times;</button>
+                </div>
+
+                {{-- Compact Toolbar --}}
+                <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-end justify-between gap-2.5 shrink-0">
+                    <div class="flex flex-wrap items-end gap-2">
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">Month</label>
+                            <input type="month" wire:model.live="bulkMonth"
+                                   class="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-bold text-slate-800" />
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">Pay Date</label>
+                            <input type="date" wire:model="bulkDate"
+                                   class="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-semibold text-slate-800" />
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-0.5">Method</label>
+                            <div class="flex items-center gap-1">
+                                <select wire:model="bulkDefaultMethod"
+                                        class="h-8 rounded-lg border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-800">
+                                    <option value="Bank Transfer">Bank Transfer</option>
+                                    <option value="Cash">Cash</option>
+                                    <option value="Cheque">Cheque</option>
+                                    <option value="POS">POS</option>
+                                </select>
+                                <button type="button" wire:click="bulkApplyMethodToAll"
+                                        class="h-8 px-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer whitespace-nowrap">
+                                    Apply All
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" wire:click="bulkSelectAll(true)"
+                                class="h-8 px-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer">
+                            All
+                        </button>
+                        <button type="button" wire:click="bulkSelectAll(false)"
+                                class="h-8 px-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer">
+                            None
+                        </button>
+                        <button type="button" wire:click="bulkClearAllPaid"
+                                class="h-8 px-2.5 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-[11px] font-bold text-amber-800 cursor-pointer">
+                            Paid = 0
+                        </button>
+                        <button type="button" wire:click="bulkFillAllNet"
+                                class="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-[11px] font-bold text-white cursor-pointer">
+                            Fill Full Net
+                        </button>
+                    </div>
+                </div>
+
+                {{-- Scrollable Bordered Table --}}
+                <div class="flex-1 overflow-auto p-4 bg-white">
+                    <div class="rounded-xl border border-slate-300 overflow-x-auto">
+                        <table class="w-full text-left border-collapse min-w-[700px]">
+                            <thead class="bg-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-600 border-b border-slate-300">
+                                <tr>
+                                    <th class="px-2.5 py-2 w-9 text-center border-r border-slate-200">Pay</th>
+                                    <th class="px-3 py-2 border-r border-slate-200">Staff</th>
+                                    <th class="px-2 py-2 text-right w-24 border-r border-slate-200">Base</th>
+                                    <th class="px-2 py-2 text-right w-20 border-r border-slate-200">Allow.</th>
+                                    <th class="px-2 py-2 text-right w-20 border-r border-slate-200">Ded.</th>
+                                    <th class="px-2.5 py-2 text-right w-24 border-r border-slate-200">Net Pay</th>
+                                    <th class="px-2 py-2 text-right w-32 border-r border-slate-200">Paid Now</th>
+                                    <th class="px-2 py-2 w-32">Method</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-200 text-xs">
+                                @forelse ($bulkRows as $uid => $row)
+                                    @php
+                                        $rBase = max(0.0, (float) ($row['base_salary'] !== '' ? $row['base_salary'] : 0));
+                                        $rAllow = max(0.0, (float) ($row['allowances'] !== '' ? $row['allowances'] : 0));
+                                        $rDed = max(0.0, (float) ($row['deductions'] !== '' ? $row['deductions'] : 0));
+                                        $rNet = max(0.0, round($rBase + $rAllow - $rDed, 2));
+                                        $isPaidAlready = ($row['existing_status'] ?? '') === 'paid';
+                                        $isDisabled = ! empty($row['is_restricted']) || $isPaidAlready;
+                                    @endphp
+                                    <tr wire:key="bulk-row-{{ $uid }}"
+                                        class="{{ $isDisabled ? 'bg-slate-50 opacity-65' : (! empty($row['selected']) ? 'bg-emerald-50/40' : 'bg-white') }}">
+                                        <td class="px-2.5 py-2 text-center border-r border-slate-200">
+                                            <input type="checkbox"
+                                                   wire:model.live="bulkRows.{{ $uid }}.selected"
+                                                   @disabled($isDisabled)
+                                                   class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer disabled:cursor-not-allowed" />
+                                        </td>
+                                        <td class="px-3 py-2 border-r border-slate-200">
+                                            <div class="font-bold text-slate-900 leading-tight">{{ $row['name'] }}</div>
+                                            <div class="flex flex-wrap items-center gap-1 mt-0.5 text-[10px]">
+                                                <span class="capitalize text-slate-500">{{ $row['role'] }}</span>
+                                                @if (! empty($row['is_restricted']))
+                                                    <span class="px-1.5 rounded bg-amber-100 text-amber-800 font-bold">Admin Only</span>
+                                                @elseif ($isPaidAlready)
+                                                    <span class="px-1.5 rounded bg-emerald-100 text-emerald-800 font-bold">Paid</span>
+                                                @elseif (($row['existing_status'] ?? '') === 'part_paid')
+                                                    <span class="px-1.5 rounded bg-amber-100 text-amber-800 font-bold">Part Paid</span>
+                                                @elseif (($row['existing_status'] ?? '') === 'draft')
+                                                    <span class="px-1.5 rounded bg-indigo-50 text-indigo-700 font-bold">Draft</span>
+                                                @endif
+                                            </div>
+                                        </td>
+                                        <td class="px-1.5 py-1.5 border-r border-slate-200">
+                                            <input type="number" step="0.01" min="0"
+                                                   wire:model.blur="bulkRows.{{ $uid }}.base_salary"
+                                                   @disabled($isDisabled)
+                                                   placeholder="0"
+                                                   class="h-8 w-full rounded-md border border-slate-300 bg-white px-2 text-right font-mono font-bold text-slate-900 disabled:bg-slate-100" />
+                                        </td>
+                                        <td class="px-1.5 py-1.5 border-r border-slate-200">
+                                            <input type="number" step="0.01" min="0"
+                                                   wire:model.blur="bulkRows.{{ $uid }}.allowances"
+                                                   @disabled($isDisabled)
+                                                   class="h-8 w-full rounded-md border border-slate-300 bg-white px-1.5 text-right font-mono text-emerald-700 disabled:bg-slate-100" />
+                                        </td>
+                                        <td class="px-1.5 py-1.5 border-r border-slate-200">
+                                            <input type="number" step="0.01" min="0"
+                                                   wire:model.blur="bulkRows.{{ $uid }}.deductions"
+                                                   @disabled($isDisabled)
+                                                   class="h-8 w-full rounded-md border border-slate-300 bg-white px-1.5 text-right font-mono text-rose-600 disabled:bg-slate-100" />
+                                        </td>
+                                        <td class="px-2.5 py-2 text-right font-mono font-extrabold text-indigo-900 border-r border-slate-200 whitespace-nowrap">
+                                            {{ $currency }}{{ number_format($rNet, 2) }}
+                                        </td>
+                                        <td class="px-1.5 py-1.5 border-r border-slate-200">
+                                            <div class="flex items-center gap-1">
+                                                <input type="number" step="0.01" min="0"
+                                                       wire:model.blur="bulkRows.{{ $uid }}.amount_paid"
+                                                       @disabled($isDisabled)
+                                                       class="h-8 w-full rounded-md border border-emerald-300 bg-white px-1.5 text-right font-mono font-bold text-emerald-800 disabled:bg-slate-100" />
+                                                @if (! $isDisabled)
+                                                    <button type="button" wire:click="bulkFillRowNet({{ $uid }})" title="Fill Full Net"
+                                                            class="h-8 px-1.5 rounded-md border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-[10px] font-bold shrink-0 cursor-pointer">
+                                                        Full
+                                                    </button>
+                                                @endif
+                                            </div>
+                                        </td>
+                                        <td class="px-1.5 py-1.5">
+                                            <select wire:model="bulkRows.{{ $uid }}.payment_method" @disabled($isDisabled)
+                                                    class="h-8 w-full rounded-md border border-slate-300 bg-white px-1.5 text-xs font-semibold text-slate-800 disabled:bg-slate-100">
+                                                <option value="Bank Transfer">Bank Transfer</option>
+                                                <option value="Cash">Cash</option>
+                                                <option value="Cheque">Cheque</option>
+                                                <option value="POS">POS</option>
+                                            </select>
+                                        </td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="8" class="px-6 py-8 text-center text-sm text-slate-500">No active staff members found.</td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                {{-- Footer --}}
+                <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+                    <div class="flex flex-wrap items-center gap-3 text-xs">
+                        <label class="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
+                            <input type="checkbox" wire:model="bulkSaveAsProfiles" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+                            <span>Save new profiles</span>
+                        </label>
+                        <span class="text-slate-600">
+                            Selected: <strong class="text-slate-900">{{ $bSum['count'] }}</strong> &bull;
+                            Net: <strong class="font-mono text-indigo-900">{{ $currency }}{{ number_format($bSum['total_net'], 2) }}</strong> &bull;
+                            Paying: <strong class="font-mono text-emerald-700">{{ $currency }}{{ number_format($bSum['total_paying'], 2) }}</strong>
+                        </span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" wire:click="closeBulkModal"
+                                class="h-9 px-3.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer">
+                            Cancel
+                        </button>
+                        <button type="button" wire:click="saveBulkPayroll" wire:loading.attr="disabled"
+                                class="h-9 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-extrabold text-white shadow-xs cursor-pointer disabled:opacity-60">
+                            <span wire:loading.remove wire:target="saveBulkPayroll">Save Selected ({{ $bSum['count'] }})</span>
+                            <span wire:loading wire:target="saveBulkPayroll">Saving...</span>
+                        </button>
+                    </div>
+                </div>
             </div>
         </div>
     @endif
