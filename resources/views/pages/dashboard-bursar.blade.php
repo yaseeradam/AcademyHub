@@ -120,35 +120,67 @@
 @section('content')
     <div class="space-y-4">
         <section>
-            <div class="relative overflow-hidden rounded-xl bg-gradient-to-r from-emerald-700 to-teal-700 shadow-sm px-5 py-4 sm:px-6 sm:py-5">
-                <div class="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div class="relative overflow-hidden rounded-2xl shadow-md px-5 py-5 sm:px-7 sm:py-6 border border-emerald-500/30"
+                 style="background: linear-gradient(135deg, #064e3b 0%, #0f766e 52%, #0369a1 100%);">
+                {{-- Subtle decorative ambient glows --}}
+                <div class="pointer-events-none absolute -top-14 -right-14 h-48 w-48 rounded-full"
+                     style="background: radial-gradient(circle, rgba(52,211,153,0.28) 0%, rgba(52,211,153,0) 70%);"></div>
+                <div class="pointer-events-none absolute -bottom-16 left-1/3 h-44 w-44 rounded-full"
+                     style="background: radial-gradient(circle, rgba(56,189,248,0.22) 0%, rgba(56,189,248,0) 70%);"></div>
+
+                <div class="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                     <div class="min-w-0">
                         <div class="flex flex-wrap items-center gap-2">
-                            <span class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-50">
+                            <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold text-emerald-50 border border-white/20"
+                                  style="background: rgba(255,255,255,0.14);">
                                 <span class="h-1.5 w-1.5 rounded-full bg-emerald-300"></span>
-                                Finance Dashboard
+                                Finance &amp; Bursary Command
                             </span>
-                            <span class="inline-flex items-center rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                            <span class="inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold text-white border border-white/20"
+                                  style="background: rgba(255,255,255,0.14);">
                                 {{ $currentTerm ? $currentTerm->name : 'No Active Term' }}
                             </span>
+                            <span class="inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold text-amber-100 border border-amber-300/30"
+                                  style="background: rgba(245,158,11,0.18);">
+                                {{ $todayLabel }}
+                            </span>
                         </div>
-                        <h1 class="mt-1.5 text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+                        <h1 class="mt-2.5 text-xl sm:text-2xl font-black tracking-tight text-white">
                             {{ $schoolName }}
                         </h1>
-                        <p class="text-xs text-emerald-100/90 mt-0.5">
-                            Today's collection: <span class="font-bold text-white tabular-nums">{{ config('academyhub.currency_symbol') }}{{ number_format($feesCollectedToday, 2) }}</span>
+                        <p class="text-xs sm:text-sm text-emerald-100 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                            <span>
+                                Today's collection:
+                                <span class="font-extrabold text-white tabular-nums">{{ config('academyhub.currency_symbol') }}{{ number_format($feesCollectedToday, 2) }}</span>
+                            </span>
+                            <span class="text-emerald-200/70">&bull;</span>
+                            <span>
+                                This month:
+                                <span class="font-extrabold text-white tabular-nums">{{ config('academyhub.currency_symbol') }}{{ number_format($feesCollectedThisMonth, 2) }}</span>
+                            </span>
                         </p>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2 shrink-0">
-                        <a href="{{ route('billing.index') }}" class="inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-xs sm:text-sm font-bold text-emerald-700 shadow-xs hover:bg-emerald-50 transition-colors">
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                        <a href="{{ route('billing.index') }}"
+                           class="inline-flex items-center gap-1.5 rounded-xl bg-white px-4 py-2.5 text-xs sm:text-sm font-extrabold text-emerald-800 shadow-sm hover:bg-emerald-50 transition-all">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
                                 <line x1="12" y1="5" x2="12" y2="19"/>
                                 <line x1="5" y1="12" x2="19" y2="12"/>
                             </svg>
                             Record Payment
                         </a>
-                        <a href="{{ route('billing.export.transactions') }}" class="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-3.5 py-2 text-xs sm:text-sm font-bold text-white hover:bg-white/25 transition-colors">
+                        <a href="{{ route('billing.receipt-settings') }}"
+                           class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-white border border-white/25 hover:bg-white/20 transition-all"
+                           style="background: rgba(255,255,255,0.14);">
+                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+                            </svg>
+                            Receipt Designs
+                        </a>
+                        <a href="{{ route('billing.export.transactions') }}"
+                           class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-bold text-white border border-white/25 hover:bg-white/20 transition-all"
+                           style="background: rgba(255,255,255,0.14);">
                             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                                 <polyline points="7 10 12 15 17 10"/>
