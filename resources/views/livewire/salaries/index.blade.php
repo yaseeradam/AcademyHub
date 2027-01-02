@@ -76,62 +76,78 @@
         $salSize    = static fn (string $s): string => strlen($s) > 15 ? 'text-sm sm:text-base' : (strlen($s) > 12 ? 'text-base sm:text-lg' : 'text-lg sm:text-xl');
     @endphp
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        <div class="rounded-xl bg-gradient-to-br from-indigo-50 via-violet-50/50 to-white border border-indigo-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
-            <div class="flex items-start justify-between gap-2">
+        <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-indigo-400/30"
+             style="background: linear-gradient(135deg, #4338ca 0%, #4f46e5 52%, #7c3aed 100%);">
+            <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
+                 style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
+            <div class="relative flex items-start justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">Expected ({{ $monthLabel }})</span>
-                    <div title="{{ $salExpStr }}" class="mt-1 {{ $salSize($salExpStr) }} font-extrabold text-indigo-950 tabular-nums truncate">{{ $salExpStr }}</div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-100">Expected ({{ $monthLabel }})</span>
+                    <div title="{{ $salExpStr }}" class="mt-1.5 {{ $salSize($salExpStr) }} font-black text-white tabular-nums truncate">{{ $salExpStr }}</div>
                 </div>
-                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-xs flex items-center justify-center shrink-0">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                <div class="w-9 h-9 rounded-xl text-white border border-white/25 flex items-center justify-center shrink-0"
+                     style="background: rgba(255,255,255,0.18);">
+                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
                 </div>
             </div>
-            <div class="mt-2 pt-2 border-t border-indigo-200/60 text-[11px] text-indigo-800/80 font-medium">
+            <div class="relative mt-2.5 pt-2 border-t border-white/20 text-[11px] text-indigo-50/90 font-semibold">
                 {{ $kpis['has_generated'] ? 'Generated monthly payroll' : 'Estimated from active profiles' }}
             </div>
         </div>
 
-        <div class="rounded-xl bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white border border-emerald-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
-            <div class="flex items-start justify-between gap-2">
+        <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-emerald-400/30"
+             style="background: linear-gradient(135deg, #047857 0%, #059669 52%, #0d9488 100%);">
+            <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
+                 style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
+            <div class="relative flex items-start justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Paid This Month</span>
-                    <div title="{{ $salPaidStr }}" class="mt-1 {{ $salSize($salPaidStr) }} font-extrabold text-emerald-950 tabular-nums truncate">{{ $salPaidStr }}</div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-100">Paid This Month</span>
+                    <div title="{{ $salPaidStr }}" class="mt-1.5 {{ $salSize($salPaidStr) }} font-black text-white tabular-nums truncate">{{ $salPaidStr }}</div>
                 </div>
-                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs flex items-center justify-center shrink-0">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7"/></svg>
+                <div class="w-9 h-9 rounded-xl text-white border border-white/25 flex items-center justify-center shrink-0"
+                     style="background: rgba(255,255,255,0.18);">
+                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M5 13l4 4L19 7"/></svg>
                 </div>
             </div>
-            <div class="mt-2 pt-2 border-t border-emerald-200/60 text-[11px] text-emerald-800/80 font-medium">
+            <div class="relative mt-2.5 pt-2 border-t border-white/20 text-[11px] text-emerald-50/90 font-semibold">
                 Disbursed for {{ $monthLabel }}
             </div>
         </div>
 
-        <div class="rounded-xl bg-gradient-to-br from-rose-50 via-pink-50/50 to-white border border-rose-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
-            <div class="flex items-start justify-between gap-2">
+        <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-rose-400/30"
+             style="background: linear-gradient(135deg, #be123c 0%, #e11d48 52%, #db2777 100%);">
+            <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
+                 style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
+            <div class="relative flex items-start justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-rose-700">Pending Balance</span>
-                    <div title="{{ $salPendStr }}" class="mt-1 {{ $salSize($salPendStr) }} font-extrabold text-rose-950 tabular-nums truncate">{{ $salPendStr }}</div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-rose-100">Pending Balance</span>
+                    <div title="{{ $salPendStr }}" class="mt-1.5 {{ $salSize($salPendStr) }} font-black text-white tabular-nums truncate">{{ $salPendStr }}</div>
                 </div>
-                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-xs flex items-center justify-center shrink-0">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <div class="w-9 h-9 rounded-xl text-white border border-white/25 flex items-center justify-center shrink-0"
+                     style="background: rgba(255,255,255,0.18);">
+                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 </div>
             </div>
-            <div class="mt-2 pt-2 border-t border-rose-200/60 text-[11px] text-rose-800/80 font-medium">
+            <div class="relative mt-2.5 pt-2 border-t border-white/20 text-[11px] text-rose-50/90 font-semibold">
                 Remaining unpaid salaries
             </div>
         </div>
 
-        <div class="rounded-xl bg-gradient-to-br from-amber-50 via-orange-50/50 to-white border border-amber-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow">
-            <div class="flex items-start justify-between gap-2">
+        <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-amber-300/30"
+             style="background: linear-gradient(135deg, #b45309 0%, #d97706 52%, #ea580c 100%);">
+            <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
+                 style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
+            <div class="relative flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Staff Paid</span>
-                    <div class="mt-1 text-lg sm:text-xl font-extrabold text-amber-950 tabular-nums whitespace-nowrap">{{ $kpis['paid_count'] }} / {{ $kpis['total_count'] }}</div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-100">Staff Paid</span>
+                    <div class="mt-1.5 text-lg sm:text-xl font-black text-white tabular-nums whitespace-nowrap">{{ $kpis['paid_count'] }} / {{ $kpis['total_count'] }}</div>
                 </div>
-                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-xs flex items-center justify-center shrink-0">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                <div class="w-9 h-9 rounded-xl text-white border border-white/25 flex items-center justify-center shrink-0"
+                     style="background: rgba(255,255,255,0.18);">
+                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                 </div>
             </div>
-            <div class="mt-2 pt-2 border-t border-amber-200/60 text-[11px] text-amber-800/80 font-medium">
+            <div class="relative mt-2.5 pt-2 border-t border-white/20 text-[11px] text-amber-50/90 font-semibold">
                 {{ $kpis['profiled_count'] }} active salary profile(s)
             </div>
         </div>

@@ -74,55 +74,67 @@
         @endphp
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
             {{-- Total Income --}}
-            <div class="rounded-xl bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white border border-emerald-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex items-center justify-between gap-3">
-                <div class="min-w-0 flex-1">
+            <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-emerald-400/30 flex items-center justify-between gap-3"
+                 style="background: linear-gradient(135deg, #047857 0%, #059669 52%, #0d9488 100%);">
+                <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
+                     style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
+                <div class="relative min-w-0 flex-1">
                     <div class="flex items-center gap-1.5">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                        <p class="text-[11px] font-bold text-emerald-700 uppercase tracking-wider truncate">Total Income</p>
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-200"></span>
+                        <p class="text-[11px] font-bold text-emerald-100 uppercase tracking-wider truncate">Total Income</p>
                     </div>
-                    <h3 title="{{ $fmtInc }}" class="mt-1 {{ $moneySize($fmtInc) }} font-extrabold text-emerald-950 tabular-nums tracking-tight truncate">
+                    <h3 title="{{ $fmtInc }}" class="mt-1 {{ $moneySize($fmtInc) }} font-black text-white tabular-nums tracking-tight truncate">
                         {{ $fmtInc }}
                     </h3>
-                    <p class="mt-0.5 text-[11px] font-medium text-emerald-800/75">All-time verified fees</p>
+                    <p class="mt-1 text-[11px] font-semibold text-emerald-50/90">All-time verified fees</p>
                 </div>
-                <div class="h-9 w-9 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs flex items-center justify-center shrink-0">
-                    <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"></path></svg>
+                <div class="relative h-10 w-10 rounded-xl text-white border border-white/25 flex items-center justify-center shrink-0"
+                     style="background: rgba(255,255,255,0.18);">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M12 4v16m8-8H4"></path></svg>
                 </div>
             </div>
 
             {{-- Total Expenses --}}
-            <div class="rounded-xl bg-gradient-to-br from-rose-50 via-pink-50/50 to-white border border-rose-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex items-center justify-between gap-3">
-                <div class="min-w-0 flex-1">
+            <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-rose-400/30 flex items-center justify-between gap-3"
+                 style="background: linear-gradient(135deg, #be123c 0%, #e11d48 52%, #db2777 100%);">
+                <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
+                     style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
+                <div class="relative min-w-0 flex-1">
                     <div class="flex items-center gap-1.5">
-                        <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
-                        <p class="text-[11px] font-bold text-rose-700 uppercase tracking-wider truncate">Bursary Expenses</p>
+                        <span class="w-1.5 h-1.5 rounded-full bg-rose-200"></span>
+                        <p class="text-[11px] font-bold text-rose-100 uppercase tracking-wider truncate">Bursary Expenses</p>
                     </div>
-                    <h3 title="{{ $fmtExp }}" class="mt-1 {{ $moneySize($fmtExp) }} font-extrabold text-rose-950 tabular-nums tracking-tight truncate">
+                    <h3 title="{{ $fmtExp }}" class="mt-1 {{ $moneySize($fmtExp) }} font-black text-white tabular-nums tracking-tight truncate">
                         {{ $fmtExp }}
                     </h3>
-                    <p class="mt-0.5 text-[11px] font-medium text-rose-800/75">Direct expense vouchers</p>
+                    <p class="mt-1 text-[11px] font-semibold text-rose-50/90">Direct expense vouchers</p>
                 </div>
-                <div class="h-9 w-9 rounded-lg bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-xs flex items-center justify-center shrink-0">
-                    <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M20 12H4"></path></svg>
+                <div class="relative h-10 w-10 rounded-xl text-white border border-white/25 flex items-center justify-center shrink-0"
+                     style="background: rgba(255,255,255,0.18);">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4" d="M20 12H4"></path></svg>
                 </div>
             </div>
 
             {{-- Net Balance --}}
-            <div class="rounded-xl bg-gradient-to-br {{ $this->netBalance >= 0 ? 'from-indigo-50 via-violet-50/50 to-white border-indigo-200/90' : 'from-rose-50 via-pink-50/50 to-white border-rose-200/90' }} border p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex items-center justify-between gap-3">
-                <div class="min-w-0 flex-1">
+            <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border {{ $this->netBalance >= 0 ? 'border-indigo-400/30' : 'border-rose-400/30' }} flex items-center justify-between gap-3"
+                 style="background: {{ $this->netBalance >= 0 ? 'linear-gradient(135deg, #4338ca 0%, #4f46e5 52%, #7c3aed 100%)' : 'linear-gradient(135deg, #9f1239 0%, #be123c 52%, #e11d48 100%)' }};">
+                <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
+                     style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
+                <div class="relative min-w-0 flex-1">
                     <div class="flex items-center gap-1.5">
-                        <span class="w-1.5 h-1.5 rounded-full {{ $this->netBalance >= 0 ? 'bg-indigo-500' : 'bg-rose-500' }}"></span>
-                        <p class="text-[11px] font-bold {{ $this->netBalance >= 0 ? 'text-indigo-700' : 'text-rose-700' }} uppercase tracking-wider truncate">Net Fee Ledger</p>
+                        <span class="w-1.5 h-1.5 rounded-full {{ $this->netBalance >= 0 ? 'bg-indigo-200' : 'bg-rose-200' }}"></span>
+                        <p class="text-[11px] font-bold {{ $this->netBalance >= 0 ? 'text-indigo-100' : 'text-rose-100' }} uppercase tracking-wider truncate">Net Fee Ledger</p>
                     </div>
-                    <h3 title="{{ $fmtNet }}" class="mt-1 {{ $moneySize($fmtNet) }} font-extrabold tabular-nums tracking-tight truncate {{ $this->netBalance >= 0 ? 'text-indigo-950' : 'text-rose-950' }}">
+                    <h3 title="{{ $fmtNet }}" class="mt-1 {{ $moneySize($fmtNet) }} font-black tabular-nums tracking-tight truncate text-white">
                         {{ $fmtNet }}
                     </h3>
-                    <p class="mt-0.5 text-[11px] font-medium {{ $this->netBalance >= 0 ? 'text-indigo-800/75' : 'text-rose-800/75' }}">
+                    <p class="mt-1 text-[11px] font-semibold {{ $this->netBalance >= 0 ? 'text-indigo-50/90' : 'text-rose-50/90' }}">
                         {{ $this->netBalance >= 0 ? 'Fees less expense vouchers' : 'Net voucher deficit' }}
                     </p>
                 </div>
-                <div class="h-9 w-9 rounded-lg {{ $this->netBalance >= 0 ? 'bg-gradient-to-br from-indigo-500 to-violet-600' : 'bg-gradient-to-br from-rose-500 to-pink-600' }} text-white shadow-xs flex items-center justify-center shrink-0">
-                    <svg class="h-4.5 w-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"></path></svg>
+                <div class="relative h-10 w-10 rounded-xl text-white border border-white/25 flex items-center justify-center shrink-0"
+                     style="background: rgba(255,255,255,0.18);">
+                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"></path></svg>
                 </div>
             </div>
         </div>

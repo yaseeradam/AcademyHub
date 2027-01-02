@@ -46,62 +46,78 @@
         $prSize   = static fn (string $s): string => strlen($s) > 15 ? 'text-sm sm:text-base' : (strlen($s) > 12 ? 'text-base sm:text-lg' : 'text-lg sm:text-xl');
     @endphp
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        <div class="rounded-xl bg-gradient-to-br from-slate-100/90 via-indigo-50/40 to-white border border-slate-300/80 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
-            <div class="flex items-start justify-between gap-2">
+        <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-slate-500/30 flex flex-col justify-between"
+             style="background: linear-gradient(135deg, #1e293b 0%, #334155 55%, #475569 100%);">
+            <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
+                 style="background: radial-gradient(circle, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0) 70%);"></div>
+            <div class="relative flex items-start justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-700">Total Spend</span>
-                    <div title="{{ $prAllStr }}" class="{{ $prSize($prAllStr) }} font-extrabold text-slate-900 mt-1 tabular-nums tracking-tight truncate">{{ $prAllStr }}</div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-200">Total Spend</span>
+                    <div title="{{ $prAllStr }}" class="{{ $prSize($prAllStr) }} font-black text-white mt-1.5 tabular-nums tracking-tight truncate">{{ $prAllStr }}</div>
                 </div>
-                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-slate-700 to-slate-900 text-white shadow-xs flex items-center justify-center shrink-0">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>
+                <div class="w-9 h-9 rounded-xl text-white border border-white/25 flex items-center justify-center shrink-0"
+                     style="background: rgba(255,255,255,0.16);">
+                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>
                 </div>
             </div>
-            <div class="mt-2.5 pt-2 border-t border-slate-200/70 text-[11px] text-slate-600 font-medium">
+            <div class="relative mt-2.5 pt-2 border-t border-white/20 text-[11px] text-slate-100/90 font-semibold">
                 {{ number_format($totalItemsCount) }} purchase record(s) logged
             </div>
         </div>
 
-        <div class="rounded-xl bg-gradient-to-br from-indigo-50 via-violet-50/50 to-white border border-indigo-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
-            <div class="flex items-start justify-between gap-2">
+        <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-indigo-400/30 flex flex-col justify-between"
+             style="background: linear-gradient(135deg, #4338ca 0%, #4f46e5 52%, #7c3aed 100%);">
+            <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
+                 style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
+            <div class="relative flex items-start justify-between gap-2">
                 <div class="min-w-0 flex-1">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-700">{{ $monthCardTitle }}</span>
-                    <div title="{{ $prMonStr }}" class="{{ $prSize($prMonStr) }} font-extrabold text-indigo-950 mt-1 tabular-nums tracking-tight truncate">{{ $prMonStr }}</div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-100">{{ $monthCardTitle }}</span>
+                    <div title="{{ $prMonStr }}" class="{{ $prSize($prMonStr) }} font-black text-white mt-1.5 tabular-nums tracking-tight truncate">{{ $prMonStr }}</div>
                 </div>
-                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-xs flex items-center justify-center shrink-0">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                <div class="w-9 h-9 rounded-xl text-white border border-white/25 flex items-center justify-center shrink-0"
+                     style="background: rgba(255,255,255,0.18);">
+                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                 </div>
             </div>
-            <div class="mt-2.5 pt-2 border-t border-indigo-200/60 text-[11px] text-indigo-800/80 font-medium">
+            <div class="relative mt-2.5 pt-2 border-t border-white/20 text-[11px] text-indigo-50/90 font-semibold">
                 {{ $monthCardSubtitle }}
             </div>
         </div>
 
-        <div class="rounded-xl bg-gradient-to-br from-emerald-50 via-teal-50/50 to-white border border-emerald-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
-            <div class="flex items-start justify-between gap-2">
+        <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-emerald-400/30 flex flex-col justify-between"
+             style="background: linear-gradient(135deg, #047857 0%, #059669 52%, #0d9488 100%);">
+            <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
+                 style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
+            <div class="relative flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Tracked Assets</span>
-                    <div class="text-lg sm:text-xl font-extrabold text-emerald-950 mt-1 tabular-nums tracking-tight whitespace-nowrap">{{ number_format($totalAssetsCount) }} Items</div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-100">Tracked Assets</span>
+                    <div class="text-lg sm:text-xl font-black text-white mt-1.5 tabular-nums tracking-tight whitespace-nowrap">{{ number_format($totalAssetsCount) }} Items</div>
                 </div>
-                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-xs flex items-center justify-center shrink-0">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+                <div class="w-9 h-9 rounded-xl text-white border border-white/25 flex items-center justify-center shrink-0"
+                     style="background: rgba(255,255,255,0.18);">
+                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                 </div>
             </div>
-            <div class="mt-2.5 pt-2 border-t border-emerald-200/60 text-[11px] text-emerald-800/80 font-medium">
+            <div class="relative mt-2.5 pt-2 border-t border-white/20 text-[11px] text-emerald-50/90 font-semibold">
                 Assigned across rooms &amp; labs
             </div>
         </div>
 
-        <div class="rounded-xl bg-gradient-to-br from-amber-50 via-orange-50/50 to-white border border-amber-200/90 p-3.5 sm:p-4 shadow-2xs hover:shadow-sm transition-shadow flex flex-col justify-between">
-            <div class="flex items-start justify-between gap-2">
+        <div class="relative overflow-hidden rounded-2xl p-4 shadow-md hover:shadow-lg transition-all duration-200 border border-amber-300/30 flex flex-col justify-between"
+             style="background: linear-gradient(135deg, #b45309 0%, #d97706 52%, #ea580c 100%);">
+            <div class="pointer-events-none absolute -top-8 -right-8 h-24 w-24 rounded-full"
+                 style="background: radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%);"></div>
+            <div class="relative flex items-start justify-between gap-2">
                 <div class="min-w-0">
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Top Category</span>
-                    <div class="text-base sm:text-lg font-extrabold text-amber-950 mt-1 tracking-tight truncate">{{ $topCategory }}</div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-100">Top Category</span>
+                    <div class="text-base sm:text-lg font-black text-white mt-1.5 tracking-tight truncate">{{ $topCategory }}</div>
                 </div>
-                <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-orange-500 text-white shadow-xs flex items-center justify-center shrink-0">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+                <div class="w-9 h-9 rounded-xl text-white border border-white/25 flex items-center justify-center shrink-0"
+                     style="background: rgba(255,255,255,0.18);">
+                    <svg class="w-4.5 h-4.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
                 </div>
             </div>
-            <div class="mt-2.5 pt-2 border-t border-amber-200/60 text-[11px] text-amber-800/80 font-medium tabular-nums">
+            <div class="relative mt-2.5 pt-2 border-t border-white/20 text-[11px] text-amber-50/90 font-semibold tabular-nums">
                 {{ $currency }}{{ number_format($topCategorySpend, 2) }} total spend
             </div>
         </div>
