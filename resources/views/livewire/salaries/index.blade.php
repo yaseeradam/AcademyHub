@@ -29,8 +29,8 @@
 <div class="space-y-4 font-sans pb-10">
     {{-- 1. Compact Header + Tabs --}}
     <x-page-header
-        title="Salaries &amp; Staff Payroll"
-        subtitle="Manage teacher &amp; staff salary profiles, monthly payroll runs, payslips, and full payment history."
+        title="Salaries & Staff Payroll"
+        subtitle="Manage teacher & staff salary profiles, monthly payroll runs, payslips, and full payment history."
         accent="finance"
     >
         <x-slot:actions>

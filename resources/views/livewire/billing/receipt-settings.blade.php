@@ -1,7 +1,7 @@
 <div class="space-y-5 pb-12">
     <x-page-header
-        title="Receipt Designs &amp; Signatures"
-        subtitle="Choose your official payment receipt layout and auto-generate or upload Bursar &amp; Principal signatures."
+        title="Receipt Designs & Signatures"
+        subtitle="Choose your official payment receipt layout and auto-generate or upload Bursar & Principal signatures."
         accent="billing">
         <x-slot:actions>
             <div class="flex flex-wrap items-center gap-2">

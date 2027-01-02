@@ -1,5 +1,5 @@
 <div class="space-y-6">
-    <x-page-header title="Staff Cooperative Savings &amp; Loans" subtitle="Manage staff contributions, welfare savings, and salary-deductible loan schedules." accent="billing">
+    <x-page-header title="Staff Cooperative Savings & Loans" subtitle="Manage staff contributions, welfare savings, and salary-deductible loan schedules." accent="billing">
         <x-slot:actions>
             <a href="{{ route('more-features') }}" class="btn-outline">Back to More Features</a>
         </x-slot:actions>
