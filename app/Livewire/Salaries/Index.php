@@ -1375,40 +1375,99 @@ class Index extends Component
     {
         abort_unless($this->canManage, 403);
 
-        $rows = SalaryPayment::query()
+        $month = $this->selectedMonth ?: now()->format('Y-m');
+        $tenantId = auth()->user()?->tenant_id;
+
+        $paymentRows = SalaryPayment::query()
             ->with(['staff:id,name,email,role', 'payer:id,name'])
             ->where('is_void', false)
-            ->when($this->tab === 'payroll', fn ($q) => $q->where('pay_month', $this->selectedMonth ?: now()->format('Y-m')))
+            ->when($this->tab === 'payroll', fn ($q) => $q->where('pay_month', $month))
             ->when($this->tab === 'history' && $this->historyStaffId, fn ($q) => $q->where('user_id', $this->historyStaffId))
             ->when($this->tab === 'history' && trim($this->historyMonth) !== '', fn ($q) => $q->where('pay_month', trim($this->historyMonth)))
             ->orderByDesc('pay_month')
             ->orderByDesc('id')
             ->get();
 
-        $filename = 'salary-payroll-' . ($this->selectedMonth ?: now()->format('Y-m')) . '.csv';
+        // Export Staff Salary Profiles directly when on Profiles tab, or as fallback when no monthly payroll rows exist yet
+        $exportProfiles = $this->tab === 'profiles' || ($this->tab === 'payroll' && $paymentRows->isEmpty());
 
-        return response()->streamDownload(function () use ($rows) {
+        if ($exportProfiles) {
+            $profiles = StaffSalaryProfile::query()
+                ->with(['staff:id,name,email,role,is_active'])
+                ->when($tenantId, fn ($q) => $q->where('tenant_id', $tenantId))
+                ->when($this->roleFilter !== 'all', fn ($q) => $q->whereHas('staff', fn ($uq) => $uq->where('role', $this->roleFilter)))
+                ->orderBy('id')
+                ->get();
+
+            if ($profiles->isNotEmpty()) {
+                $paidTotals = SalaryPayment::query()
+                    ->whereIn('user_id', $profiles->pluck('user_id')->all())
+                    ->where('is_void', false)
+                    ->selectRaw('user_id, COALESCE(SUM(amount_paid), 0) as total_paid')
+                    ->groupBy('user_id')
+                    ->pluck('total_paid', 'user_id');
+
+                $filename = 'staff-salary-profiles-' . now()->format('Y-m-d') . '.csv';
+
+                return response()->streamDownload(function () use ($profiles, $paidTotals) {
+                    $out = fopen('php://output', 'w');
+                    fwrite($out, "\xEF\xBB\xBF");
+                    fputcsv($out, [
+                        'Staff Name', 'Role', 'Email', 'Base Salary', 'Allowances',
+                        'Deductions', 'Est. Monthly Net', 'Pay Frequency', 'Bank Name',
+                        'Account Number', 'Account Name', 'Effective Date', 'Status', 'Lifetime Paid',
+                    ]);
+
+                    foreach ($profiles as $p) {
+                        $estNet = max(0.0, round((float) $p->base_salary + (float) $p->allowances - (float) $p->deductions, 2));
+                        fputcsv($out, [
+                            $p->staff?->name ?? '',
+                            ucfirst((string) ($p->staff?->role ?? '')),
+                            $p->staff?->email ?? '',
+                            number_format((float) $p->base_salary, 2, '.', ''),
+                            number_format((float) $p->allowances, 2, '.', ''),
+                            number_format((float) $p->deductions, 2, '.', ''),
+                            number_format($estNet, 2, '.', ''),
+                            $p->pay_frequency ?: 'Monthly',
+                            $p->bank_name ?? '',
+                            $p->account_number ?? '',
+                            $p->account_name ?? '',
+                            $p->effective_date?->format('Y-m-d') ?? '',
+                            strtoupper(str_replace('_', ' ', (string) $p->status)),
+                            number_format((float) ($paidTotals[$p->user_id] ?? 0), 2, '.', ''),
+                        ]);
+                    }
+
+                    fclose($out);
+                }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+            }
+        }
+
+        $filename = 'salary-payroll-' . $month . '.csv';
+
+        return response()->streamDownload(function () use ($paymentRows) {
             $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, [
                 'Payslip #', 'Month', 'Staff Name', 'Role', 'Base Salary', 'Allowances',
                 'Bonus', 'Deductions', 'Attendance Deduction', 'Net Pay', 'Amount Paid',
                 'Balance', 'Status', 'Payment Method', 'Payment Date', 'Reference', 'Recorded By',
             ]);
 
-            foreach ($rows as $r) {
+            foreach ($paymentRows as $r) {
                 fputcsv($out, [
                     $r->payslip_number,
                     $r->pay_month,
                     $r->staff?->name ?? '',
                     ucfirst((string) ($r->staff?->role ?? '')),
-                    $r->base_salary,
-                    $r->allowances,
-                    $r->bonus,
-                    $r->deductions,
-                    $r->attendance_deduction,
-                    $r->net_pay,
-                    $r->amount_paid,
-                    $r->balance,
+                    number_format((float) $r->base_salary, 2, '.', ''),
+                    number_format((float) $r->allowances, 2, '.', ''),
+                    number_format((float) $r->bonus, 2, '.', ''),
+                    number_format((float) $r->deductions, 2, '.', ''),
+                    number_format((float) $r->attendance_deduction, 2, '.', ''),
+                    number_format((float) $r->net_pay, 2, '.', ''),
+                    number_format((float) $r->amount_paid, 2, '.', ''),
+                    number_format((float) $r->balance, 2, '.', ''),
                     strtoupper(str_replace('_', ' ', (string) $r->status)),
                     $r->payment_method,
                     $r->payment_date?->format('Y-m-d') ?? '',
